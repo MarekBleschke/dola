@@ -160,3 +160,29 @@ test("a plan with no recipes has an empty cook order", async ({ page, request })
   await page.getByRole("tab", { name: "Cook order", exact: true }).click();
   await expect(page.getByRole("tabpanel", { name: "Cook order" })).toContainText("No recipes in this plan.");
 });
+
+test("a cook order reopened during its save shows the last drag, and the next drag keeps it", async ({ page, request }) => {
+  const id = await setup(request);
+  await page.goto(`/plans/${id}`);
+  const release = await holdSaves(page, id);
+  const cookOrder = page.getByRole("tab", { name: "Cook order", exact: true });
+  await cookOrder.click();
+  const rows = page.getByRole("list", { name: "Cook order", exact: true }).getByRole("listitem");
+  const handle = (name: string) => page.getByRole("button", { name: `Move ${name}`, exact: true });
+  await dragByHandle(page, handle("Curry"), handle("Apple soup"));
+  await expect(rows).toHaveText(["1. Curry", "2. Apple soup", "3. Bread"]);
+  // The drag sensor briefly suppresses clicks after drop.
+  const macros = page.getByRole("tab", { name: "Macros", exact: true });
+  await expect(async () => {
+    await macros.click();
+    await expect(macros).toHaveAttribute("aria-selected", "true", { timeout: 200 });
+  }).toPass();
+  await cookOrder.click();
+  await expect(rows).toHaveText(["1. Curry", "2. Apple soup", "3. Bread"]);
+  await dragByHandle(page, handle("Bread"), handle("Curry"));
+  await expect(rows).toHaveText(["1. Bread", "2. Curry", "3. Apple soup"]);
+  release();
+  const stored = async () => (await (await request.get(`/api/plans/${id}/view`)).json()).guide.recipes.map((recipe: { name: string }) => recipe.name);
+  await expect.poll(stored).toEqual(["Bread", "Curry", "Apple soup"]);
+  await expect(rows).toHaveText(["1. Bread", "2. Curry", "3. Apple soup"]);
+});

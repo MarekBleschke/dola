@@ -1,27 +1,26 @@
 import { Message, SortableList, SortableRow } from "@marekbleschke/ui";
-import { useState } from "react";
 import type { Plan, PlanView } from "./planData";
 import type { PlanChange } from "./planChanges";
 import { sortTexts } from "./sortTexts";
 
 export type CookOrderProps = { plan: Plan; view: PlanView; onChange: (change: PlanChange) => Promise<Plan | null>; disabled: boolean };
-type GuideRecipe = PlanView["guide"]["recipes"][number];
 
-export function CookOrder({ view, onChange, disabled }: CookOrderProps) {
-  const [pending, setPending] = useState<GuideRecipe[] | null>(null);
-  const shown = pending ?? view.guide.recipes;
+// The guide's recipes in the plan's order, which is ahead of the guide's own until
+// a save and the guide's reload are done. As on the server, recipes the order
+// doesn't have go last.
+function inCookOrder(recipes: PlanView["guide"]["recipes"], cookOrder: Plan["cookOrder"]) {
+  const position = new Map(cookOrder.map((id, index) => [id, index]));
+  const positionOf = (id: number) => position.get(id) ?? cookOrder.length;
+  return recipes.toSorted((a, b) => positionOf(a.recipeId) - positionOf(b.recipeId));
+}
 
+export function CookOrder({ plan, view, onChange, disabled }: CookOrderProps) {
+  const shown = inCookOrder(view.guide.recipes, plan.cookOrder);
   const byId = new Map(shown.map(recipe => [recipe.recipeId, recipe]));
 
   function reorder(ids: number[]) {
     if (disabled) return;
-    const next = ids.flatMap(id => byId.get(id) ?? []);
-    setPending(next);
-    // Keep the landed order through the save and guide refresh. An earlier save
-    // must not clear the optimistic order from a later drag queued behind it.
-    void onChange(latest => ({ ...latest, cookOrder: next.map(recipe => recipe.recipeId) })).finally(() => {
-      setPending(current => current === next ? null : current);
-    });
+    void onChange(latest => ({ ...latest, cookOrder: ids }));
   }
 
   if (!shown.length) return <Message kind="empty">No recipes in this plan.</Message>;

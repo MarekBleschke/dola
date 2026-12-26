@@ -1,4 +1,5 @@
 # Allow only build inputs; credentials, databases and local settings stay out.
+# A line for a whole folder, such as !web/, would let in everything below it, node_modules too.
 **
 !Dockerfile
 !go.mod
@@ -10,7 +11,6 @@
 !migrations/
 !migrations/*.go
 !migrations/*.sql
-!web/
 !web/embed.go
 !web/package.json
 !web/package-lock.json

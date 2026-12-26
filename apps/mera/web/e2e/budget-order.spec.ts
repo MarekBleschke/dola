@@ -80,27 +80,32 @@ test("moves a row from its grip with the keyboard", async ({ page }, testInfo) =
   // before the rows are measured does nothing, so wait for each announced place.
   const row = rowOf(page, names[0] ?? "");
   const announced = page.locator("[id^=DndLiveRegion]").filter({ hasText: names[0] });
-  const move = async () => {
+  const moveBelow = async (name: string | undefined) => {
     // Rows can't be moved while the last move saves.
     await expect(grip).toBeEnabled();
-    // The opłaty entry and other tests' entries come first, and the row counts among them.
+    // Other tests add entries to this list at any time, so theirs can lie before and between
+    // these rows. Each arrow passes one row, whoever it belongs to.
     const all = await sectionOf(page, "Wydatki").getByRole("button", { name: /^Przesuń: / }).evaluateAll((grips) => grips.map((each) => each.ariaLabel));
-    const to = all.indexOf(`Przesuń: ${names[0]}`) + 2;
+    const from = all.indexOf(`Przesuń: ${names[0]}`) + 1;
+    const to = all.indexOf(`Przesuń: ${name}`) + 1;
+    expect(to).toBeGreaterThan(from);
     await page.keyboard.press("Space");
     await expect(row).toHaveAttribute("data-dragging", "true");
     await expect(announced).toHaveText(`Podniesiono ${names[0]}.`);
-    await expect(async () => {
-      await page.keyboard.press("ArrowDown");
-      await expect(announced).toHaveText(new RegExp(`^${names[0]}: ${to}\\. miejsce`), { timeout: 1000 });
-    }).toPass({ timeout: 10_000 });
+    for (let place = from + 1; place <= to; place++) {
+      await expect(async () => {
+        await page.keyboard.press("ArrowDown");
+        await expect(announced).toHaveText(new RegExp(`^${names[0]}: ${place}\\. miejsce`), { timeout: 1000 });
+      }).toPass({ timeout: 10_000 });
+    }
     await page.keyboard.press("Space");
     await expect(row).not.toHaveAttribute("data-dragging");
   };
   await grip.focus();
-  await move();
+  await moveBelow(names[1]);
   await expect.poll(() => order(page, names, "Wydatki")).toEqual([names[1], names[0], names[2]]);
   await expect(grip).toBeFocused();
-  await move();
+  await moveBelow(names[2]);
   await expect.poll(() => order(page, names, "Wydatki")).toEqual([names[1], names[2], names[0]]);
 
   await settled(page);

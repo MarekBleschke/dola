@@ -11,7 +11,8 @@ python3 ../../packages/update/update.py --app <name> [--skip-pull] [--context <d
 | `update.py` | The update: pull, build, rehearse on a snapshot, stop, back up, migrate, start |
 | `app.py` | `App(name)`: every name that follows from the app's |
 | `snapshot.py` | Copies a running app's database and runs its `migrate`. [`packages/preview`](../preview/README.md) uses it too, and an app's own tools can import it |
-| `container_test.py` | `check_update(app, records, schema)`: drives the update with Docker, in a disposable project |
+| `container_test.py` | `check_update(app, records, group, schema)`: drives the update with Docker, in a disposable project |
+| `side_by_side.py` | Runs an app's container tests at the same time and fails if any of them does |
 | `refuse-in-worktree.sh` | Stops an app's `container:build` and `container:up` in a git worktree, where they would replace the live app's image |
 | `isolated.py` | Points an app's `compose.yaml` at a disposable project, for container tests |
 
@@ -31,6 +32,6 @@ Backups go to `$XDG_DATA_HOME/pantry/backups/` (default `~/.local/share/pantry/b
 
 ## The container test
 
-An app's `test:containers` task runs a short script of its own, which tells the shared test how to add and read a record. [Ziva's](../../apps/ziva/tools/containers/update_test.py) is an example. `check_update` takes the `App`, an object with the methods `Records` describes in `container_test.py`, and the path of the app's `schema.sql`.
+An app's `test:containers` task runs a short script of its own, which tells the shared test how to add and read a record. It runs the script twice, beside the app's other container tests, through `side_by_side.py`: once with the data in a `volume` and once in a host `folder`. Each run has a Compose project of its own. [Ziva's](../../apps/ziva/tools/containers/update_test.py) is an example. `check_update` takes the `App`, an object with the methods `Records` describes in `container_test.py`, the group (`volume` or `folder`), and the path of the app's `schema.sql`.
 
 The unit tests need no Docker: run `mise run check` from `packages/`.

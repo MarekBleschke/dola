@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import { violations } from "./axe";
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { test } from "./own-server";
 
@@ -40,7 +40,7 @@ test("a custom ingredient with macros counts once saved, and its name finds its 
   for (const [label, value] of ([["Calories", "140"], ["Protein", "12.5"], ["Carbs", "0.7"], ["Fat", "9.7"]] as const)) {
     await custom(page).getByLabel(label).fill(value);
   }
-  expect((await new AxeBuilder({ page }).include("[role=dialog]").analyze()).violations).toEqual([]);
+  expect(await violations(page, "[role=dialog]")).toEqual([]);
   await custom(page).getByRole("button", { name: "Add", exact: true }).click();
   await expect(custom(page)).toBeHidden();
   await expect(sheet.getByLabel("Ingredient name")).toHaveValue("Jajko");

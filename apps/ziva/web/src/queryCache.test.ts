@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { persistQueryClientRestore, persistQueryClientSave } from "@tanstack/react-query-persist-client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { currentPlanKey, planKey, plansKey, planViewKey } from "./plans/planData";

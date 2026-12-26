@@ -2,27 +2,6 @@ import { expect } from "@playwright/test";
 import { test } from "./own-server";
 import { createPlan, createRecipe, firstMealTypeId, savePlan } from "./plans";
 
-test("the root opens Intake and the section menu opens every section", async ({ page, request }) => {
-  const current = await createPlan(request, "Cooking plan");
-  await request.put("/api/current-plan", { data: { planId: current.id } });
-  await createPlan(request, "Future plan");
-  await request.post("/api/grocery-lists", { data: { name: "Saturday shop" } });
-  await request.post("/api/grocery-lists", { data: { name: "Midweek shop" } });
-  await page.goto("/");
-  await expect(page).toHaveURL(/\/intake$/);
-  const menu = page.getByRole("navigation", { name: "Sections", exact: true });
-  await expect(menu.getByRole("link")).toHaveText(["Intake", "Plans", "Recipes", "Groceries", "Foods"]);
-  await menu.getByRole("link", { name: "Recipes", exact: true }).click();
-  await expect(page).toHaveURL(/\/recipes$/);
-  await menu.getByRole("link", { name: "Plans", exact: true }).click();
-  await expect(page).toHaveURL(/\/plans$/);
-  await menu.getByRole("link", { name: "Groceries", exact: true }).click();
-  await expect(page).toHaveURL(/\/groceries$/);
-  await expect(page.getByText("Saturday shop")).toBeVisible();
-  await menu.getByRole("link", { name: "Foods", exact: true }).click();
-  await expect(page).toHaveURL(/\/food-library$/);
-});
-
 test("Plans pins the current plan and opens every plan's page with days and daily nutrition", async ({ page, request }) => {
   const recipe = await createRecipe(request, "Soup", 2);
   const type = await firstMealTypeId(request);

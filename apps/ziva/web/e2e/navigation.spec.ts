@@ -2,16 +2,6 @@ import { expect } from "@playwright/test";
 import { test } from "./own-server";
 import { createPlan, createRecipe } from "./plans";
 
-test("the root opens today's Intake in the shared section menu", async ({ page }) => {
-  await page.goto("/");
-
-  await expect(page).toHaveURL(/\/intake$/);
-  const menu = page.getByRole("navigation", { name: "Sections", exact: true });
-  await expect(menu.getByRole("link")).toHaveText(["Intake", "Plans", "Recipes", "Groceries", "Foods"]);
-  await expect(menu.getByRole("link", { name: "Intake", exact: true })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("heading", { name: "Intake", exact: true })).toBeVisible();
-});
-
 test("the shared shell isolates page layers and follows both system themes", async ({ page }) => {
   await page.goto("/intake");
   expect(await page.locator("#root").evaluate((root) => getComputedStyle(root).isolation)).toBe("isolate");
@@ -26,7 +16,6 @@ test("the shared shell isolates page layers and follows both system themes", asy
   expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
 });
 
-
 test("the section menu stays selected on detail routes and keeps every direct link", async ({ page, request }) => {
   const plan = await createPlan(request, "Weekend cooking");
   const recipeId = await createRecipe(request, "Soup", 2);
@@ -35,7 +24,13 @@ test("the section menu stays selected on detail routes and keeps every direct li
   const menu = page.getByRole("navigation", { name: "Sections", exact: true });
   const current = (label: string) => expect(menu.getByRole("link", { name: label, exact: true })).toHaveAttribute("aria-current", "page");
 
-  await page.goto("/recipes");
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/intake$/);
+  await expect(page.getByRole("heading", { name: "Intake", exact: true })).toBeVisible();
+  await expect(menu.getByRole("link")).toHaveText(["Intake", "Plans", "Recipes", "Groceries", "Foods"]);
+  await current("Intake");
+  await menu.getByRole("link", { name: "Recipes", exact: true }).click();
+  await expect(page).toHaveURL(/\/recipes$/);
   await current("Recipes");
   const plansLink = menu.getByRole("link", { name: "Plans", exact: true });
   await plansLink.focus();

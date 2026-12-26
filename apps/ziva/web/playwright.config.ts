@@ -19,11 +19,12 @@ export default defineConfig({
   // Tests on the shared server tell their data apart by unique names, so they
   // need not run in file order.
   fullyParallel: true,
+  // Half of the processors, the default, leaves the rest idle: a test mostly waits.
+  workers: "100%",
   // Names the slowest spec files after every run; the default only names files over 15s.
   reportSlowTests: { max: 10, threshold: 5_000 },
-  // A local failure leaves a trace in test-results/, which shows every request and
-  // who answered it. The README says how to open it. GitHub keeps no files.
-  use: { baseURL: url, trace: process.env.CI ? "off" : "retain-on-failure" },
+  // No traces: recording one makes every test a fifth slower. The README says how to get one.
+  use: { baseURL: url },
   // Every spec runs at phone size, in Chromium, as that is the only browser
   // installed. Specs named *.wide.spec.ts run on a computer instead, with a mouse
   // and keyboard.

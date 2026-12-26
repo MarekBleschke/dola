@@ -399,6 +399,6 @@ bind mount, then a successful one on the named volume and a stop that kills ziva
 `python3 tools/containers/preview_test.py` runs the shared test of the
 [previews](previews.md), beside a disposable app instead of your own.
 All three share their Compose isolation in `../../packages/update/isolated.py`.
-`mise run test:containers` runs all three. Each uses its own Compose
+`mise run test:containers` runs all three at the same time. Each uses its own Compose
 project, random localhost port and temporary host data, then removes its own
 test containers, images and volume. CI runs this on Ubuntu too.

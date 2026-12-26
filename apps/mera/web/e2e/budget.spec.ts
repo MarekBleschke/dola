@@ -7,6 +7,8 @@ import { press } from "./press";
 // Budżet on answers of the tests' own, for what is hard to reach in a real Mera: slow, lost
 // and refused saves, late answers and imported entries.
 test.use({ serviceWorkers: "block" });
+// Every answer is a test's own, so the tests can run side by side.
+test.describe.configure({ mode: "parallel" });
 
 type Write = { method: string; path: string; body: Record<string, unknown>; saveId: string };
 type Respond = (route: Route, write: Write, count: number) => Promise<unknown> | undefined;
@@ -329,7 +331,7 @@ for (const control of ["month", "lock"] as const) {
   });
 }
 
-test("the month and the suggestions wait while a field holds a wrong text", async ({ page }) => {
+test("the month and the suggestions wait while a field holds a wrong text", { tag: "@desktop" }, async ({ page }) => {
   const mera = await open(page);
   await type(page, "Jedzenie", "12x");
   await press(page, trigger(page));
@@ -344,7 +346,7 @@ test("the month and the suggestions wait while a field holds a wrong text", asyn
 });
 
 for (const edge of ["top", "bottom"] as const) {
-  test(`a press at the ${edge} of the row below saves the amount left and does what was pressed`, async ({ page }) => {
+  test(`a press at the ${edge} of the row below saves the amount left and does what was pressed`, { tag: "@desktop" }, async ({ page }) => {
     const planned = { kind: "fixed", defaultAmountGrosz: 100000, plannedAmountGrosz: 100000 } as const;
     const mera = await open(page, undefined, [entry("Czynsz", 100000, planned), entry("Prąd", 100000, planned)]);
     // The row grows by a line, as its amount differs from the plan.

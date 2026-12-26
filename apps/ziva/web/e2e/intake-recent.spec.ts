@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import { violations } from "./axe";
 import { expect, type Page } from "@playwright/test";
 import { test } from "./own-server";
 
@@ -40,7 +40,7 @@ test("recently used lists a meal type's past entries once each, and one tap adds
   // Newest first, each source once with its last amount, and nothing from Lunch.
   const recent = add.getByRole("list", { name: "Recently used entries" });
   await expect(recent.getByRole("listitem")).toHaveText(["Płatki owsiane50 g · 200 kcal · P 6 · F 4 · C 30", "Coffee30 kcal · P 0 · F 0 · C 0"]);
-  expect((await new AxeBuilder({ page }).include("[role=dialog]").analyze()).violations).toEqual([]);
+  expect(await violations(page, "[role=dialog]")).toEqual([]);
 
   // One tap adds the oats again, copied from the food as it is now.
   await recent.getByRole("button", { name: /^Płatki owsiane/ }).click();

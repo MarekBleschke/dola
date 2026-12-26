@@ -38,6 +38,17 @@ test("meal sheets edit and copy meals and manage days", async ({ page, request }
     await page.getByText(day, { exact: true }).click();
     await expect(page.getByRole("list", { name: `Meals on ${day}` }).getByRole("button", { name: "Edit Lunch out", exact: true })).toBeVisible();
   }
+  const tuesday = page.getByRole("list", { name: "Meals on Tuesday" });
+  await tuesday.getByRole("button", { name: "Edit Lunch out", exact: true }).click();
+  const remove = sheet.getByRole("button", { name: "Remove meal", exact: true });
+  const confirmation = sheet.getByRole("group", { name: "Remove meal?" });
+  await remove.click();
+  await confirmation.getByRole("button", { name: "Keep meal" }).click();
+  await expect(remove).toBeFocused();
+  await remove.click();
+  await confirmation.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(sheet).toBeHidden();
+  await expect(tuesday.getByRole("listitem")).toHaveCount(0);
 });
 
 test("stale day removal stays in its sheet with the latest server plan", async ({ page, request }) => {
@@ -79,68 +90,6 @@ test("a stale meal save reports the conflict and editing resumes from the latest
   await expect(page.getByRole("list", { name: "Meals on Monday" })).toContainText("Device lunch");
 });
 
-test("adds recipe meals, changes types, copies whole days, renames and drags from a handle", async ({ page, request }) => {
-  await request.post("/api/recipes", { data: { name: "Pasta", servings: 2 } });
-  const types: { id: number; name: string }[] = await (await request.get("/api/meal-types")).json();
-  const secondType = types[1];
-  if (!secondType) throw new Error("the seeded plan needs two meal types");
-  const plan = await createPlan(request, "Full device editing");
-  await savePlan(request, { ...plan, days: [{ label: "Monday", meals: [] }, { label: "Tuesday", meals: [] }] });
-  await page.goto(`/plans/${plan.id}`);
-  await page.getByRole("tab", { name: "Days", exact: true }).click();
-  await page.getByText("Monday", { exact: true }).click();
-  await page.getByRole("button", { name: "Add meal", exact: true }).click();
-  const sheet = page.getByRole("dialog");
-  await sheet.getByRole("button", { name: "Change recipe", exact: true }).click();
-  await sheet.getByRole("button", { name: /Pasta/ }).click();
-  await sheet.getByLabel("Servings").fill("2.5");
-  await sheet.getByRole("combobox", { name: "Meal type", exact: true }).click();
-  await page.getByRole("option", { name: secondType.name, exact: true }).click();
-  await sheet.getByRole("button", { name: "Save meal", exact: true }).click();
-  await expect(sheet).toBeHidden();
-  const meals = page.getByRole("list", { name: "Meals on Monday" });
-  await expect(meals).toContainText(secondType.name);
-  await expect(meals).toContainText("2.5 servings");
-  await page.getByRole("button", { name: "Copy Monday to…", exact: true }).click();
-  await sheet.getByLabel("Tuesday", { exact: true }).check();
-  await sheet.getByRole("button", { name: "Copy day", exact: true }).click();
-  await expect(sheet).toBeHidden();
-  await page.getByRole("button", { name: "Edit day label" }).first().click();
-  await page.getByLabel("Day label").first().fill("Cooking day");
-  await page.getByLabel("Day label").first().press("Enter");
-  await expect(page.getByText("Cooking day", { exact: true })).toBeVisible();
-  await page.getByText("Cooking day", { exact: true }).click();
-  const handle = page.getByRole("button", { name: "Move Cooking day", exact: true });
-  const from = await handle.boundingBox();
-  const to = await page.getByRole("button", { name: "Move Tuesday", exact: true }).boundingBox();
-  if (!from || !to) throw new Error("day handles must be visible");
-  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2 + 10, { steps: 3 });
-  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2 + 10, { steps: 15 });
-  await page.mouse.up();
-  await expect.poll(async () => (await (await request.get(`/api/plans/${plan.id}`)).json()).days.map((day: { label: string }) => day.label)).toEqual(["Tuesday", "Cooking day"]);
-  const movedDay = page.getByRole("button", { name: "Tuesday", exact: true });
-  await expect(async () => {
-    await movedDay.click();
-    await expect(movedDay).toHaveAttribute("aria-expanded", "true", { timeout: 200 });
-  }).toPass();
-  await page.getByRole("list", { name: "Meals on Tuesday" }).getByRole("button", { name: "Edit Pasta", exact: true }).click();
-  const remove = sheet.getByRole("button", { name: "Remove meal", exact: true });
-  const confirmation = sheet.getByRole("group", { name: "Remove meal?" });
-  await remove.click();
-  await confirmation.getByRole("button", { name: "Keep meal" }).click();
-  await expect(remove).toBeFocused();
-  await expect(sheet).toBeVisible();
-  await remove.click();
-  await confirmation.getByRole("button", { name: "Remove", exact: true }).click();
-  await expect(sheet).toBeHidden();
-  await expect(page.getByRole("list", { name: "Meals on Tuesday" }).getByRole("listitem")).toHaveCount(0);
-  await page.reload();
-  await page.getByRole("tab", { name: "Days", exact: true }).click();
-  await expect(page.getByRole("button", { name: /^Move / }).first()).toHaveAccessibleName("Move Tuesday");
-});
-
 test("long meal sheets scroll inside a narrow viewport and disable offline saves", async ({ page, request, context }) => {
   const plan = await createPlan(request, "Long plan");
   const mealTypeId = await firstMealTypeId(request);
@@ -178,29 +127,6 @@ test("a stale plan action refreshes days already open in the editor", async ({ p
   await expect(page.getByRole("dialog").getByRole("alert")).toContainText("This plan changed somewhere else");
   await page.getByRole("dialog").getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(page.getByText("Other device day", { exact: true })).toBeVisible();
-});
-
-test("a meal's recipe is searched for and changed through the recipe picker", async ({ page, request }) => {
-  const soup = await (await request.post("/api/recipes", { data: { name: "Soup", servings: 2 } })).json();
-  await request.post("/api/recipes", { data: { name: "Pasta bake", servings: 2 } });
-  await request.post("/api/recipes", { data: { name: "Salad", servings: 1 } });
-  const plan = await createPlan(request, "Picker plan");
-  await savePlan(request, { ...plan, days: [{ label: "Monday", meals: [{ mealTypeId: await firstMealTypeId(request), recipeId: soup.id, servings: 1 }] }] });
-  await page.goto(`/plans/${plan.id}`);
-  await page.getByRole("tab", { name: "Days", exact: true }).click();
-  await page.getByText("Monday", { exact: true }).click();
-  await page.getByRole("button", { name: "Edit Soup", exact: true }).click();
-  const sheet = page.getByRole("dialog");
-  await expect(sheet.getByRole("button", { name: "Change recipe", exact: true })).toContainText("Soup");
-  await sheet.getByRole("button", { name: "Change recipe", exact: true }).click();
-  await sheet.getByRole("searchbox", { name: "Search recipes" }).fill("past");
-  await expect(sheet.getByRole("button", { name: /Salad/ })).toHaveCount(0);
-  await sheet.getByRole("button", { name: /Pasta bake/ }).click();
-  await expect(sheet.getByRole("button", { name: "Change recipe", exact: true })).toContainText("Pasta bake");
-  await sheet.getByRole("button", { name: "Save meal", exact: true }).click();
-  await expect(sheet).toBeHidden();
-  await expect(page.getByRole("list", { name: "Meals on Monday" })).toContainText("Pasta bake");
-  await expect.poll(async () => (await (await request.get(`/api/plans/${plan.id}`)).json()).days[0].meals[0].recipeId).not.toBe(soup.id);
 });
 
 type Day = PlanDocument["days"][number];

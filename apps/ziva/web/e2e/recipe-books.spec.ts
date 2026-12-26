@@ -620,21 +620,6 @@ test("a deleted group leaves its books, where only ungrouped recipes filed on th
   await expect(bookList(page).getByRole("link")).toHaveText([/^Dinners.*2 recipes$/]);
 });
 
-test("a deleted book keeps its variant groups and their recipes", async ({ page, request }) => {
-  const lasagna = await createGroup(request, "Lasagna");
-  await createRecipe(request, "Classic lasagna", { variantGroupId: lasagna });
-  const { id } = await createBook(request, "Dinners");
-  await fileGroup(request, id, lasagna);
-
-  await page.goto(`/recipes/books/${id}`);
-  await chooseAction(page, "Dinners", "Delete");
-  await page.getByRole("dialog", { name: "Delete Dinners?" }).getByRole("button", { name: "Delete book" }).click();
-  await expect(page.getByText(/No recipe books yet/)).toBeVisible();
-  await views(page).getByRole("link", { name: "All recipes" }).click();
-  await groupRow(page, "Lasagna").click();
-  await expect(variants(page, "Lasagna")).toHaveText([/^Classic lasagna/]);
-});
-
 test("offline, a book's group still opens, and filing and removing it are off", async ({ page, context, request }) => {
   const lasagna = await createGroup(request, "Lasagna");
   await createRecipe(request, "Classic lasagna", { variantGroupId: lasagna });

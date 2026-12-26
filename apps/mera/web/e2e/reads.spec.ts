@@ -5,6 +5,8 @@ import { openMonth } from "./budget-page";
 // When each screen reads its data, and what it shows meanwhile. Mera's answers are the tests'
 // own, as the tests count, hold and fail them.
 test.use({ serviceWorkers: "block" });
+// Every answer is a test's own, so the tests can run side by side.
+test.describe.configure({ mode: "parallel" });
 
 const menuLink = (page: Page, name: string) => page.getByRole("navigation", { name: "Widok" }).getByRole("link", { name, exact: true });
 const valueOf = (page: Page) => page.getByRole("button", { name: "Saldo: Portfel" });

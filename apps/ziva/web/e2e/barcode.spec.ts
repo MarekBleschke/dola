@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import { violations } from "./axe";
 import { expect, type Page } from "@playwright/test";
 import { test } from "./own-server";
 
@@ -65,7 +65,7 @@ test("in the Food library a scanned barcode opens its Food, else starts a new fo
   await expect(fresh.getByLabel("Barcode (optional)")).toHaveValue("05900000000091");
   await expect(fresh.getByLabel("Food name")).toHaveValue("");
   await expect(fresh.getByText("None of your foods has the barcode 05900000000091. Enter the food from the package.")).toBeVisible();
-  expect((await new AxeBuilder({ page }).include("[role=dialog]").analyze()).violations).toEqual([]);
+  expect(await violations(page, "[role=dialog]")).toEqual([]);
   await fresh.getByLabel("Food name").fill("Chleb");
   await fresh.getByLabel("Calories").fill("250");
   await fresh.getByLabel("Protein").fill("8");
@@ -83,7 +83,7 @@ test("the camera is released when the scanner is closed or the app goes to the b
   const sheet = page.getByRole("dialog", { name: "Scan barcode" });
   await expect(sheet).toBeVisible();
   await expect.poll(() => liveTracks(page)).toBeGreaterThan(0);
-  expect((await new AxeBuilder({ page }).include("[role=dialog]").analyze()).violations).toEqual([]);
+  expect(await violations(page, "[role=dialog]")).toEqual([]);
 
   // Backgrounded: the camera goes off, and comes back on return.
   const hide = (hidden: boolean) => page.evaluate((value) => {
@@ -115,7 +115,7 @@ test("a refused camera says so and can be tried again", async ({ page }) => {
   const sheet = page.getByRole("dialog", { name: "Scan barcode" });
   await expect(sheet.getByRole("alert")).toContainText("Camera access was refused. Allow the camera for this site");
   await expect(sheet.getByRole("button", { name: "Try again" })).toBeVisible();
-  expect((await new AxeBuilder({ page }).include("[role=dialog]").analyze()).violations).toEqual([]);
+  expect(await violations(page, "[role=dialog]")).toEqual([]);
 });
 
 test("the service worker precaches the scanner's decoder, and lookups need the server", async ({ page, request }) => {

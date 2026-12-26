@@ -27,8 +27,7 @@ async function order(page: Page, names: string[], section = "Gotówka") {
   return shown.filter((name) => names.includes(name));
 }
 
-test("holds and drags a row to a new place and keeps the order after a reload", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop");
+test("holds and drags a row to a new place and keeps the order after a reload", { tag: "@desktop-only" }, async ({ page }) => {
   const run = Date.now().toString(36);
   const names = ["A", "B", "C"].map((letter) => `${letter} ${run}`);
   const cleanUp = await addItems(page, "cash", names);
@@ -73,8 +72,7 @@ test("holds and drags a row to a new place and keeps the order after a reload", 
   await cleanUp();
 });
 
-test("moves a row from its grip with the keyboard", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop");
+test("moves a row from its grip with the keyboard", { tag: "@desktop-only" }, async ({ page }) => {
   const run = Date.now().toString(36);
   const [d, e, f] = [`D ${run}`, `E ${run}`, `F ${run}`] as const;
   const names = [d, e, f];

@@ -4,9 +4,10 @@ real backups folder are never touched.
 
 An app runs it from a script of its own that says how to add and read a record:
 
-    check_update(App("ziva"), Recipes(), schema="internal/platform/database/schema.sql")
+    check_update(App("ziva"), Recipes(), sys.argv[1], schema="internal/platform/database/schema.sql")
 
-Records is what that second argument provides."""
+Records is what that second argument provides. The scenarios are in two groups, each with a
+project of its own, so that an app can run them side by side: see side_by_side.py."""
 
 import json
 import os
@@ -56,10 +57,17 @@ class Records(Protocol):
         """The names of every record, read from db, an sqlite3 connection."""
 
 
-def check_update(app, records, schema):
-    """Run every scenario, raising AssertionError at the first that goes wrong. schema
-    is the path of the app's schema.sql, relative to the app's folder."""
-    project = f"{app.name}-update-test-{os.getpid()}"
+GROUPS = ("volume", "folder")
+
+
+def check_update(app, records, group, schema):
+    """Run a group's scenarios, raising AssertionError at the first that goes wrong: with the
+    data in the "volume" of compose.yaml, or in a "folder" of the host, as
+    compose.override.yaml can set it. schema is the path of the app's schema.sql, relative
+    to the app's folder."""
+    if group not in GROUPS:
+        raise ValueError(f"no group {group!r}: choose one of {', '.join(GROUPS)}")
+    project = f"{app.name}-update-test-{group}-{os.getpid()}"
     image = f"{project}-{app.name}"
     previous = f"{project}:previous"
     backup_names = re.compile(rf"^{app.name}-\d{{8}}T\d{{6}}Z-.+\.db$")
@@ -117,11 +125,11 @@ def check_update(app, records, schema):
 
         def ready():
             """Wait until the app answers. Returns the version of the build that does."""
-            for _ in range(60):
+            for _ in range(300):
                 try:
                     names()
                 except (urllib.error.URLError, TimeoutError, OSError, subprocess.CalledProcessError):
-                    time.sleep(0.5)
+                    time.sleep(0.1)
                     continue
                 return output(*compose, "exec", "-T", app.name, app.binary, "--version").split()[1]
             run(*compose, "logs")
@@ -164,18 +172,13 @@ def check_update(app, records, schema):
                 assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
                 return records.stored(db)
 
-        write_config()
-        try:
-            # First install: nothing running and no database yet.
-            result = update("update-test-1")
-            assert ready() == "update-test-1"
-            assert backup_files() == [], backup_files()
-            assert "Rehearsing" not in result.stderr, "nothing was running to snapshot"
-            assert "No database to back up" in result.stdout
-            assert "Running update-test-1" in result.stdout
-            records.add(request, "Before update")
-            old_image = output("docker", "inspect", "-f", "{{.Image}}", container_id())
+        def copy_data(path):
+            """Copy the stopped app's database out of its volume."""
+            with open(path, "wb") as file:
+                run(*compose, "run", "--rm", "--no-deps", "-T", "--entrypoint", "/bin/sh", app.name,
+                    "-euc", f'cat "${app.db_variable}"', stdout=file)
 
+        def check_volume():
             # An update with the app running tags the old image, backs up and starts the new build.
             result = update("update-test-2")
             assert ready() == "update-test-2"
@@ -226,11 +229,46 @@ def check_update(app, records, schema):
             assert ready() == "update-test-2"
             assert names() == {"Before update", "While down"}
 
+            # A pending migration is rehearsed, and applied after the backup.
+            migrates = new_context("migrates", MIGRATION)
+            before = set(backup_files())
+            result = update("update-test-4", context=migrates)
+            assert ready() == "update-test-4"
+            assert names() == {"Before update", "While down"}
+            [new] = set(backup_files()) - before
+            assert new.endswith(f"-v{current}-update-test-2.db"), new
+            assert f"Rehearsal on a snapshot: moved from version {current} to version {next_version}" in result.stdout
+            assert f"Database moved from version {current} to version {next_version}" in result.stdout
+            run(*compose, "down")
+            migrated = directory / "migrated.db"
+            copy_data(migrated)
+            with sqlite3.connect(f"file:{migrated}?mode=ro", uri=True) as db:
+                assert db.execute("SELECT version FROM platform_schema").fetchone() == (next_version,)
+                assert db.execute("SELECT note FROM update_test_notes").fetchall() == [("migrated",)]
+
+            # A stop that doesn't exit cleanly takes no backup and starts the previous build again.
+            service["stop_signal"] = "SIGKILL"
+            write_config()
+            run(*compose, "up", "-d", "--no-build")
+            ready()
+            before = backup_files()
+            result = update("update-test-5", check=False, context=migrates)
+            assert result.returncode == 1
+            assert "exited with status 137" in result.stderr, result.stderr
+            assert backup_files() == before
+            assert ready() == "update-test-4"
+            assert names() == {"Before update", "While down"}
+            assert not new_build_left(result), "the new build is removed"
+            service.pop("stop_signal")
+            write_config()
+
+        def check_folder():
             # A host bind mount of /data, as compose.override.yaml sets it.
+            run(*compose, "down")
             host_data = directory / "existing"
             host_data.mkdir(mode=0o700)
             host_db = host_data / "renamed.db"
-            shutil.copyfile(saved, host_db)
+            copy_data(host_db)
             host_db.chmod(0o600)
             bind_data(app, service, host_data, "renamed.db")
             write_config()
@@ -239,7 +277,7 @@ def check_update(app, records, schema):
             records.add(request, "Bind-mounted")
             before = set(backup_files())
             update("update-test-2")
-            ready()
+            assert ready() == "update-test-2"
             [new] = set(backup_files()) - before
             assert records_in(backups / new) == {"Before update", "Bind-mounted"}
             assert host_db.stat().st_mode & 0o777 == 0o600
@@ -247,7 +285,6 @@ def check_update(app, records, schema):
             # A migration that fails its rehearsal stops the update with the old build untouched.
             fails_everywhere = new_context("fails-everywhere", FAILS_EVERYWHERE)
             fails_on_data = new_context("fails-on-data", FAILS_ON_DATA)
-            migrates = new_context("migrates", MIGRATION)
             old_container = container_id()
             before = backup_files()
             result = update("update-test-3", check=False, context=fails_everywhere)
@@ -274,7 +311,7 @@ def check_update(app, records, schema):
 
             # A pending migration is applied after the backup, and the new build runs.
             before = set(backup_files())
-            result = update("update-test-3", context=migrates)
+            result = update("update-test-3", context=new_context("migrates", MIGRATION))
             assert ready() == "update-test-3"
             assert names() == {"Before update", "Bind-mounted"}
             [new] = set(backup_files()) - before
@@ -288,48 +325,25 @@ def check_update(app, records, schema):
                 assert db.execute("SELECT version FROM platform_schema").fetchone() == (next_version,)
                 assert db.execute("SELECT note FROM update_test_notes").fetchall() == [("migrated",)]
 
-            # The same migration on the default named volume, still at version current.
-            run(*compose, "down")
-            volume_data(app, service)
-            write_config()
-            run("docker", "tag", previous, image)  # update-test-2, which runs on version current
-            run(*compose, "up", "-d", "--no-build")
-            assert ready() == "update-test-2"
-            before = set(backup_files())
-            result = update("update-test-4", context=migrates)
-            assert ready() == "update-test-4"
-            assert names() == {"Before update", "While down"}
-            [new] = set(backup_files()) - before
-            assert new.endswith(f"-v{current}-update-test-2.db"), new
-            assert f"Rehearsal on a snapshot: moved from version {current} to version {next_version}" in result.stdout
-            assert f"Database moved from version {current} to version {next_version}" in result.stdout
-            run(*compose, "down")
-            migrated = directory / "migrated.db"
-            with open(migrated, "wb") as file:
-                run(*compose, "run", "--rm", "--no-deps", "-T", "--entrypoint", "/bin/sh", app.name,
-                    "-euc", f'cat "${app.db_variable}"', stdout=file)
-            with sqlite3.connect(f"file:{migrated}?mode=ro", uri=True) as db:
-                assert db.execute("SELECT version FROM platform_schema").fetchone() == (next_version,)
-                assert db.execute("SELECT note FROM update_test_notes").fetchall() == [("migrated",)]
+        write_config()
+        try:
+            # First install: nothing running and no database yet.
+            result = update("update-test-1")
+            assert ready() == "update-test-1"
+            assert backup_files() == [], backup_files()
+            assert "Rehearsing" not in result.stderr, "nothing was running to snapshot"
+            assert "No database to back up" in result.stdout
+            assert "Running update-test-1" in result.stdout
+            records.add(request, "Before update")
+            old_image = output("docker", "inspect", "-f", "{{.Image}}", container_id())
 
-            # A stop that doesn't exit cleanly takes no backup and starts the previous build again.
-            service["stop_signal"] = "SIGKILL"
-            write_config()
-            run(*compose, "up", "-d", "--no-build")
-            ready()
-            before = backup_files()
-            result = update("update-test-5", check=False, context=migrates)
-            assert result.returncode == 1
-            assert "exited with status 137" in result.stderr, result.stderr
-            assert backup_files() == before
-            assert ready() == "update-test-4"
-            assert names() == {"Before update", "While down"}
-            assert not new_build_left(result), "the new build is removed"
-            service.pop("stop_signal")
-            write_config()
-            print("PASS: update from nothing, update with backup, retention, update while down, WAL fallback, "
-                  "bind mount, failed rehearsal, failed migration, migration, migration on the named volume, "
-                  "unclean stop")
+            if group == "volume":
+                check_volume()
+                print("PASS: update from nothing, update with backup, retention, update while down, WAL fallback, "
+                      "migration on the named volume, unclean stop")
+            else:
+                check_folder()
+                print("PASS: update from nothing, bind mount, failed rehearsal, failed migration, migration")
         finally:
             volume_data(app, service)
             service.pop("stop_signal", None)

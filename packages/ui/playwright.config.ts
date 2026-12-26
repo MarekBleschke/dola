@@ -10,6 +10,8 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   fullyParallel: true,
+  // Half of the processors, the default, leaves the rest idle: a test mostly waits.
+  workers: "100%",
   use: { baseURL: url, ...devices["Pixel 7"] },
   webServer: {
     // A production build, as apps ship: it rewrites styles for older browsers.

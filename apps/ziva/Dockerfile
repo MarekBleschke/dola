@@ -24,7 +24,8 @@ COPY migrations/ ./migrations/
 COPY web/embed.go ./web/embed.go
 COPY --from=web /src/apps/ziva/web/dist/ ./web/dist/
 ARG VERSION=dev
-RUN CGO_ENABLED=0 go build -trimpath \
+# The cache mount keeps compiled packages between builds, so only what changed compiles again.
+RUN --mount=type=cache,target=/root/.cache/go-build CGO_ENABLED=0 go build -trimpath \
     -ldflags "-X github.com/MarekBleschke/dola/apps/ziva/internal/command.version=${VERSION}" \
     -o /out/ziva ./cmd/ziva
 

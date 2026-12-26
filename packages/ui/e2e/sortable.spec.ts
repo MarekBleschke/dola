@@ -1,5 +1,5 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { looks, violations } from "./axe";
 
 const bills = (page: Page) => page.getByRole("region", { name: "Regular bills" });
 const names = (list: Locator) => list.getByRole("listitem").evaluateAll((rows) => rows.map((row) => row.querySelector("[aria-label^='Move'], [type=checkbox], [role=checkbox]")?.getAttribute("aria-label")?.replace(/^(Move:|Select) /, "").split(" ")[0]));
@@ -276,17 +276,16 @@ test("the cursor shows which grips can be used", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Move: Tuesday’s dinner" })).toHaveCSS("cursor", "default");
 });
 
-for (const app of ["ziva", "mera"]) {
-  for (const theme of ["light", "dark"]) {
-    test(`a lifted group is accessible for ${app} in ${theme}`, async ({ page }) => {
-      await page.goto(`/?app=${app}&theme=${theme}`);
-      await selecting(page).getByRole("button", { name: "Move: Bread" }).focus();
-      await page.keyboard.press("Space");
-      await expect(page.locator("[data-carried]")).toContainText("Eggs");
-      await page.waitForTimeout(350);
-      expect((await new AxeBuilder({ page }).include("[aria-label='Selecting groceries']").analyze()).violations).toEqual([]);
-    });
-  }
+for (const look of looks) {
+  const { app, theme } = look;
+  test(`a lifted group is accessible for ${app} in ${theme}`, async ({ page }) => {
+    await page.goto(`/?app=${app}&theme=${theme}`);
+    await selecting(page).getByRole("button", { name: "Move: Bread" }).focus();
+    await page.keyboard.press("Space");
+    await expect(page.locator("[data-carried]")).toContainText("Eggs");
+    await page.waitForTimeout(350);
+    expect(await violations(page, look, ["[aria-label='Selecting groceries']"])).toEqual([]);
+  });
 }
 
 test("Escape puts a group back", async ({ page }) => {

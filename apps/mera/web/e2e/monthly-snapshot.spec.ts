@@ -68,7 +68,7 @@ test("a balance that is right is checked in one tap, which records nothing", asy
   await expect(valueOf(page, name)).toHaveText(/\s500,00 zł$/);
 });
 
-test("a balance is the sum of its transactions, which are added, edited, moved and deleted", async ({ page }, testInfo) => {
+test("a balance is the sum of its transactions, which are added, edited, moved and deleted", { tag: "@desktop" }, async ({ page }, testInfo) => {
   const run = `${testInfo.project.name}-${crypto.randomUUID().slice(0, 8)}`;
   const name = `Naprawy ${run}`;
   const month = "/api/months/2098-02";
@@ -261,8 +261,7 @@ test("a transfer is one change of two items, from either of them", async ({ page
   }
 });
 
-test("carries a balance on, and deletes an item only once nothing needs it", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop");
+test("carries a balance on, and deletes an item only once nothing needs it", { tag: "@desktop-only" }, async ({ page }) => {
   const name = "Gotówka USD";
   await page.goto("/?miesiac=2041-02");
   await page.getByRole("link", { name: "Salda", exact: true }).click();
@@ -325,8 +324,7 @@ test("a deleted item stays empty, and a contribution waits for the balance it go
   await put(`/api/snapshot-items/later-${run}/retirement`, { retiredFrom: "2080-03" });
 });
 
-test("checks an interrupted transaction by itself, and sends it again only when asked", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "phone");
+test("checks an interrupted transaction by itself, and sends it again only when asked", async ({ page }) => {
   const item = await page.request.put("/api/snapshot-items/phone-cash", {
     data: { name: "Portfel", kind: "cash", activeFrom: "2042-06", balanceGrosz: 0 },
   });
@@ -363,8 +361,7 @@ test("checks an interrupted transaction by itself, and sends it again only when 
   expect(writes).toBe(2);
 });
 
-test("links a skarbonka to accounts and lokaty from its edit popup", async ({ page, request }, info) => {
-  test.skip(info.project.name !== "desktop");
+test("links a skarbonka to accounts and lokaty from its edit popup", { tag: "@desktop-only" }, async ({ page, request }) => {
   const month = "9998-01";
   const items = [
     ["parent", { name: "Bank testowy · oszczędności", kind: "account", activeFrom: month }, 100_000],

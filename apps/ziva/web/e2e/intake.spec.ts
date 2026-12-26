@@ -1,5 +1,5 @@
-import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page } from "@playwright/test";
+import { violations } from "./axe";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./own-server";
 
 // Saturday 5 December 2026, in the device's own time zone.
@@ -41,7 +41,7 @@ test("calorie entries are added, edited, moved and removed on today's intake day
   await add.getByRole("button", { name: "Add entry" }).click();
   await expect(add.getByText("Enter calories.")).toBeVisible();
   await fillEntry(page, "Add to Breakfast", { calories: "350", protein: "12" });
-  expect((await new AxeBuilder({ page }).include("[role=dialog]").analyze()).violations).toEqual([]);
+  expect(await violations(page, "[role=dialog]")).toEqual([]);
   await add.getByRole("button", { name: "Add entry" }).click();
   await expect(add).toBeHidden();
   const breakfast = mealType(page, "Breakfast");
@@ -58,7 +58,7 @@ test("calorie entries are added, edited, moved and removed on today's intake day
   await expect(totals).toContainText("Protein 12 g");
   await expect(totals).toContainText("Carbs 100 g");
   await expect(totals).toContainText("Fat 20 g");
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  expect(await violations(page)).toEqual([]);
 
   // Edit it: totals follow.
   await breakfast.getByRole("button", { name: /^Porridge/ }).click();
@@ -91,7 +91,7 @@ test("calorie entries are added, edited, moved and removed on today's intake day
   await expect(confirm).toBeHidden();
   await expect(edit).toBeVisible();
   await edit.getByRole("button", { name: "Remove entry" }).click();
-  expect((await new AxeBuilder({ page }).include("[role=dialog]").analyze()).violations).toEqual([]);
+  expect(await violations(page, "[role=dialog]")).toEqual([]);
   await confirm.getByRole("button", { name: "Remove" }).click();
   await expect(edit).toBeHidden();
   await expect(mealType(page, "Snack").getByRole("list")).toBeHidden();
@@ -246,7 +246,7 @@ test("the daily goal is set, changed on a later date, and earlier days keep the 
   const dialog = await fillGoal(page, { calories: "2000" });
   await dialog.getByRole("button", { name: "Save goal" }).click();
   await expect(dialog.getByText("Enter protein.")).toBeVisible();
-  expect((await new AxeBuilder({ page }).include("[role=dialog]").analyze()).violations).toEqual([]);
+  expect(await violations(page, "[role=dialog]")).toEqual([]);
   await fillGoal(page, { protein: "150", carbs: "150", fat: "50" });
   await dialog.getByRole("button", { name: "Save goal" }).click();
   await expect(dialog).toBeHidden();
@@ -254,7 +254,7 @@ test("the daily goal is set, changed on a later date, and earlier days keep the 
   await expect(totals.getByText("100 / 150 g", { exact: true })).toBeVisible();
   await expect(calories(page)).toHaveText(/2,100 kcal\s*2,000 kcal\s*100 kcal over/);
   await expect(totals.getByRole("row", { name: /^Protein/ })).toHaveText(/100 g\s*150 g\s*50 g left/);
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  expect(await violations(page)).toEqual([]);
 
   // A day before the goal started shows totals only.
   await page.goto("/intake/2026-12-01");
@@ -286,6 +286,9 @@ async function openGoal(page: Page) {
   return page.getByRole("dialog", { name: "Daily goal" });
 }
 
+// The fields of the tab before stay a moment longer, and have the same names.
+const onlyTab = (dialog: Locator) => expect(dialog.getByRole("tabpanel")).toHaveCount(1);
+
 const usual = { calories: 2000, protein: 150, carbs: 150, fat: 50 };
 
 test("a goal by weekday starts from the current one, and a weekday's values are copied to others", async ({ page, request }) => {
@@ -298,7 +301,7 @@ test("a goal by weekday starts from the current one, and a weekday's values are 
   const week = dialog.getByRole("list", { name: "Weekdays" });
   await expect(week.getByRole("listitem")).toHaveCount(7);
   await expect(week.getByRole("listitem").first()).toContainText("P 150 · F 50 · C 150");
-  expect((await new AxeBuilder({ page }).include("[role=dialog]").analyze()).violations).toEqual([]);
+  expect(await violations(page, "[role=dialog]")).toEqual([]);
 
   // Tuesday's training values go to Thursday too. A missing value is asked for at once.
   await week.getByRole("button", { name: "Edit: Tuesday" }).click();
@@ -309,7 +312,7 @@ test("a goal by weekday starts from the current one, and a weekday's values are 
   await tuesday.getByLabel("Calories (kcal)").fill("2600");
   await tuesday.getByRole("checkbox", { name: "Thursday" }).check();
   await expect(tuesday.getByRole("checkbox")).toHaveCount(6);
-  expect((await new AxeBuilder({ page }).include("[role=dialog]").analyze()).violations).toEqual([]);
+  expect(await violations(page, "[role=dialog]")).toEqual([]);
   await tuesday.getByRole("button", { name: "Done" }).click();
   await expect(tuesday).toBeHidden();
   await expect(week.getByRole("listitem").filter({ hasText: "2,600 kcal" })).toHaveCount(2);
@@ -348,6 +351,7 @@ test("a one-day goal is set on a past day, marked there, and removed", async ({ 
 
   const dialog = await openGoal(page);
   await dialog.getByRole("tab", { name: "Only this day" }).click();
+  await onlyTab(dialog);
   await expect(dialog.getByText("Only Friday, December 4, 2026.")).toBeVisible();
   await expect(dialog.getByLabel("Calories (kcal)")).toHaveValue("2000");
   await expect(dialog.getByRole("button", { name: "Use the regular goal" })).toBeHidden();
@@ -356,7 +360,7 @@ test("a one-day goal is set on a past day, marked there, and removed", async ({ 
   await expect(dialog).toBeHidden();
   await expect(calories(page)).toHaveText(/3,500 kcal/);
   await expect(totals.getByText("Goal for this day only")).toBeVisible();
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  expect(await violations(page)).toEqual([]);
   await page.goto("/intake");
   await expect(calories(page)).toHaveText(/2,000 kcal/);
 
@@ -377,6 +381,7 @@ test("changing the regular goal says that today keeps its one-day goal", async (
 
   const dialog = await openGoal(page);
   await dialog.getByRole("tab", { name: "Same every day" }).click();
+  await onlyTab(dialog);
   await expect(dialog.getByText("Saturday, December 5, 2026 keeps its own goal.")).toBeVisible();
   await expect(dialog.getByLabel("Calories (kcal)")).toHaveValue("2000");
   await fillGoal(page, { calories: "2200" });
@@ -417,7 +422,7 @@ test("carbs fill the rest of the calories, can be overridden, and a mismatch is 
   await carbs.fill("150");
   await expect(dialog.getByText("Macros add up to 1,650 kcal, 350 under the goal.")).toBeVisible();
   await expect(carbs).toHaveValue("150");
-  expect((await new AxeBuilder({ page }).include("[role=dialog]").analyze()).violations).toEqual([]);
+  expect(await violations(page, "[role=dialog]")).toEqual([]);
   await fill.click();
   await expect(carbs).toHaveValue("238");
   await expect(dialog.getByText(/^Macros add up to/)).toBeHidden();
@@ -443,7 +448,7 @@ test("the day totals say which values are in their goal range, by tolerances tha
   await expect(row("Protein")).toHaveText(/4 g left\s*in range$/);
   await expect(row("Fat")).toHaveText(/20 g left\s*below range$/);
   await expect(row("Carbs")).toHaveText(/50 g left$/);
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  expect(await violations(page)).toEqual([]);
 
   const dialog = await openGoal(page);
   const value = (name: string) => dialog.getByRole("button", { name: new RegExp(`^${name} tolerance`) });
@@ -464,7 +469,7 @@ test("the day totals say which values are in their goal range, by tolerances tha
   await field("Fat").fill("");
   await field("Fat").press("Enter");
   await expect(dialog.getByText("Enter 0 or more.")).toBeVisible();
-  expect((await new AxeBuilder({ page }).include("[role=dialog]").analyze()).violations).toEqual([]);
+  expect(await violations(page, "[role=dialog]")).toEqual([]);
 
   // Enter or leaving the field saves, with no button.
   await field("Fat").fill("25");

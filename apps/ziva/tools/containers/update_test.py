@@ -1,4 +1,4 @@
-"""Run the shared container test of container:update on ziva."""
+"""Run a group of the shared container test of container:update on ziva: volume or folder."""
 
 from pathlib import Path
 import sys
@@ -9,4 +9,4 @@ from container_test import check_update  # noqa: E402
 from records import Recipes  # noqa: E402
 
 
-check_update(App("ziva"), Recipes(), schema="internal/platform/database/schema.sql")
+check_update(App("ziva"), Recipes(), sys.argv[1], schema="internal/platform/database/schema.sql")

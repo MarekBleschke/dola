@@ -114,8 +114,10 @@ description = "Pull, rebuild while Mera runs, rehearse the migration on a snapsh
 run = "python3 ../../packages/update/update.py --app mera"
 
 [tasks."test:containers"]
-description = "Run the isolated container tests of container:update and the previews (requires Docker)"
-run = ["python3 tools/containers/update_test.py", "python3 tools/containers/preview_test.py"]
+description = "Run the isolated container tests of container:update and the previews side by side (requires Docker)"
+run = '''
+python3 ../../packages/update/side_by_side.py "python3 tools/containers/update_test.py volume" "python3 tools/containers/update_test.py folder" "python3 tools/containers/preview_test.py"
+'''
 
 [tasks."data:made-up"]
 description = "Load made-up data into an empty Mera on this machine, for screenshots without Docker: <port> (never 8581, the live one)"

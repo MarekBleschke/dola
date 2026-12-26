@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import { violations } from "./axe";
 import { expect, type APIRequestContext, type BrowserContext, type Page } from "@playwright/test";
 import { test } from "./own-server";
 import { createPlan, firstMealTypeId, savePlan } from "./plans";
@@ -93,19 +93,6 @@ function expectAppearance(colours: { background: number | null; text: number | n
     expect(colours.background).toBeGreaterThan(240);
     expect(colours.text).toBeLessThan(60);
   }
-}
-
-for (const colorScheme of schemes) {
-  test.describe(`${colorScheme} system preference`, () => {
-    test.use({ colorScheme });
-
-    for (const view of views) {
-      test(`the ${view.name} view has a ${colorScheme} page background and matching text`, async ({ page, request }) => {
-        await openView(page, request, view);
-        expectAppearance(await pageColours(page), colorScheme);
-      });
-    }
-  });
 }
 
 test("changing the system preference restyles an open page without a reload", async ({ page, request }) => {
@@ -237,19 +224,21 @@ const states: State[] = [
   },
 ];
 
-for (const colorScheme of schemes) {
-  test.describe(`contrast with a ${colorScheme} system preference`, () => {
-    test.use({ colorScheme, contextOptions: { reducedMotion: "reduce" } });
+test.describe(() => {
+  test.use({ contextOptions: { reducedMotion: "reduce" } });
 
-    for (const state of states) {
-      test(`text in the ${state.name} meets WCAG AA`, async ({ page, context, request }) => {
-        await state.beforeOpen?.(page);
-        await openView(page, request, state);
-        await state.prepare?.(page, context);
-        const { violations } = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
-        const failures = violations.flatMap(({ nodes }) => nodes.map(({ target, any }) => `${target.join(" ")}: ${any[0]?.message}`));
-        expect(failures).toEqual([]);
-      });
-    }
-  });
-}
+  // Each state is opened once and shown in both themes, as opening it takes the longest.
+  for (const state of states) {
+    test(`the ${state.name} follows the system's theme, with text that meets WCAG AA`, async ({ page, context, request }) => {
+      await page.emulateMedia({ colorScheme: schemes[0] });
+      await state.beforeOpen?.(page);
+      await openView(page, request, state);
+      await state.prepare?.(page, context);
+      for (const colorScheme of schemes) {
+        await page.emulateMedia({ colorScheme });
+        expectAppearance(await pageColours(page), colorScheme);
+        expect(await violations(page, undefined, { runOnly: ["color-contrast"] }), colorScheme).toEqual([]);
+      }
+    });
+  }
+});

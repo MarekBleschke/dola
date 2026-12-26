@@ -97,7 +97,7 @@ test("names the item that a contribution went to, in an open and a finished mont
   for (const item of ["first", "second"]) await put(`/api/snapshot-items/${item}-${id}/retirement`, { retiredFrom: following(month) });
 });
 
-test("edits a value in place, saves it on Enter and shows it regrouped", async ({ page, request }, info) => {
+test("edits a value in place, saves it on Enter and shows it regrouped", { tag: "@desktop" }, async ({ page, request }, info) => {
   const month = pick(info, "2070-03", "2070-04");
   const name = `Paliwo edycja ${month} ${run}`;
   const id = `edit-fuel-${month}-${run}`;

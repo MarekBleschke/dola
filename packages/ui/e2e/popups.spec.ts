@@ -1,5 +1,5 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { looks, violations } from "./axe";
 
 const phone = { width: 412, height: 839 };
 const wide = { width: 1280, height: 800 };
@@ -266,38 +266,41 @@ test("controls have the approved sizes, larger in popups, and fields don't make 
   expect(await popup(page).getByRole("textbox", { name: "Paid so far" }).evaluate((field) => parseFloat(getComputedStyle(field).fontSize))).toBeGreaterThanOrEqual(16);
 });
 
-for (const app of ["ziva", "mera"]) {
-  for (const theme of ["light", "dark"]) {
-    test(`what opens is accessible for ${app} in ${theme}`, async ({ page }) => {
-      // "region" wants everything inside a landmark, which what opens over the page never is.
-      const violations = async () => (await new AxeBuilder({ page }).exclude("iframe").disableRules("region").analyze()).violations;
-      await page.emulateMedia({ reducedMotion: "reduce" });
-      await page.goto(`/?app=${app}&theme=${theme}`);
-      await page.getByRole("button", { name: "Rent 1,234.50 £" }).click();
-      await page.getByRole("textbox", { name: "Rent" }).fill("x");
-      await page.keyboard.press("Enter");
-      await expect(page.getByRole("textbox", { name: "Rent" })).toHaveAttribute("aria-invalid", "true");
-      await page.getByRole("button", { name: "Delete: Internet" }).click();
-      expect(await violations()).toEqual([]);
-      await page.getByRole("button", { name: "More for Week 12" }).click();
-      await expect(page.getByRole("menu")).toBeVisible();
-      expect(await violations()).toEqual([]);
+for (const look of looks) {
+  const { app, theme } = look;
+  test(`what opens is accessible for ${app} in ${theme}`, async ({ page }) => {
+    // Only what opened: the catalogue's own test checks the page around it. "region" wants
+    // everything inside a landmark, which what opens over the page never is.
+    const problems = async (...opened: string[]) => {
+      for (const selector of opened) await expect(page.locator(selector).first()).toBeVisible();
+      return violations(page, look, opened, { rules: { region: { enabled: false } } });
+    };
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(`/?app=${app}&theme=${theme}`);
+    await page.getByRole("button", { name: "Rent 1,234.50 £" }).click();
+    await page.getByRole("textbox", { name: "Rent" }).fill("x");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("textbox", { name: "Rent" })).toHaveAttribute("aria-invalid", "true");
+    await page.getByRole("button", { name: "Delete: Internet" }).click();
+    expect(await problems("section:has([aria-invalid=true])", "[data-ui-inline-confirm][role=group]")).toEqual([]);
+    await page.getByRole("button", { name: "More for Week 12" }).click();
+    await expect(page.getByRole("menu")).toBeVisible();
+    expect(await problems("[role=menu]")).toEqual([]);
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Edit the bill" }).click();
+    await expect(popup(page)).toBeFocused();
+    expect(await problems("[role=dialog]")).toEqual([]);
+    await popup(page).getByRole("combobox").click();
+    await expect(page.getByRole("listbox")).toBeVisible();
+    expect(await problems("[role=listbox]")).toEqual([]);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    for (const opener of ["Delete the plan", "Read it all"]) {
+      await page.getByRole("button", { name: opener }).click();
+      await expect(page.getByRole("dialog")).toBeFocused();
+      expect(await problems("[role=dialog]")).toEqual([]);
       await page.keyboard.press("Escape");
-      await page.getByRole("button", { name: "Edit the bill" }).click();
-      await expect(popup(page)).toBeFocused();
-      expect(await violations()).toEqual([]);
-      await popup(page).getByRole("combobox").click();
-      await expect(page.getByRole("listbox")).toBeVisible();
-      expect(await violations()).toEqual([]);
-      await page.keyboard.press("Escape");
-      await page.keyboard.press("Escape");
-      for (const opener of ["Delete the plan", "Read it all"]) {
-        await page.getByRole("button", { name: opener }).click();
-        await expect(page.getByRole("dialog")).toBeFocused();
-        expect(await violations()).toEqual([]);
-        await page.keyboard.press("Escape");
-        await expect(page.getByRole("dialog")).toBeHidden();
-      }
-    });
-  }
+      await expect(page.getByRole("dialog")).toBeHidden();
+    }
+  });
 }

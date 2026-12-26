@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, expect, test } from "vitest";
 import { shownGroceryList } from "./shownGroceryList";
 import { sendingSteps, type WaitingChange } from "./waitingChanges";

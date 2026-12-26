@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -14,29 +15,45 @@ TAILNET_HOST = "box.tail1234.ts" ".net"
 ADDRESS = "192.168" ".1.20"
 
 
+def git(folder, *args):
+    return subprocess.run(["git", "-C", str(folder), *args], check=True, capture_output=True, text=True).stdout
+
+
+def commit(folder, name, text, message="add"):
+    Path(folder, name).write_text(text)
+    git(folder, "add", name)
+    git(folder, "commit", "-q", "-m", message)
+
+
 class Hook(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        """Make one repository with a pushed commit. Every test starts on a copy of it."""
+        temporary = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(temporary.cleanup)
+        cls.template = Path(temporary.name)
+        repo = cls.template / "repo"
+        subprocess.run(["git", "init", "-q", "--bare", str(cls.template / "remote.git")], check=True)
+        subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
+        git(repo, "config", "user.email", "test@example.com")
+        git(repo, "config", "user.name", "test")
+        git(repo, "remote", "add", "origin", "../remote.git")
+        commit(repo, "readme", "hello\n")
+        git(repo, "push", "-q", "origin", "main")
+
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
+        shutil.copytree(self.template, temporary.name, dirs_exist_ok=True)
         self.folder = Path(temporary.name, "repo")
         self.terms = Path(temporary.name, "terms.txt")
         self.terms.write_text("# mine\nAcmeBank\n")
-        remote = Path(temporary.name, "remote.git")
-        subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
-        subprocess.run(["git", "init", "-q", "-b", "main", str(self.folder)], check=True)
-        self.git("config", "user.email", "test@example.com")
-        self.git("config", "user.name", "test")
-        self.git("remote", "add", "origin", str(remote))
-        self.commit("readme", "hello\n")
-        self.git("push", "-q", "origin", "main")
 
     def git(self, *args):
-        return subprocess.run(["git", "-C", str(self.folder), *args], check=True, capture_output=True, text=True).stdout
+        return git(self.folder, *args)
 
     def commit(self, name, text, message="add"):
-        Path(self.folder, name).write_text(text)
-        self.git("add", name)
-        self.git("commit", "-q", "-m", message)
+        commit(self.folder, name, text, message)
 
     def run_hook(self, command):
         event = {"tool_input": {"command": command}, "cwd": str(self.folder)}

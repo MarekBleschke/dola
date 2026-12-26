@@ -16,6 +16,8 @@ export default defineConfig({
   test: {
     root: import.meta.dirname,
     environment: "jsdom",
+    // A page of its own for every file, as with the default pool, but set up in half the time.
+    pool: "vmThreads",
     include: ["src/**/*.test.tsx", "lint/**/*.test.js"],
     setupFiles: ["src/test-setup.ts"],
   },

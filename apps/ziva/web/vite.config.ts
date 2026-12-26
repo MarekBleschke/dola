@@ -35,7 +35,10 @@ export default defineConfig({
   // even when its own development packages are installed beside it.
   resolve: { dedupe: ["react", "react-dom", "@base-ui/react", "@dnd-kit/core", "@dnd-kit/sortable"] },
   test: {
-    environment: "jsdom",
+    // A test file that needs a page starts with "// @vitest-environment jsdom", which is slow to set up.
+    environment: "node",
+    // A page of its own for every file, as with the default pool, but set up in half the time.
+    pool: "vmThreads",
     include: ["src/**/*.test.{ts,tsx}"],
     setupFiles: ["src/test-setup.ts"],
   },

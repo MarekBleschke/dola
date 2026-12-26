@@ -8,7 +8,7 @@ Tap an amount to change it. Enter or leaving the field saves it, and Escape undo
 
 From `apps/mera/`, run `mise trust mise.toml && mise install` once per checkout. Start the app with `mise run run` and open <http://127.0.0.1:8581>. The binary embeds the PWA and publishes the HTTP contract at `/api/openapi.json`. SQLite data defaults to `data/mera.db`. Use `MERA_ADDR` and `MERA_DB` to choose another listener or database. `./bin/mera --version` prints the build and schema versions.
 
-Run `mise run check` for the Go and frontend checks and `mise run test:e2e` for the desktop and phone browser flows. `mise run check:all` runs both and the container test, so it needs Docker. It must pass before a pull request. After changing the API, run `mise run gen:api` to update the contract and TypeScript types.
+Run `mise run check` for the Go and frontend checks and `mise run test:e2e` for the browser flows, at phone size and, where it matters, at computer size too. `mise run check:all` runs both and the container test, so it needs Docker. It must pass before a pull request. After changing the API, run `mise run gen:api` to update the contract and TypeScript types.
 
 ## Schema changes and migrations
 

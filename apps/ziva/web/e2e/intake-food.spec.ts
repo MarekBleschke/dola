@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import { violations } from "./axe";
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { test } from "./own-server";
 
@@ -39,7 +39,7 @@ test("a food entry copies its food: its amount and portion change from that copy
   await page.getByRole("option", { name: /^szklanka\s\(/ }).click();
   await add.getByLabel("Amount").fill("1,5");
   await expect(add.getByRole("status")).toHaveText("480 kcal · P 14.4 · F 9.6 · C 72");
-  expect((await new AxeBuilder({ page }).include("[role=dialog]").analyze()).violations).toEqual([]);
+  expect(await violations(page, "[role=dialog]")).toEqual([]);
   await add.getByRole("button", { name: "Add entry" }).click();
   await expect(add).toBeHidden();
 
@@ -171,7 +171,7 @@ test.describe("with the Catalog", () => {
     await page.getByRole("option", { name: /^porcja\s\(/ }).click();
     await add.getByLabel("Amount").fill("2");
     await expect(add.getByRole("status")).toHaveText("140 kcal · P 10.4 · F 10.8 · C 0.4");
-    expect((await new AxeBuilder({ page }).include("[role=dialog]").analyze()).violations).toEqual([]);
+    expect(await violations(page, "[role=dialog]")).toEqual([]);
 
     // Choosing another food, or cancelling, saves no food.
     await add.getByRole("button", { name: "Choose another food" }).click();
@@ -217,7 +217,7 @@ test.describe("with the Catalog", () => {
     await expect(rows.first().getByText("Basic food", { exact: true })).toBeVisible();
     await expect(rows.last().getByText("Basic food", { exact: true })).toHaveCount(0);
     await expect(products.last()).toHaveAccessibleDescription(/^Vital/);
-    expect((await new AxeBuilder({ page }).include("[role=dialog]").analyze()).violations).toEqual([]);
+    expect(await violations(page, "[role=dialog]")).toEqual([]);
 
     await add.getByRole("searchbox", { name: "Search the Catalog" }).fill("jaja");
     await products.filter({ hasText: "Jajko" }).click();
@@ -257,7 +257,7 @@ test.describe("with the Catalog", () => {
     await add.getByLabel("Carbs").fill("1");
     await add.getByLabel("Fat").fill("10");
     await add.getByLabel("Grams in one szt").fill("50");
-    expect((await new AxeBuilder({ page }).include("[role=dialog]").analyze()).violations).toEqual([]);
+    expect(await violations(page, "[role=dialog]")).toEqual([]);
     await add.getByRole("button", { name: "Add entry" }).click();
     await expect(add).toBeHidden();
     const lunch = mealType(page, "Lunch");

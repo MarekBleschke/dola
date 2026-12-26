@@ -13,28 +13,6 @@ async function setup(request: APIRequestContext) {
   return plan.id;
 }
 
-test("handle drag saves cook order for the guide", async ({ page, request }) => {
-  const id = await setup(request);
-  await page.goto(`/plans/${id}`);
-  await page.getByRole("tab", { name: "Cook order", exact: true }).click();
-  const rows = page.getByRole("list", { name: "Cook order", exact: true }).getByRole("listitem");
-  await expect(rows).toHaveText(["1. Apple soup", "2. Bread", "3. Curry"]);
-  const saved = page.waitForResponse(response => response.url().endsWith(`/api/plans/${id}`) && response.request().method() === "PUT");
-  await dragByHandle(page, page.getByRole("button", { name: "Move Curry", exact: true }), page.getByRole("button", { name: "Move Apple soup", exact: true }));
-  await expect(rows).toHaveText(["1. Curry", "2. Apple soup", "3. Bread"]);
-  expect((await saved).ok()).toBeTruthy();
-  // The drag sensor briefly suppresses clicks after drop.
-  await expect(async () => {
-    const tab = page.getByRole("tab", { name: "Guide", exact: true });
-    await tab.click();
-    await expect(tab).toHaveAttribute("aria-selected", "true", { timeout: 200 });
-  }).toPass();
-  const guide = page.getByRole("list", { name: "Recipes in cook order" });
-  await expect(guide.getByRole("listitem").first()).toHaveText("1. Curry1 serving");
-  await page.reload();
-  await expect(guide.getByRole("listitem").first()).toHaveText("1. Curry1 serving");
-});
-
 test.describe("touch cook order", () => {
   test.use({ hasTouch: true });
   test("touch dragging starts from the handle, persists and is disabled offline", async ({ page, request, context }) => {
@@ -62,6 +40,7 @@ test.describe("touch cook order", () => {
     await expect(rows).toHaveText(["1. Curry", "2. Apple soup", "3. Bread"]);
     expect((await saved).ok()).toBeTruthy();
     await page.reload();
+    await expect(page.getByRole("list", { name: "Recipes in cook order" }).getByRole("listitem").first()).toHaveText("1. Curry1 serving");
     await page.getByRole("tab", { name: "Cook order", exact: true }).click();
     await expect(rows).toHaveText(["1. Curry", "2. Apple soup", "3. Bread"]);
     await context.setOffline(true);

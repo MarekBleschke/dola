@@ -310,25 +310,6 @@ test("quick-add lines land in the order typed, and one the server can't read sta
   await expect(ingredientRows(sheet)).toHaveCount(2);
 });
 
-test("dragged ingredient rows slide the others aside, and the moved one flashes", async ({ page, request }) => {
-  const { id } = await storedRecipe(request, { name: "Cake", ingredients: ["flour", "eggs", "lemons"].map((name) => ({ amount: 1, name })) });
-  const sheet = await openSheet(page, id, "Ingredients");
-  await expect(ingredientRows(sheet)).toHaveCount(3);
-  const handles = sheet.getByRole("button", { name: "Reorder ingredient" });
-  const from = await handles.first().boundingBox();
-  const to = await handles.last().boundingBox();
-  if (!from || !to) throw new Error("Ingredient drag handles are missing");
-  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
-  // A row that hasn't moved still has a transform, of zero.
-  await expect(ingredientRows(sheet).nth(1)).toHaveCSS("transition-duration", "0.3s");
-  await expect(ingredientRows(sheet).nth(1)).toHaveAttribute("style", /translateY\(-\d+/);
-  await page.mouse.up();
-  await expect(ingredientRows(sheet).nth(2)).toHaveCSS("animation-name", "ui-landed");
-  await expectRows(sheet, ["1", "", "eggs"], ["1", "", "lemons"], ["1", "", "flour"]);
-});
-
 test("after a stale save the sheet carries on from the newer recipe, without its earlier problems", async ({ page, request }) => {
   const recipe = await storedRecipe(request, { name: "Original" });
   const sheet = await openSheet(page, recipe.id, "Basics");

@@ -2,10 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { Request } from "@playwright/test";
 import { fieldOf, recordedAmount, valueOf } from "./budget-page";
 
-test("the phone confirms an interrupted save that reached Mera without sending another write", async ({
-  context, page,
-}, testInfo) => {
-  test.skip(testInfo.project.name !== "phone", "Phone entry");
+test("the phone confirms an interrupted save that reached Mera without sending another write", async ({ context, page }) => {
   const month = "2033-02";
   const endpoint = `/api/months/${month}/budget/monthly-amount/recorded-amount`;
   await page.goto(`/?miesiac=${month}`);
@@ -35,10 +32,7 @@ test("the phone confirms an interrupted save that reached Mera without sending a
   expect(writes).toBe(1);
 });
 
-test("a late original write cannot overwrite a newer amount after a verified retry", async ({
-  context, page,
-}, testInfo) => {
-  test.skip(testInfo.project.name !== "phone", "Phone entry");
+test("a late original write cannot overwrite a newer amount after a verified retry", async ({ context, page }) => {
   const month = "2033-03";
   const endpoint = `/api/months/${month}/budget/monthly-amount/recorded-amount`;
   await page.goto(`/?miesiac=${month}`);
@@ -82,10 +76,7 @@ test("a late original write cannot overwrite a newer amount after a verified ret
   await expect(shown).toHaveText(/\s91,30 zł$/);
 });
 
-test("the installed app shell opens offline without exposing saved figures or restoring a draft", async ({
-  context, page,
-}, testInfo) => {
-  test.skip(testInfo.project.name !== "phone", "Phone entry");
+test("the installed app shell opens offline without exposing saved figures or restoring a draft", async ({ context, page }) => {
   const month = "2033-04";
   const response = await page.request.put(`/api/months/${month}/budget/monthly-amount/recorded-amount`, {
     data: { recordedAmountGrosz: 12345 },
@@ -119,8 +110,7 @@ test.describe(() => {
   // controls can no longer be routed, so this test runs without it.
   test.use({ serviceWorkers: "block" });
 
-  test("retains an FWN amount after a write that never reached Mera", async ({ page }, info) => {
-    test.skip(info.project.name !== "phone");
+  test("retains an FWN amount after a write that never reached Mera", async ({ page }) => {
     const year = 2034;
     const id = crypto.randomUUID();
     const added = await page.request.put(`/api/fwn/${year}/expenses/${id}`, {

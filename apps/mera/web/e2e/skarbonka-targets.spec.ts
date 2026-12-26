@@ -95,7 +95,7 @@ test("a skarbonka is added with a target, which shows in its row and is changed 
   await put(`/api/snapshot-items/${run}/retirement`, { retiredFrom: "2091-05" });
 });
 
-test("the target month is picked over the form, and the focus returns to its field", async ({ page }) => {
+test("the target month is picked over the form, and the focus returns to its field", { tag: "@desktop" }, async ({ page }) => {
   await page.goto("/?miesiac=2091-03&widok=salda");
   await page.getByRole("button", { name: "Nowa pozycja", exact: true }).click();
   const form = page.getByRole("dialog", { name: "Nowa pozycja zestawienia" });

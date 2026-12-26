@@ -49,7 +49,7 @@ async function choose(page: Page, label: string, option: string) {
   await page.getByRole("option", { name: option, exact: true }).click();
 }
 
-test("adds, edits, renames and deletes the year's expenses", async ({ page }, testInfo) => {
+test("adds, edits, renames and deletes the year's expenses", { tag: "@desktop" }, async ({ page }, testInfo) => {
   const year = yearFor(testInfo, 2061);
   await page.goto(`/?miesiac=${year}-03&widok=fwn`);
   await expect(page.getByRole("heading", { name: `Rok ${year}` })).toBeVisible();
@@ -163,8 +163,7 @@ test("copies the previous year's recurring expenses into an empty year", async (
   await clearYear(page, year);
 });
 
-test("moves an expense within its section from its grip", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop");
+test("moves an expense within its section from its grip", { tag: "@desktop-only" }, async ({ page }, testInfo) => {
   const year = yearFor(testInfo, 2081);
   const names = ["A", "B", "C"];
   for (const name of names) await addExpense(page, year, "one-off", name, 10000);
@@ -194,6 +193,8 @@ test("moves an expense within its section from its grip", async ({ page }, testI
 // A fake Mera with plans for any year, to answer slowly, refuse or lose a write.
 test.describe("with a Mera that answers for the test", () => {
   test.use({ serviceWorkers: "block" });
+  // Every answer is a test's own, so the tests can run side by side.
+  test.describe.configure({ mode: "parallel" });
 
   type Expense = { id: string; name: string; amountGrosz: number };
   type Plan = { recurring: Expense[]; oneOff: Expense[] };
@@ -422,7 +423,7 @@ test.describe("with a Mera that answers for the test", () => {
     await expect.poll(sent).toEqual(["2027 Prąd=500", "2027 Czynsz=0"]);
   });
 
-  test("a press on the row below goes through, whether the amount left is saved or wrong", async ({ page }) => {
+  test("a press on the row below goes through, whether the amount left is saved or wrong", { tag: "@desktop" }, async ({ page }) => {
     const { plan } = await open(page, undefined, 2029);
     plan(2029).recurring = [{ id: "a", name: "Ubezpieczenie mieszkania i samochodu z assistance", amountGrosz: 10000 }, { id: "b", name: "Gaz", amountGrosz: 20000 }];
     await page.reload();
@@ -438,7 +439,7 @@ test.describe("with a Mera that answers for the test", () => {
     }
   });
 
-  test("the year stays while a field holds a text that isn't an amount", async ({ page }) => {
+  test("the year stays while a field holds a text that isn't an amount", { tag: "@desktop" }, async ({ page }) => {
     const { sent } = await open(page);
     await type(page, "Czynsz", "12x");
     await press(page, next(page, 2027));
@@ -530,7 +531,7 @@ test.describe("with a Mera that answers for the test", () => {
     expect(writes[1]).toEqual(writes[0]);
   });
 
-  test("tapping something else saves the open amount and does what was tapped", async ({ page }) => {
+  test("tapping something else saves the open amount and does what was tapped", { tag: "@desktop" }, async ({ page }) => {
     const { released, release } = hold();
     const { sent } = await open(page, (route, _, count) => count === 1 ? released.then(() => route.fulfill({ status: 204 })) : undefined);
     await type(page, "Czynsz", "1100");

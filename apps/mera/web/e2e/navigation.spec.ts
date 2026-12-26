@@ -5,6 +5,8 @@ import { choose, openMonth } from "./budget-page";
 // What Back and Forward do. Mera's answers are the tests' own, as the tests refuse, hold and
 // lose them. The service worker would send the requests past page.route.
 test.use({ serviceWorkers: "block" });
+// Every answer is a test's own, so the tests can run side by side.
+test.describe.configure({ mode: "parallel" });
 
 const title = (page: Page) => page.getByRole("heading", { level: 1 });
 const menuLink = (page: Page, name: string) => page.getByRole("navigation", { name: "Widok" }).getByRole("link", { name, exact: true });
@@ -27,7 +29,7 @@ async function routeSalda(page: Page) {
   return reads;
 }
 
-test("Back and Forward go through the screens, in the month each was left in", async ({ page }) => {
+test("Back and Forward go through the screens, in the month each was left in", { tag: "@desktop" }, async ({ page }) => {
   await page.goto("/?miesiac=2046-05");
   await menuLink(page, "Salda").click();
   await expect(title(page)).toHaveText(snapshotTitle);

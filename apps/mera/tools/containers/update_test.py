@@ -1,4 +1,4 @@
-"""Run the shared container test of container:update on Mera."""
+"""Run a group of the shared container test of container:update on Mera: volume or folder."""
 
 from pathlib import Path
 import sys
@@ -9,4 +9,4 @@ from container_test import check_update  # noqa: E402
 from records import Bills  # noqa: E402
 
 
-check_update(App("mera"), Bills(), schema="internal/platform/database/schema.sql")
+check_update(App("mera"), Bills(), sys.argv[1], schema="internal/platform/database/schema.sql")

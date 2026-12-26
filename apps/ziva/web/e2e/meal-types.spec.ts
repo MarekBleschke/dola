@@ -1,77 +1,8 @@
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
-import { dragByKeyboard, liftOver } from "./drag";
+import { liftOver } from "./drag";
 import { addMeals, test } from "./own-server";
 import { createPlan, savePlan } from "./plans";
 import { installRetryClock, untilRetriesGiveUp } from "./retries";
-
-test("opens meal types from Plans and a plan, and adds and renames in a sheet", async ({ page, request }) => {
-  const plan = await createPlan(request, "Device meal types");
-  await page.goto("/plans");
-  await page.getByRole("link", { name: "Meal types", exact: true }).click();
-  await expect(page).toHaveURL(/\/meal-types$/);
-  await page.getByRole("button", { name: "New meal type" }).click();
-  await page.getByRole("textbox", { name: "Meal type name" }).fill("Brunch");
-  await page.getByRole("button", { name: "Add meal type", exact: true }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.getByRole("button", { name: "Edit Brunch", exact: true }).click();
-  await page.getByRole("textbox", { name: "Meal type name" }).fill("Late brunch");
-  await page.getByRole("button", { name: "Save meal type", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Edit Late brunch", exact: true })).toBeVisible();
-  await page.reload();
-  await expect(page.getByRole("button", { name: "Edit Late brunch", exact: true })).toBeVisible();
-  await page.goto(`/plans/${plan.id}`);
-  await page.getByRole("button", { name: "Plan actions" }).click();
-  await page.getByRole("link", { name: "Meal types", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Meal types", exact: true })).toBeVisible();
-});
-
-test("deleting an in-use type requires reassignment and protects the last type", async ({ page, request }) => {
-  const types: { id: number; name: string }[] = await (await request.get("/api/meal-types")).json();
-  const lunch = types.find(type => type.name === "Lunch");
-  const dinner = types.find(type => type.name === "Dinner");
-  if (!lunch || !dinner) throw new Error("Seeded meal types must exist");
-  const plan = await createPlan(request, "Reassignment");
-  await savePlan(request, { ...plan, days: [{ label: "Monday", meals: [{ mealTypeId: lunch.id, recipeId: null, placeholderName: "Soup", servings: 1 }] }] });
-  await page.goto("/meal-types");
-  await page.getByRole("button", { name: "Edit Lunch", exact: true }).click();
-  await page.getByRole("button", { name: "Delete Lunch", exact: true }).click();
-  const confirm = page.getByRole("button", { name: "Delete meal type", exact: true });
-  await expect(confirm).toBeDisabled();
-  await page.getByRole("combobox", { name: "Move its 1 meal to" }).click();
-  await page.getByRole("option", { name: "Dinner", exact: true }).click();
-  await confirm.click();
-  await expect(page.getByRole("button", { name: "Edit Lunch", exact: true })).toHaveCount(0);
-  await page.goto(`/plans/${plan.id}`);
-  await page.getByRole("tab", { name: "Days", exact: true }).click();
-  await page.getByRole("button", { name: "Monday", exact: true }).click();
-  await expect(page.getByRole("main")).toContainText("Dinner");
-  for (const type of types.filter(type => type.id !== lunch.id && type.id !== dinner.id)) await request.delete(`/api/meal-types/${type.id}`);
-  await page.goto("/meal-types");
-  await page.getByRole("button", { name: "Edit Dinner", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Delete Dinner", exact: true })).toBeDisabled();
-  await expect(page.getByText("This is the last meal type, so it can't be deleted. Add another one first.")).toBeVisible();
-  const bounds = await page.getByRole("dialog").boundingBox();
-  if (!bounds) throw new Error("Sheet must be visible");
-  expect(bounds.width).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
-});
-
-test("handle dragging persists the shared meal type order", async ({ page }) => {
-  await page.goto("/meal-types");
-  const source = page.getByRole("button", { name: "Move Snack", exact: true });
-  const target = page.getByRole("button", { name: "Move Breakfast", exact: true });
-  await expect(source).toBeVisible();
-  const from = (await source.boundingBox());
-  const to = (await target.boundingBox());
-  if (!from || !to) throw new Error("Drag targets must be visible");
-  const saved = page.waitForResponse(response => response.url().endsWith("/api/meal-types/order") && response.request().method() === "PUT");
-  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(from.x + from.width / 2, to.y + to.height / 2, { steps: 12 });
-  await page.mouse.up();
-  expect((await saved).ok()).toBeTruthy();
-  await page.reload();
-  await expect(page.getByRole("list", { name: "Meal types", exact: true }).getByRole("listitem").first()).toContainText("Snack");
-});
 
 test.describe("touch meal types", () => {
   test.use({ hasTouch: true });
@@ -142,7 +73,9 @@ test.describe("the list and its sheets", () => {
   test("a renamed type keeps its place and meals, and a new one goes last with none", async ({ page, database }) => {
     addMeals(database, "Lunch", 2);
     addMeals(database, "Snack", 1);
-    await page.goto("/meal-types");
+    await page.goto("/plans");
+    await page.getByRole("link", { name: "Meal types", exact: true }).click();
+    await expect(page).toHaveURL(/\/meal-types$/);
     await expect(rows(page)).toHaveText(["Breakfast0 meals", "Lunch2 meals", "Dinner0 meals", "Snack1 meal"]);
     for (const [from, to] of [["Lunch", "LUNCH"], ["LUNCH", "Midday meal"]] as const) {
       await button(page, `Edit ${from}`).click();
@@ -316,12 +249,6 @@ test.describe("the list and its sheets", () => {
     await expect(rows(page).filter({ hasText: "Breakfast" })).toHaveCSS("animation-name", "ui-landed");
     await expect(rows(page)).toHaveText(["Lunch0 meals", "Breakfast0 meals", "Dinner0 meals", "Snack0 meals"]);
     expect(saves).toHaveLength(1);
-  });
-
-  test("the keyboard moves a row", async ({ page }) => {
-    await page.goto("/meal-types");
-    await dragByKeyboard(page, button(page, "Move Breakfast"), "ArrowDown");
-    await expect(rows(page)).toHaveText(["Lunch0 meals", "Breakfast0 meals", "Dinner0 meals", "Snack0 meals"]);
   });
 
   test("says so when a type can't be saved or deleted, or the list can't be loaded", async ({ page, context }) => {

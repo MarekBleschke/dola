@@ -12,10 +12,15 @@ const staleMessage = "This plan changed somewhere else, so your change wasn't sa
 // as stale. A failed save drops the changes queued behind it, because they were
 // made on top of it. `attempt` counts those failures: the editor starts again from
 // the stored plan when it moves on.
+//
+// `withUnsaved` puts the changes still on their way on top of the stored plan. An
+// editor that can open during a save has to start from that, or its next change
+// would write the days or the order from before them.
 export function usePlanChanges(id: number) {
   const client = useQueryClient();
   const [problem, setProblem] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [unsaved, setUnsaved] = useState<PlanChange[]>([]);
   const failures = useRef(0);
   const save = useMutation({
     networkMode: "always",
@@ -25,10 +30,12 @@ export function usePlanChanges(id: number) {
       if (!plan || madeIn !== failures.current) return null;
       return savePlan(change(plan));
     },
-    onSuccess: (saved) => {
-      if (!saved) return;
-      setProblem(null);
-      client.setQueryData(planKey(id), saved);
+    onSuccess: (saved, { change }) => {
+      if (saved) {
+        setProblem(null);
+        client.setQueryData(planKey(id), saved);
+      }
+      setUnsaved((current) => current.filter((waiting) => waiting !== change));
     },
     onError: async (error) => {
       setProblem(isApiError(error, 409) ? staleMessage : error.message);
@@ -36,6 +43,7 @@ export function usePlanChanges(id: number) {
         await client.invalidateQueries({ queryKey: planKey(id) });
       }
       failures.current += 1;
+      setUnsaved([]);
       setAttempt(failures.current);
     },
     onSettled: () =>
@@ -46,8 +54,13 @@ export function usePlanChanges(id: number) {
   });
 
   function change(change: PlanChange) {
+    setUnsaved((current) => [...current, change]);
     return save.mutateAsync({ change, madeIn: failures.current }).catch(() => null);
   }
 
-  return { change, problem, attempt };
+  function withUnsaved(plan: Plan) {
+    return unsaved.reduce((latest, change) => change(latest), plan);
+  }
+
+  return { change, withUnsaved, problem, attempt };
 }

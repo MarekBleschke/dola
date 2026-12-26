@@ -499,3 +499,95 @@ test("a placeholder turns into a recipe with its type and servings, and a meal n
   await expect(mealsOn(page, "Monday")).toContainText(["Beef stew"]);
   expect((await storedDays(request, plan.id))[0]?.meals).toEqual([{ mealTypeId: typeId("Lunch"), recipeId: stew, servings: 2 }]);
 });
+
+const openTab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true }).click();
+
+async function leaveAndReopenDays(page: Page) {
+  await openTab(page, "Macros");
+  await expect(days(page)).toHaveCount(0);
+  await openTab(page, "Days");
+}
+
+test("days reopened during a save show the change, and one made after the save keeps it", async ({ page, request }) => {
+  const plan = await planWith(request, ["Monday"]);
+  await openDays(page, plan.id);
+  const release = await holdSaves(page, plan.id);
+  await addDay(page);
+  await leaveAndReopenDays(page);
+  await expect(days(page)).toHaveText(["Monday", "Tuesday"]);
+
+  release();
+  await expect.poll(() => storedLabels(request, plan.id)).toEqual(["Monday", "Tuesday"]);
+  await expect(days(page)).toHaveText(["Monday", "Tuesday"]);
+  await openDay(page, "Monday");
+  await page.getByRole("button", { name: "Duplicate Monday", exact: true }).click();
+  await expect.poll(() => storedLabels(request, plan.id)).toEqual(["Monday", "Monday", "Tuesday"]);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("changes made before and after reopening the days during a save build on each other, and a rename is kept", async ({ page, request }) => {
+  const plan = await planWith(request, ["Monday"]);
+  await openDays(page, plan.id);
+  const release = await holdSaves(page, plan.id);
+  await addDay(page);
+  await addDay(page);
+  await page.getByRole("button", { name: "Plan actions", exact: true }).click();
+  await page.getByRole("button", { name: "Rename", exact: true }).click();
+  await page.getByLabel("Plan name", { exact: true }).fill("Cooking week");
+  await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel", exact: true }).click();
+  await leaveAndReopenDays(page);
+  await expect(days(page)).toHaveText(["Monday", "Tuesday", "Wednesday"]);
+  await openDay(page, "Monday");
+  await page.getByRole("button", { name: "Duplicate Monday", exact: true }).click();
+  await leaveAndReopenDays(page);
+  await expect(days(page)).toHaveText(["Monday", "Monday", "Tuesday", "Wednesday"]);
+
+  release();
+  await expect.poll(() => storedLabels(request, plan.id)).toEqual(["Monday", "Monday", "Tuesday", "Wednesday"]);
+  await expect(page.getByRole("heading", { name: "Cooking week", exact: true })).toBeVisible();
+  await expect(days(page)).toHaveText(["Monday", "Monday", "Tuesday", "Wednesday"]);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("a save refused while another tab is open leaves the stored days and says why", async ({ page, request }) => {
+  const plan = await planWith(request, ["Monday"]);
+  await openDays(page, plan.id);
+  await savePlan(request, { ...plan, days: [{ label: "Friday", meals: [] }] });
+  const release = await holdSaves(page, plan.id);
+  await addDay(page);
+  await addDay(page);
+  await openTab(page, "Macros");
+  release();
+  await expect(page.getByRole("alert")).toContainText("This plan changed somewhere else");
+  await openTab(page, "Days");
+  await expect(days(page)).toHaveText(["Friday"]);
+  await expect(page.getByRole("alert")).toContainText("This plan changed somewhere else");
+  await addDay(page);
+  await expect.poll(() => storedLabels(request, plan.id)).toEqual(["Friday", "Saturday"]);
+});
+
+test("a day added right after a refused save outlives the changes dropped with it", async ({ page, context, request }) => {
+  const plan = await planWith(request, ["Monday"]);
+  await openDays(page, plan.id);
+  await savePlan(request, { ...plan, days: [{ label: "Friday", meals: [] }] });
+  const release = await holdSaves(page, plan.id);
+  await addDay(page);
+  await addDay(page);
+  // The queue moves on to the second change only once the plan's view is reloaded.
+  // The service worker asks for it, so the route is on the context.
+  let releaseView = () => {};
+  const viewHeld = new Promise<void>((resolve) => { releaseView = resolve; });
+  await context.route(`**/api/plans/${plan.id}/view`, async (route) => {
+    await viewHeld;
+    await route.continue();
+  });
+  release();
+  await expect(days(page)).toHaveText(["Friday"]);
+  await addDay(page);
+  await expect(days(page)).toHaveText(["Friday", "Saturday"]);
+  releaseView();
+  await expect.poll(() => storedLabels(request, plan.id)).toEqual(["Friday", "Saturday"]);
+  await addDay(page);
+  await expect.poll(() => storedLabels(request, plan.id)).toEqual(["Friday", "Saturday", "Sunday"]);
+});

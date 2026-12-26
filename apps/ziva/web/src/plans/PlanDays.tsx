@@ -1,8 +1,8 @@
 import { Button, Checkbox, CopyIcon, DeletePopup, IconButton, List, Message, PlusIcon, Popup, Row, SortableList, SortableRow, TextField, TrashIcon } from "@marekbleschke/ui";
 import { useReloadHold } from "../useReloadHold";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Fragment, useRef, useState, type ReactNode } from "react";
-import { planKey, type Plan } from "./planData";
+import type { Plan } from "./planData";
 import type { PlanChange } from "./planChanges";
 import { copyMeals, newDayRow, nextWeekday, toDays, type DayRow } from "./dayRows";
 import { dayMacros, firstFreeMealType, inMealTypeOrder, isDayIncomplete, mealKcal, newMealRow, type MealRow } from "./mealRows";
@@ -91,7 +91,6 @@ function DayCard({ row, recipes, children }: { row: DayRow; recipes: RecipeSumma
 }
 
 export function PlanDays({ plan, onChange, disabled, problem, attempt = 0 }: PlanDaysProps) {
-  const client = useQueryClient();
   const types = useQuery({ queryKey: mealTypesKey, queryFn: fetchMealTypes });
   const recipes = useQuery({ queryKey: recipesKey, queryFn: fetchRecipes });
   const [rows, setRows] = useState(() => plan.days.map(newDayRow));
@@ -111,13 +110,9 @@ export function PlanDays({ plan, onChange, disabled, problem, attempt = 0 }: Pla
   useReloadHold(panel?.type === "copy");
   function change(next: DayRow[]) {
     setRows(next);
-    return onChange(current => ({ ...current, days: toDays(next) })).then(saved => {
-      if (!saved) {
-        const latest = client.getQueryData<Plan>(planKey(plan.id)) ?? plan;
-        setRows(restoreRows(latest, rows));
-      }
-      return saved !== null;
-    });
+    // A failure moves `attempt` on, which restores the rows. Restoring them here too
+    // would come later for a queued change, and undo what was changed since.
+    return onChange(current => ({ ...current, days: toDays(next) })).then(saved => saved !== null);
   }
   function labelDraft(dayKey: number, draft?: LabelDraft) {
     setLabels(current => {

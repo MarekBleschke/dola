@@ -15,6 +15,14 @@ async function advanceUntil(page: Page, check: () => Promise<unknown> | unknown)
   }).toPass({ intervals: [20], timeout: 15_000 });
 }
 const settled = { timeout: 50 };
+// Waits until the service worker keeps a copy of each read. Its being ready does
+// not mean the page's first reads are saved, and blocking one without a copy
+// leaves it failing through its retries instead of answering from the device.
+async function savedByWorker(page: Page, ...urls: string[]) {
+  for (const url of urls) {
+    await expect.poll(() => page.evaluate(async (url) => !!(await caches.match(url)), url)).toBe(true);
+  }
+}
 // The rows the server doesn't have the latest change of yet, which carry a
 // "not saved" marker: waiting adds among them, as they sit among the items.
 const notSaved = (page: Page) => page.getByRole("listitem").filter({ has: page.getByRole("img", { name: "Not saved" }) });
@@ -972,6 +980,7 @@ test("server failure disables editing even with a connected device, and reconnec
   await request.put("/api/current-plan", { data: { planId: original.id } });
   await page.goto("/guide");
   await expect(page.getByText("Saved plan", { exact: true })).toBeVisible();
+  await savedByWorker(page, "/api/current-plan/view");
   await context.route("**/api/current-plan/view", (route) => route.abort());
   await page.reload();
   expect(await page.evaluate(() => navigator.onLine)).toBe(true);
@@ -996,6 +1005,7 @@ test("saved-list actions recover when its server returns without a network event
   await page.clock.install();
   await page.goto(`/groceries/${list.id}`);
   await expect(page.getByRole("heading", { name: "Tailscale shop" })).toBeVisible();
+  await savedByWorker(page, "/api/current-plan/view", `/api/grocery-lists/${list.id}`);
   await context.route("**/api/current-plan/view", (route) => route.abort());
   await context.route(`**/api/grocery-lists/${list.id}`, (route) => route.abort());
   await page.reload();
@@ -1013,11 +1023,14 @@ test("saved-list actions recover when its server returns without a network event
   await expect(page.getByRole("button", { name: "Rename", exact: true })).toBeEnabled();
 });
 
-for (const entry of ["/plans", "/groceries"]) {
+for (const { entry, reads } of [
+  { entry: "/plans", reads: ["/api/current-plan/view"] },
+  { entry: "/groceries", reads: ["/api/current-plan/view", "/api/grocery-lists"] },
+]) {
   test(`the offline strip on ${entry} goes when its server returns without a network event`, async ({ page, context }) => {
     await page.clock.install();
     await page.goto(entry);
-    await page.evaluate(() => navigator.serviceWorker.ready);
+    await savedByWorker(page, ...reads);
     await context.route("**/api/current-plan/view", (route) => route.abort());
     await context.route("**/api/grocery-lists", (route) => route.abort());
     await page.reload();
@@ -1036,6 +1049,7 @@ test("the offline strip shows only the time for a load from today, and the date 
   // The service worker answers this read, so its copy carries the load time.
   await page.reload();
   await expect(page.getByRole("heading", { name: "Groceries" })).toBeVisible();
+  await savedByWorker(page, "/api/grocery-lists");
   await context.setOffline(true);
   await page.reload();
   const strip = page.getByRole("status", { name: "Offline status" });
@@ -1050,7 +1064,7 @@ test("the offline strip shows only the time for a load from today, and the date 
 
 test("retrying from the offline strip asks the server again at once", async ({ page, context }) => {
   await page.goto("/plans");
-  await page.evaluate(() => navigator.serviceWorker.ready);
+  await savedByWorker(page, "/api/current-plan/view");
   let reads = 0;
   await context.route("**/api/current-plan/view", async (route) => { reads++; await route.abort(); });
   await page.reload();

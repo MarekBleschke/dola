@@ -1,0 +1,7 @@
+[extend]
+useDefault = true
+
+# Made-up tokens and idempotency keys in tests, and the name of a storage key.
+[[allowlists]]
+targetRules = ["generic-api-key"]
+paths = ['''_test\.go$''', '''web/src/groceries/waitingChanges\.ts$''']

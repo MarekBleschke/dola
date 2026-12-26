@@ -1,0 +1,59 @@
+name: Packages
+
+# The shared packages' own checks: quick ones on a pull request, all of them on
+# main. See docs/adr/0001. A change here also runs every app's workflow, container
+# tests included, because their path filters name packages/.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packages/**'
+      - '.github/workflows/packages.yml'
+      - '!**/*.md'
+  pull_request:
+    paths:
+      - 'packages/**'
+      - '.github/workflows/packages.yml'
+      - '!**/*.md'
+
+# A newer push to the same branch, main included, cancels the run before it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: packages
+
+jobs:
+  quick:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+        with:
+          working_directory: packages
+      - uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: packages-npm-${{ hashFiles('packages/ui/package-lock.json') }}
+      - run: mise run check:quick
+
+  check:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+        with:
+          working_directory: packages
+      - uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: packages-npm-${{ hashFiles('packages/ui/package-lock.json') }}
+      - run: mise run ui:deps
+      - run: npm --prefix ui exec -- playwright install-deps chromium
+      - run: mise run check

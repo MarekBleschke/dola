@@ -1,0 +1,29 @@
+name: ziva
+
+services:
+  ziva:
+    build:
+      context: .
+      additional_contexts:
+        packages: ../../packages
+      args:
+        VERSION: ${ZIVA_VERSION:-dev}
+    # ZIVA_DATA, ZIVA_UID and ZIVA_GID in .env keep the data in a host folder instead of
+    # the volume; see docs/containers.md.
+    user: "${ZIVA_UID:-10001}:${ZIVA_GID:-10001}"
+    restart: always
+    stop_grace_period: 30s
+    environment:
+      ZIVA_ADDR: 0.0.0.0:8580
+      ZIVA_DB: /data/ziva.db
+      ZIVA_LOCALE: ${ZIVA_LOCALE:-C}
+      ZIVA_ALLOWED_HOSTS: ${ZIVA_ALLOWED_HOSTS:-}
+    ports:
+      - "127.0.0.1:8580:8580"
+    volumes:
+      - ${ZIVA_DATA:-data}:/data
+    logging:
+      driver: local
+
+volumes:
+  data:

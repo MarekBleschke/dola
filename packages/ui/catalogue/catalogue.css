@@ -1,0 +1,35 @@
+@import "tailwindcss";
+@import "../src/styles.css";
+
+/* An app sets only its own four colours. The catalogue holds both sets. */
+@theme {
+  --color-ui-main: light-dark(#973e16, #fe9e79);
+  --color-ui-main-hover: light-dark(#7f2c00, #ffbca2);
+  --color-ui-main-tint: light-dark(#ffece4, #31221d);
+  --color-ui-on-main: light-dark(#fff, #20120d);
+}
+
+[data-app="mera"] {
+  --color-ui-main: light-dark(#0d6f44, #7fcf9f);
+  --color-ui-main-hover: light-dark(#005a34, #9de0b7);
+  --color-ui-main-tint: light-dark(#e3f6e9, #1c2a22);
+  --color-ui-on-main: light-dark(#fff, #0c1911);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+body {
+  position: relative;
+  @apply bg-ui-surface text-ui-content;
+}
+
+/* Keeps the page's own layers below anything that opens over it. */
+#root {
+  isolation: isolate;
+}

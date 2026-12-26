@@ -1,0 +1,25 @@
+name: mera
+
+services:
+  mera:
+    build:
+      context: .
+      additional_contexts:
+        packages: ../../packages
+      args:
+        VERSION: ${MERA_VERSION:-dev}
+    restart: always
+    # Longer than the 15 seconds Mera lets requests finish: an update refuses to
+    # migrate after a forced kill.
+    stop_grace_period: 30s
+    ports:
+      - "127.0.0.1:8581:8581"
+    environment:
+      MERA_ALLOWED_HOSTS: ${MERA_ALLOWED_HOSTS:-}
+    volumes:
+      - data:/data
+    logging:
+      driver: local
+
+volumes:
+  data:

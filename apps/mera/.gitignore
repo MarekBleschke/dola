@@ -1,0 +1,15 @@
+export-data/
+bin/
+data/
+node_modules/
+web/dist/*
+!web/dist/.gitkeep
+playwright-report/
+test-results/
+.env
+.env.*
+compose.override.yaml
+# Backups and databases hold real finances. The last * covers SQLite's -wal and -shm files.
+mera-backup-*.db*
+.mera-backup.*
+*.db.restore.*

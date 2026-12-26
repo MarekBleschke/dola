@@ -1,0 +1,80 @@
+name: Mera
+
+# Pull requests get lint and type checks only: the full tests run locally first.
+# main runs everything after a merge. See docs/adr/0001.
+# Runs only when Mera, the shared packages or this workflow changes. Each app has its own workflow.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/mera/**'
+      - 'packages/**'
+      - '.github/workflows/mera.yml'
+      - '!apps/mera/docs/**'
+      - '!**/*.md'
+      - '!**/*.mdx'
+  pull_request:
+    paths:
+      - 'apps/mera/**'
+      - 'packages/**'
+      - '.github/workflows/mera.yml'
+      - '!apps/mera/docs/**'
+      - '!**/*.md'
+      - '!**/*.mdx'
+
+# A newer push to the same branch, main included, cancels the run before it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: apps/mera
+
+jobs:
+  quick:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+        with:
+          working_directory: apps/mera
+      - uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: mera-npm-${{ hashFiles('apps/mera/package-lock.json') }}
+      - run: mise run check:quick
+
+  check:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+        with:
+          working_directory: apps/mera
+      - uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: mera-npm-${{ hashFiles('apps/mera/package-lock.json') }}
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: mera-go-${{ github.job }}-${{ hashFiles('apps/mera/go.sum', 'apps/mera/mise.toml') }}
+      - run: mise run check
+      - run: npm exec -- playwright install-deps chromium
+      - run: mise run test:e2e
+
+  containers:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/containers/update_test.py
+      - run: python3 tools/containers/preview_test.py

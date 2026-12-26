@@ -1,0 +1,58 @@
+[tools]
+go = "1.26.5"
+node = "24.22.2"
+python = "3.14.10"
+
+[tasks."test:go"]
+description = "Vet and test the Go packages"
+run = [
+  "cd database && go vet ./... && go test ./...",
+  "cd backend && go vet ./... && go test ./...",
+]
+
+[tasks."test:update"]
+description = "Run the update tools' unit tests (no Docker; each app's test:containers drives them for real)"
+run = "python3 -m unittest discover -s update"
+
+[tasks."test:preview"]
+description = "Run the preview tool's unit tests (no Docker; each app's test:containers drives it for real)"
+run = "python3 -m unittest discover -s preview"
+
+[tasks."ui:deps"]
+description = "Install the UI library's npm packages"
+sources = ["ui/package.json", "ui/package-lock.json"]
+outputs = ["ui/node_modules/.package-lock.json"]
+run = "npm --prefix ui ci"
+
+[tasks.catalogue]
+description = "Show every shared widget in a local page that reloads on changes"
+depends = ["ui:deps"]
+run = "npm --prefix ui run catalogue"
+
+[tasks."catalogue:phone"]
+description = "The same page, open to a phone over Tailscale until you stop it"
+depends = ["ui:deps"]
+run = "npm --prefix ui run catalogue:phone"
+
+[tasks."check:ui"]
+description = "Type-check and lint the UI library"
+depends = ["ui:deps"]
+run = ["npm --prefix ui run typecheck", "npm --prefix ui run lint"]
+
+[tasks."test:ui"]
+description = "Run the UI library's Vitest suite, then Playwright against the catalogue"
+depends = ["ui:deps"]
+run = [
+  "npm --prefix ui test",
+  "npm --prefix ui exec -- playwright install chromium",
+  "npm --prefix ui run e2e",
+]
+
+[tasks.check]
+description = "Run the packages' own checks; a change here also needs check:all in every app"
+depends = ["test:go", "test:update", "test:preview", "check:ui", "test:ui"]
+
+[tasks."check:quick"]
+description = "Vet the Go, compile the Python, and lint and type-check the UI library: what GitHub runs on a pull request"
+depends = ["check:ui"]
+run = ["cd database && go vet ./...", "cd backend && go vet ./...", "python3 -m compileall -q update preview"]

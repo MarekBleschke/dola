@@ -1,0 +1,30 @@
+{
+  "_comment": "Shared by scripts/test_gtin.py and server/gtin_test.go. Each case: input -> gtin14 + valid_checksum, or error=true when the code is rejected. Expected values are hand-verified literals.",
+  "cases": [
+    {"name": "EAN-13 valid",                       "input": "4006381333931",   "gtin14": "04006381333931", "valid_checksum": true},
+    {"name": "EAN-13 Polish prefix 590",           "input": "5900259000002",   "gtin14": "05900259000002", "valid_checksum": true},
+    {"name": "EAN-8 valid",                        "input": "96385074",        "gtin14": "00000096385074", "valid_checksum": true},
+    {"name": "EAN-8 second example",               "input": "73513537",        "gtin14": "00000073513537", "valid_checksum": true},
+    {"name": "EAN-8 starting with 1",              "input": "12345670",        "gtin14": "00000012345670", "valid_checksum": true},
+    {"name": "EAN-8 with leading zeros stays EAN-8 (valid as EAN-8, not as UPC-E)", "input": "00000017", "gtin14": "00000000000017", "valid_checksum": true},
+    {"name": "UPC-A valid",                        "input": "012345678905",    "gtin14": "00012345678905", "valid_checksum": true},
+    {"name": "UPC-A second example",               "input": "036000291452",    "gtin14": "00036000291452", "valid_checksum": true},
+    {"name": "UPC-A and its EAN-13 reading agree (UPC-A form)",   "input": "012345678905",  "gtin14": "00012345678905", "valid_checksum": true},
+    {"name": "UPC-A and its EAN-13 reading agree (EAN-13 form)",  "input": "0012345678905", "gtin14": "00012345678905", "valid_checksum": true},
+    {"name": "UPC-E expands to UPC-A before padding (X=1)",       "input": "04252614", "gtin14": "00042100005264", "valid_checksum": true},
+    {"name": "UPC-E expands to UPC-A before padding (X=6)",       "input": "01234565", "gtin14": "00012345000065", "valid_checksum": true},
+    {"name": "UPC-E with bad check digit still expands, flagged", "input": "01234560", "gtin14": "00012345000060", "valid_checksum": false},
+    {"name": "UPC-E and its UPC-A form agree",     "input": "042100005264",    "gtin14": "00042100005264", "valid_checksum": true},
+    {"name": "GTIN-14 valid",                      "input": "10012345678902",  "gtin14": "10012345678902", "valid_checksum": true},
+    {"name": "leading zeros EAN-13",               "input": "0000000000017",   "gtin14": "00000000000017", "valid_checksum": true},
+    {"name": "bad check digit is reported, not rejected (EAN-13)", "input": "4006381333932", "gtin14": "04006381333932", "valid_checksum": false},
+    {"name": "bad check digit (EAN-8)",            "input": "96385075",        "gtin14": "00000096385075", "valid_checksum": false},
+    {"name": "non-digit characters are stripped (spaces, dashes)", "input": " 4006-3813 33931 ", "gtin14": "04006381333931", "valid_checksum": true},
+    {"name": "non-digit characters (letters)",     "input": "EAN 5900259000002", "gtin14": "05900259000002", "valid_checksum": true},
+    {"name": "exactly 7 digits is too short",      "input": "9638507",         "error": true},
+    {"name": "empty string",                       "input": "",                "error": true},
+    {"name": "no digits at all",                   "input": "abc-def",         "error": true},
+    {"name": "15 digits is too long",              "input": "123456789012345", "error": true},
+    {"name": "too short after stripping",          "input": "12-34-56",        "error": true}
+  ]
+}

@@ -1,0 +1,7 @@
+[tools]
+go = "1.26.5"
+
+[tasks."install:ziva-cli"]
+description = "Install ziva-cli into ~/.local/bin"
+dir = "{{config_root}}/cli"
+run = 'GOBIN="$HOME/.local/bin" go install ./cmd/ziva-cli'

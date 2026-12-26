@@ -1,0 +1,4448 @@
+{
+  "components": {
+    "schemas": {
+      "AddBillInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "charges": {
+            "description": "For a monthly opłata: the expected charge in each calendar month it is paid, each month at most once",
+            "items": {
+              "$ref": "#/components/schemas/BillCharge"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "type": "array"
+          },
+          "id": {
+            "description": "The new opłata's ID, chosen by the client",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "type": "string"
+          },
+          "linkedItemId": {
+            "description": "The Salda account or skarbonka it is paid from, for information only",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "paymentDay": {
+            "description": "For a monthly opłata: the day of the month it is paid, for information only. The last day of a month without it",
+            "format": "int64",
+            "maximum": 31,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "paymentMethod": {
+            "default": "automatic",
+            "description": "Automatic (standing order, direct debit or card) or manual (a transfer the owner makes)",
+            "enum": [
+              "automatic",
+              "manual"
+            ],
+            "type": "string"
+          },
+          "weekly": {
+            "$ref": "#/components/schemas/WeeklySchedule",
+            "description": "For an opłata paid every week"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "AddFWNExpenseInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "amountGrosz": {
+            "description": "Annual cost of a recurring expense, or the cost of a one-off expense, in grosz",
+            "format": "int64",
+            "maximum": 999999999999,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "kind": {
+            "description": "Recurring, with an annual cost, or one-off, with a cost in this year",
+            "enum": [
+              "recurring",
+              "one-off"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "amountGrosz"
+        ],
+        "type": "object"
+      },
+      "Bill": {
+        "additionalProperties": false,
+        "properties": {
+          "chargeGrosz": {
+            "description": "The charge in the month, if any",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "charges": {
+            "description": "In calendar order. None for a weekly opłata",
+            "items": {
+              "$ref": "#/components/schemas/BillCharge"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "linkedItemId": {
+            "description": "The linked Salda account or skarbonka",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "linkedItemName": {
+            "description": "Name of the linked item",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "linkedItemRetired": {
+            "description": "Whether the linked item is retired as of the month",
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nextPayment": {
+            "$ref": "#/components/schemas/BillPayment",
+            "description": "The first payment after the month"
+          },
+          "paymentDay": {
+            "description": "The day of the month a monthly opłata is paid, if known",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "paymentMethod": {
+            "enum": [
+              "automatic",
+              "manual"
+            ],
+            "type": "string"
+          },
+          "paymentsInMonth": {
+            "description": "How many weekly amounts the month's charge of a weekly opłata adds up",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "weekly": {
+            "$ref": "#/components/schemas/WeeklySchedule",
+            "description": "Only for a weekly opłata, with its months in calendar order"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "charges",
+          "paymentDay",
+          "chargeGrosz",
+          "paymentsInMonth",
+          "nextPayment",
+          "linkedItemId",
+          "linkedItemName",
+          "linkedItemRetired",
+          "paymentMethod"
+        ],
+        "type": "object"
+      },
+      "BillCharge": {
+        "additionalProperties": false,
+        "properties": {
+          "amountGrosz": {
+            "format": "int64",
+            "maximum": 999999999999,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "month": {
+            "description": "Calendar month",
+            "format": "int64",
+            "maximum": 12,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "amountGrosz"
+        ],
+        "type": "object"
+      },
+      "BillPayment": {
+        "additionalProperties": false,
+        "properties": {
+          "amountGrosz": {
+            "description": "The charge or, for a weekly opłata, the weekly amount",
+            "format": "int64",
+            "type": "integer"
+          },
+          "date": {
+            "description": "The day in YYYY-MM-DD format, if known",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "month": {
+            "description": "Calendar month in YYYY-MM format",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "date",
+          "amountGrosz"
+        ],
+        "type": "object"
+      },
+      "BillPlan": {
+        "additionalProperties": false,
+        "properties": {
+          "charges": {
+            "description": "For a monthly opłata: the expected charge in each calendar month it is paid, each month at most once",
+            "items": {
+              "$ref": "#/components/schemas/BillCharge"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "type": "array"
+          },
+          "linkedItemId": {
+            "description": "The Salda account or skarbonka it is paid from, for information only",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "paymentDay": {
+            "description": "For a monthly opłata: the day of the month it is paid, for information only. The last day of a month without it",
+            "format": "int64",
+            "maximum": 31,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "paymentMethod": {
+            "default": "automatic",
+            "description": "Automatic (standing order, direct debit or card) or manual (a transfer the owner makes)",
+            "enum": [
+              "automatic",
+              "manual"
+            ],
+            "type": "string"
+          },
+          "weekly": {
+            "$ref": "#/components/schemas/WeeklySchedule",
+            "description": "For an opłata paid every week"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "BillsOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "amountDueGrosz": {
+            "description": "Sum of the month's charges",
+            "format": "int64",
+            "type": "integer"
+          },
+          "bills": {
+            "items": {
+              "$ref": "#/components/schemas/Bill"
+            },
+            "type": "array"
+          },
+          "manualAmountDueGrosz": {
+            "description": "The part of the month's charges that is paid manually",
+            "format": "int64",
+            "type": "integer"
+          },
+          "month": {
+            "description": "The calendar month the amounts are for",
+            "type": "string"
+          },
+          "monthlyAverageGrosz": {
+            "description": "The charges of the month's whole calendar year over 12, rounded to whole złoty",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "bills",
+          "amountDueGrosz",
+          "manualAmountDueGrosz",
+          "monthlyAverageGrosz"
+        ],
+        "type": "object"
+      },
+      "BudgetEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "cadence": {
+            "description": "How often a fixed entry's default recurs; monthly when omitted",
+            "enum": [
+              "monthly",
+              "weekly"
+            ],
+            "type": "string"
+          },
+          "defaultAmountGrosz": {
+            "description": "Monthly default, or the weekly rate of a weekly entry",
+            "format": "int64",
+            "maximum": 999999999999,
+            "minimum": -999999999999,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "destination": {
+            "$ref": "#/components/schemas/EntryDestination",
+            "description": "Snapshot item that a contribution's amount of this month goes to"
+          },
+          "direction": {
+            "enum": [
+              "income",
+              "expense"
+            ],
+            "type": "string"
+          },
+          "fromBills": {
+            "description": "The built-in opłaty entry: its planned and recorded amounts are what the opłaty charge in the month, and only its place can change",
+            "type": "boolean"
+          },
+          "historical": {
+            "description": "Imported entry with a rule scoped to this month",
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "fixed",
+              "variable"
+            ],
+            "type": "string"
+          },
+          "monthlyDefaultGrosz": {
+            "description": "A weekly entry's rate times its paydays in this month",
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "payday": {
+            "description": "Weekday on which a weekly entry recurs",
+            "enum": [
+              "monday",
+              "tuesday",
+              "wednesday",
+              "thursday",
+              "friday",
+              "saturday",
+              "sunday"
+            ],
+            "type": "string"
+          },
+          "paydaysInMonth": {
+            "description": "Paydays of a weekly entry in this month",
+            "format": "int64",
+            "type": "integer"
+          },
+          "plannedAmountGrosz": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "plannedOverrideGrosz": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "recordedAmountGrosz": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "type": {
+            "description": "What the entry is in this month: an expense that goes to a snapshot item is a contribution",
+            "enum": [
+              "income",
+              "expense",
+              "contribution"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "direction",
+          "plannedOverrideGrosz",
+          "plannedAmountGrosz",
+          "recordedAmountGrosz",
+          "type",
+          "kind",
+          "defaultAmountGrosz"
+        ],
+        "type": "object"
+      },
+      "BudgetOrderInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "entryIds": {
+            "description": "Budget entries in their new order; entries not listed keep their place",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "entryIds"
+        ],
+        "type": "object"
+      },
+      "BudgetOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/BudgetEntry"
+            },
+            "type": "array"
+          },
+          "month": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "entries"
+        ],
+        "type": "object"
+      },
+      "BudgetRecordedAmountInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "recordedAmountGrosz": {
+            "format": "int64",
+            "maximum": 999999999999,
+            "minimum": -999999999999,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "recordedAmountGrosz"
+        ],
+        "type": "object"
+      },
+      "BudgetRule": {
+        "additionalProperties": false,
+        "properties": {
+          "cadence": {
+            "description": "How often a fixed entry's default recurs; monthly when omitted",
+            "enum": [
+              "monthly",
+              "weekly"
+            ],
+            "type": "string"
+          },
+          "defaultAmountGrosz": {
+            "description": "Monthly default, or the weekly rate of a weekly entry",
+            "format": "int64",
+            "maximum": 999999999999,
+            "minimum": -999999999999,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "kind": {
+            "enum": [
+              "fixed",
+              "variable"
+            ],
+            "type": "string"
+          },
+          "payday": {
+            "description": "Weekday on which a weekly entry recurs",
+            "enum": [
+              "monday",
+              "tuesday",
+              "wednesday",
+              "thursday",
+              "friday",
+              "saturday",
+              "sunday"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "defaultAmountGrosz"
+        ],
+        "type": "object"
+      },
+      "BudgetSuggestion": {
+        "additionalProperties": false,
+        "properties": {
+          "amountGrosz": {
+            "format": "int64",
+            "maximum": 999999999999,
+            "minimum": -999999999999,
+            "type": "integer"
+          },
+          "entryId": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entryId",
+          "amountGrosz"
+        ],
+        "type": "object"
+      },
+      "ConfirmSuggestionsInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/BudgetSuggestion"
+            },
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "suggestions"
+        ],
+        "type": "object"
+      },
+      "ContributionEditInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "amountGrosz": {
+            "description": "Signed PLN amount in grosz, which becomes the recorded amount in the budget",
+            "format": "int64",
+            "maximum": 999999999999,
+            "minimum": -999999999999,
+            "type": "integer"
+          },
+          "day": {
+            "description": "A day of the same month",
+            "format": "date",
+            "type": "string"
+          },
+          "description": {
+            "description": "Up to 500 characters after trimming, or empty to clear it",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ContributionLinkInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "destinationId": {
+            "description": "Snapshot destination, or null for a budget expense without a destination",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "destinationId"
+        ],
+        "type": "object"
+      },
+      "CreateBudgetEntryInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "cadence": {
+            "description": "How often a fixed entry's default recurs; monthly when omitted",
+            "enum": [
+              "monthly",
+              "weekly"
+            ],
+            "type": "string"
+          },
+          "defaultAmountGrosz": {
+            "description": "Monthly default, or the weekly rate of a weekly entry",
+            "format": "int64",
+            "maximum": 999999999999,
+            "minimum": -999999999999,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "destinationId": {
+            "description": "Snapshot destination of an expense from the selected month, if it has one",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "direction": {
+            "default": "expense",
+            "enum": [
+              "income",
+              "expense"
+            ],
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "fixed",
+              "variable"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "payday": {
+            "description": "Weekday on which a weekly entry recurs",
+            "enum": [
+              "monday",
+              "tuesday",
+              "wednesday",
+              "thursday",
+              "friday",
+              "saturday",
+              "sunday"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "defaultAmountGrosz"
+        ],
+        "type": "object"
+      },
+      "CreateSnapshotItemInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "accountId": {
+            "description": "Containing account for a fund allocation",
+            "type": "string"
+          },
+          "activeFrom": {
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+            "type": "string"
+          },
+          "balanceGrosz": {
+            "description": "Balance in PLN grosz that the item starts with, zero when omitted. For a debt, the positive amount owed",
+            "format": "int64",
+            "maximum": 999999999999,
+            "minimum": -999999999999,
+            "type": "integer"
+          },
+          "holdingIds": {
+            "description": "Accounts or term deposits backing a skarbonka",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "kind": {
+            "enum": [
+              "account",
+              "deposit",
+              "fund",
+              "cash",
+              "asset",
+              "investment",
+              "liability"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "note": {
+            "description": "Up to 500 characters after trimming, only for a skarbonka",
+            "type": "string"
+          },
+          "targetGrosz": {
+            "description": "Target amount in PLN grosz, only for a skarbonka",
+            "format": "int64",
+            "maximum": 999999999999,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "targetMonth": {
+            "description": "Month by whose end the target amount should be there, only for a skarbonka",
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "activeFrom"
+        ],
+        "type": "object"
+      },
+      "EntryDestination": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "ErrorDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "location": {
+            "description": "Where the error occurred, e.g. 'body.items[3].tags' or 'path.thing-id'",
+            "type": "string"
+          },
+          "message": {
+            "description": "Error message text",
+            "type": "string"
+          },
+          "value": {
+            "description": "The value at the given location"
+          }
+        },
+        "type": "object"
+      },
+      "ErrorModel": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "description": "A human-readable explanation specific to this occurrence of the problem.",
+            "examples": [
+              "Property foo is required but is missing."
+            ],
+            "type": "string"
+          },
+          "errors": {
+            "description": "Optional list of individual error details",
+            "items": {
+              "$ref": "#/components/schemas/ErrorDetail"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "instance": {
+            "description": "A URI reference that identifies the specific occurrence of the problem.",
+            "examples": [
+              "https://example.com/error-log/abc123"
+            ],
+            "format": "uri",
+            "type": "string"
+          },
+          "status": {
+            "description": "HTTP status code",
+            "examples": [
+              400
+            ],
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "description": "A short, human-readable summary of the problem type. This value should not change between occurrences of the error.",
+            "examples": [
+              "Bad Request"
+            ],
+            "type": "string"
+          },
+          "type": {
+            "default": "about:blank",
+            "description": "A URI reference to human-readable documentation for the error.",
+            "examples": [
+              "https://example.com/errors/example"
+            ],
+            "format": "uri",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "FwnExpense": {
+        "additionalProperties": false,
+        "properties": {
+          "amountGrosz": {
+            "description": "Annual cost of a recurring expense, or the cost of a one-off expense, in grosz",
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "amountGrosz"
+        ],
+        "type": "object"
+      },
+      "FwnOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "annualCostsGrosz": {
+            "description": "Annual costs of recurring expenses plus one-off costs",
+            "format": "int64",
+            "type": "integer"
+          },
+          "oneOffExpenses": {
+            "items": {
+              "$ref": "#/components/schemas/FwnExpense"
+            },
+            "type": "array"
+          },
+          "recurringExpenses": {
+            "items": {
+              "$ref": "#/components/schemas/FwnExpense"
+            },
+            "type": "array"
+          },
+          "recurringInPreviousYear": {
+            "description": "Whether the previous year's plan has recurring expenses to copy",
+            "type": "boolean"
+          },
+          "suggestedMonthlyGrosz": {
+            "description": "Annual costs divided by 12, rounded down",
+            "format": "int64",
+            "type": "integer"
+          },
+          "year": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "recurringExpenses",
+          "oneOffExpenses",
+          "annualCostsGrosz",
+          "suggestedMonthlyGrosz",
+          "recurringInPreviousYear"
+        ],
+        "type": "object"
+      },
+      "MonthBlocker": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "ID of the entry or item, or the month to finish or reopen first",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "budget-amount",
+              "missing-balance",
+              "earlier-month-open",
+              "later-month-finished"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "MonthCoverageReview": {
+        "additionalProperties": false,
+        "properties": {
+          "affectedNames": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "shortageGrosz": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "shortageGrosz",
+          "affectedNames"
+        ],
+        "type": "object"
+      },
+      "MonthStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "blockers": {
+            "description": "What keeps the month from being finished or reopened",
+            "items": {
+              "$ref": "#/components/schemas/MonthBlocker"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "coverageReview": {
+            "$ref": "#/components/schemas/MonthCoverageReview",
+            "description": "Given with uncheckedBalances when the month can be finished once the user accepts both"
+          },
+          "month": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "finished"
+            ],
+            "type": "string"
+          },
+          "uncheckedBalances": {
+            "description": "Balances that weren't checked in the month, to accept or check before finishing it",
+            "items": {
+              "$ref": "#/components/schemas/UncheckedBalance"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "month",
+          "status"
+        ],
+        "type": "object"
+      },
+      "MonthStatusInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "coverageReviewToken": {
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "finished"
+            ],
+            "type": "string"
+          },
+          "uncheckedItemIds": {
+            "description": "The unchecked balances that the user saw and accepts",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "type": "array"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
+      "OrderBillsInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "itemIds": {
+            "description": "Opłaty in their new order; opłaty not listed keep their place",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "itemIds"
+        ],
+        "type": "object"
+      },
+      "OrderFWNExpensesInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "expenseIds": {
+            "description": "The year's expenses in their new order; expenses not listed keep their place",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "expenseIds"
+        ],
+        "type": "object"
+      },
+      "PlannedAmountInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "plannedAmountGrosz": {
+            "description": "One-month override, or null to restore the default",
+            "format": "int64",
+            "maximum": 999999999999,
+            "minimum": -999999999999,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "plannedAmountGrosz"
+        ],
+        "type": "object"
+      },
+      "RenameBody": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "The new name, shown in every month",
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "RenameFWNExpenseInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "The new name, in this year's plan only",
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "RetireSnapshotItemInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "retiredFrom": {
+            "description": "First calendar month in which the item is inactive",
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "retiredFrom"
+        ],
+        "type": "object"
+      },
+      "SaveReceiptOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "applied": {
+            "description": "Whether this save has committed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "applied"
+        ],
+        "type": "object"
+      },
+      "SetAmountInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "balanceGrosz": {
+            "description": "Balance in PLN grosz that the item should have at the end of the month",
+            "format": "int64",
+            "maximum": 999999999999,
+            "minimum": -999999999999,
+            "type": "integer"
+          },
+          "day": {
+            "description": "Day of the transaction, in this month or an earlier one",
+            "format": "date",
+            "type": "string"
+          },
+          "description": {
+            "description": "Up to 500 characters after trimming, or empty",
+            "type": "string"
+          },
+          "transactionId": {
+            "description": "Client-assigned ID of the transaction that records the difference",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "transactionId",
+          "balanceGrosz",
+          "day"
+        ],
+        "type": "object"
+      },
+      "SetFWNAmountInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "amountGrosz": {
+            "description": "Annual cost of a recurring expense, or the cost of a one-off expense, in grosz",
+            "format": "int64",
+            "maximum": 999999999999,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "amountGrosz"
+        ],
+        "type": "object"
+      },
+      "SkarbonkaCoverage": {
+        "additionalProperties": false,
+        "properties": {
+          "groups": {
+            "description": "Where money is missing or spare. Empty while pending",
+            "items": {
+              "$ref": "#/components/schemas/SkarbonkaHoldingSet"
+            },
+            "type": "array"
+          },
+          "pending": {
+            "type": "boolean"
+          },
+          "shortageGrosz": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "unallocatedGrosz": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pending",
+          "shortageGrosz",
+          "unallocatedGrosz",
+          "groups"
+        ],
+        "type": "object"
+      },
+      "SkarbonkaHoldingSet": {
+        "additionalProperties": false,
+        "properties": {
+          "availableGrosz": {
+            "description": "What they hold, with a negative balance as zero",
+            "format": "int64",
+            "type": "integer"
+          },
+          "holdingIds": {
+            "description": "An account or deposit, or several that a skarbonka is kept on together",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "neededGrosz": {
+            "description": "What the skarbonki need of it. More than availableGrosz is missing, and less is spare",
+            "format": "int64",
+            "type": "integer"
+          },
+          "skarbonkaIds": {
+            "description": "The skarbonki that draw from them",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "holdingIds",
+          "skarbonkaIds",
+          "availableGrosz",
+          "neededGrosz"
+        ],
+        "type": "object"
+      },
+      "SkarbonkaHoldingsInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "holdingIds": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "holdingIds"
+        ],
+        "type": "object"
+      },
+      "SnapshotContribution": {
+        "additionalProperties": false,
+        "properties": {
+          "entryId": {
+            "type": "string"
+          },
+          "entryName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "entryId",
+          "entryName"
+        ],
+        "type": "object"
+      },
+      "SnapshotEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "amountGrosz": {
+            "description": "Balance at the end of the month, or null before the opening transaction",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "checked": {
+            "description": "Whether the balance is still the one last set as the amount of the month",
+            "type": "boolean"
+          },
+          "formerNote": {
+            "description": "Note about the month's balance from before balances were sums of transactions",
+            "type": "string"
+          },
+          "item": {
+            "$ref": "#/components/schemas/SnapshotItem"
+          },
+          "startGrosz": {
+            "description": "Balance at the start of the month, or null when the item had none",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "suggestedContributionGrosz": {
+            "description": "How much to add to a skarbonka this month, in grosz, to reach its target amount by its target month",
+            "format": "int64",
+            "type": "integer"
+          },
+          "targetStatus": {
+            "description": "Whether the balance of a skarbonka has reached its target amount, or is below it after the target month",
+            "enum": [
+              "reached",
+              "overdue"
+            ],
+            "type": "string"
+          },
+          "transactions": {
+            "description": "The month's transactions by day, the opening one first",
+            "items": {
+              "$ref": "#/components/schemas/SnapshotTransaction"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "item",
+          "amountGrosz",
+          "startGrosz",
+          "transactions"
+        ],
+        "type": "object"
+      },
+      "SnapshotItem": {
+        "additionalProperties": false,
+        "properties": {
+          "accountId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "holdingIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "account",
+              "deposit",
+              "fund",
+              "cash",
+              "asset",
+              "investment",
+              "liability"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "note": {
+            "description": "Note of a skarbonka",
+            "type": "string"
+          },
+          "targetGrosz": {
+            "description": "Target amount of a skarbonka in PLN grosz",
+            "format": "int64",
+            "type": "integer"
+          },
+          "targetMonth": {
+            "description": "Month by whose end a skarbonka should reach its target amount",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "accountId"
+        ],
+        "type": "object"
+      },
+      "SnapshotOrderInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "itemIds": {
+            "description": "Snapshot items in their new order; items not listed keep their place",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "itemIds"
+        ],
+        "type": "object"
+      },
+      "SnapshotOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "complete": {
+            "type": "boolean"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/SkarbonkaCoverage"
+          },
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/SnapshotEntry"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "historicalTotalsOnly": {
+            "description": "Excel totals are available, with no detail to calculate a subtotal",
+            "type": "boolean"
+          },
+          "missingItemIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "month": {
+            "type": "string"
+          },
+          "netWorthGrosz": {
+            "description": "Subtotal in PLN grosz when incomplete",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "date",
+          "entries",
+          "netWorthGrosz",
+          "complete",
+          "missingItemIds"
+        ],
+        "type": "object"
+      },
+      "SnapshotPair": {
+        "additionalProperties": false,
+        "properties": {
+          "amountGrosz": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "itemId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "itemId",
+          "amountGrosz"
+        ],
+        "type": "object"
+      },
+      "SnapshotTransaction": {
+        "additionalProperties": false,
+        "properties": {
+          "amountGrosz": {
+            "description": "Signed PLN amount in grosz. A negative one lowers the balance",
+            "format": "int64",
+            "type": "integer"
+          },
+          "contribution": {
+            "$ref": "#/components/schemas/SnapshotContribution",
+            "description": "Given when it is an amount recorded in the budget, which edit-contribution changes in both places"
+          },
+          "day": {
+            "format": "date",
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "description": "ID of the transaction, or of the budget entry of a contribution",
+            "type": "string"
+          },
+          "isOpening": {
+            "description": "Whether it holds the balance that the item starts with",
+            "type": "boolean"
+          },
+          "pair": {
+            "$ref": "#/components/schemas/SnapshotPair",
+            "description": "The other one of two transactions that are changed and deleted together: a transfer, or a skarbonka's transaction that is recorded on what backs it too"
+          }
+        },
+        "required": [
+          "id",
+          "day",
+          "amountGrosz",
+          "description",
+          "isOpening"
+        ],
+        "type": "object"
+      },
+      "TargetEditInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "description": "Up to 500 characters after trimming, or empty to clear it",
+            "type": "string"
+          },
+          "targetGrosz": {
+            "description": "Target amount in PLN grosz, or null to clear it",
+            "format": "int64",
+            "maximum": 999999999999,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "targetMonth": {
+            "description": "Month by whose end the target amount should be there, or null to clear it",
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "TransactionEditInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "amountGrosz": {
+            "description": "Signed PLN amount in grosz. Only an opening transaction can be zero",
+            "format": "int64",
+            "maximum": 999999999999,
+            "minimum": -999999999999,
+            "type": "integer"
+          },
+          "day": {
+            "description": "A day of another month moves the transaction there",
+            "format": "date",
+            "type": "string"
+          },
+          "description": {
+            "description": "Up to 500 characters after trimming, or empty to clear it",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "TransactionInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "amountGrosz": {
+            "description": "Signed PLN amount in grosz, not zero. A negative one lowers the balance, which for a debt is a repayment",
+            "format": "int64",
+            "maximum": 999999999999,
+            "minimum": -999999999999,
+            "type": "integer"
+          },
+          "day": {
+            "format": "date",
+            "type": "string"
+          },
+          "description": {
+            "description": "Up to 500 characters after trimming, or empty",
+            "type": "string"
+          },
+          "otherItemId": {
+            "description": "Item that gets the other transaction of a pair. Its balance changes the opposite way, as in a transfer, or the same way when one of the two is a debt, or when it is an account or a term deposit that backs this skarbonka",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amountGrosz",
+          "day"
+        ],
+        "type": "object"
+      },
+      "UncheckedBalance": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "ID of the item",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "VersionOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "description": "The build version of the running server",
+            "examples": [
+              "v0.3.0"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "type": "object"
+      },
+      "WeeklySchedule": {
+        "additionalProperties": false,
+        "properties": {
+          "amountGrosz": {
+            "description": "The weekly amount, paid on every such weekday of the months",
+            "format": "int64",
+            "maximum": 999999999999,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "months": {
+            "description": "The calendar months it runs in, each at most once",
+            "items": {
+              "format": "int64",
+              "maximum": 12,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "type": "array"
+          },
+          "weekday": {
+            "enum": [
+              "monday",
+              "tuesday",
+              "wednesday",
+              "thursday",
+              "friday",
+              "saturday",
+              "sunday"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "weekday",
+          "amountGrosz",
+          "months"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "Mera",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/bill-order": {
+      "put": {
+        "operationId": "order-bills",
+        "parameters": [
+          {
+            "description": "Optional save ID reused for retries of the same change",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Optional save ID reused for retries of the same change",
+              "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderBillsInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Reorder opłaty within the places they already hold",
+        "tags": [
+          "plans"
+        ]
+      }
+    },
+    "/bills": {
+      "get": {
+        "operationId": "get-bills",
+        "parameters": [
+          {
+            "description": "Calendar month in YYYY-MM format; the current one when omitted",
+            "explode": false,
+            "in": "query",
+            "name": "month",
+            "schema": {
+              "description": "Calendar month in YYYY-MM format; the current one when omitted",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillsOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Read the opłaty with what they charge in a month",
+        "tags": [
+          "plans"
+        ]
+      },
+      "post": {
+        "operationId": "add-bill",
+        "parameters": [
+          {
+            "description": "Optional save ID reused for retries of the same change",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Optional save ID reused for retries of the same change",
+              "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddBillInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Add an opłata, after the others",
+        "tags": [
+          "plans"
+        ]
+      }
+    },
+    "/bills/{billId}": {
+      "delete": {
+        "operationId": "delete-bill",
+        "parameters": [
+          {
+            "description": "Optional save ID reused for retries of the same change",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Optional save ID reused for retries of the same change",
+              "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "billId",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Delete an opłata for good",
+        "tags": [
+          "plans"
+        ]
+      },
+      "put": {
+        "operationId": "change-bill",
+        "parameters": [
+          {
+            "description": "Optional save ID reused for retries of the same change",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Optional save ID reused for retries of the same change",
+              "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "billId",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillPlan"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Overwrite an opłata's name, schedule, payment method and link",
+        "tags": [
+          "plans"
+        ]
+      }
+    },
+    "/budget-entries/{entryId}/name": {
+      "put": {
+        "operationId": "rename-budget-entry",
+        "parameters": [
+          {
+            "description": "Optional save ID reused for retries of the same change",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Optional save ID reused for retries of the same change",
+              "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entryId",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Rename a budget entry in every month",
+        "tags": [
+          "ledger"
+        ]
+      }
+    },
+    "/budget-entry-order": {
+      "put": {
+        "operationId": "order-budget-entries",
+        "parameters": [
+          {
+            "description": "Optional save ID reused for retries of the same change",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Optional save ID reused for retries of the same change",
+              "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BudgetOrderInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Reorder budget entries within the places they already hold",
+        "tags": [
+          "ledger"
+        ]
+      }
+    },
+    "/fwn/{year}": {
+      "get": {
+        "operationId": "get-fwn-plan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "maximum": 9999,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FwnOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Read an annual FWN plan and monthly contribution suggestion",
+        "tags": [
+          "plans"
+        ]
+      }
+    },
+    "/fwn/{year}/copy-recurring/{sourceYear}": {
+      "post": {
+        "operationId": "copy-fwn-recurring",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "maximum": 9999,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Optional save ID reused for retries of the same change",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Optional save ID reused for retries of the same change",
+              "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "sourceYear",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "maximum": 9999,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Copy recurring FWN expenses from another year",
+        "tags": [
+          "plans"
+        ]
+      }
+    },
+    "/fwn/{year}/expense-order": {
+      "put": {
+        "operationId": "order-fwn-expenses",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "maximum": 9999,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Optional save ID reused for retries of the same change",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Optional save ID reused for retries of the same change",
+              "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderFWNExpensesInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Reorder a year's FWN expenses within the places they already hold",
+        "tags": [
+          "plans"
+        ]
+      }
+    },
+    "/fwn/{year}/expenses/{expenseId}": {
+      "delete": {
+        "operationId": "delete-fwn-expense",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "maximum": 9999,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Optional save ID reused for retries of the same change",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Optional save ID reused for retries of the same change",
+              "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "expenseId",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Delete an expense from one year's FWN plan",
+        "tags": [
+          "plans"
+        ]
+      },
+      "put": {
+        "operationId": "add-fwn-expense",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "maximum": 9999,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Optional save ID reused for retries of the same change",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Optional save ID reused for retries of the same change",
+              "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "expenseId",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddFWNExpenseInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Add an expense to an annual FWN plan, after its other expenses",
+        "tags": [
+          "plans"
+        ]
+      }
+    },
+    "/fwn/{year}/expenses/{expenseId}/amount": {
+      "put": {
+        "operationId": "set-fwn-expense-amount",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "maximum": 9999,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Optional save ID reused for retries of the same change",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Optional save ID reused for retries of the same change",
+              "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "expenseId",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetFWNAmountInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Set the annual cost of a recurring FWN expense, or the cost of a one-off expense",
+        "tags": [
+          "plans"
+        ]
+      }
+    },
+    "/fwn/{year}/expenses/{expenseId}/name": {
+      "put": {
+        "operationId": "rename-fwn-expense",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "maximum": 9999,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Optional save ID reused for retries of the same change",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Optional save ID reused for retries of the same change",
+              "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "expenseId",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameFWNExpenseInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Rename an expense in one year's FWN plan",
+        "tags": [
+          "plans"
+        ]
+      }
+    },
+    "/months/{month}/budget": {
+      "get": {
+        "operationId": "get-budget",
+        "parameters": [
+          {
+            "description": "Calendar month in YYYY-MM format",
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "description": "Calendar month in YYYY-MM format",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Read a month's effective budget entries, plans and recorded amounts",
+        "tags": [
+          "ledger"
+        ]
+      }
+    },
+    "/months/{month}/budget-suggestions": {
+      "put": {
+        "operationId": "confirm-budget-suggestions",
+        "parameters": [
+          {
+            "description": "Calendar month in YYYY-MM format",
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "description": "Calendar month in YYYY-MM format",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional save ID reused for retries of the same change",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Optional save ID reused for retries of the same change",
+              "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmSuggestionsInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Record the selected and optionally edited suggestions together",
+        "tags": [
+          "ledger"
+        ]
+      }
+    },
+    "/months/{month}/budget/{entryId}": {
+      "delete": {
+        "operationId": "retire-budget-entry",
+        "parameters": [
+          {
+            "description": "Calendar month in YYYY-MM format",
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "description": "Calendar month in YYYY-MM format",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entryId",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Remove a budget entry from this month onward and clear this month's amount",
+        "tags": [
+          "ledger"
+        ]
+      },
+      "put": {
+        "operationId": "create-budget-entry",
+        "parameters": [
+          {
+            "description": "Calendar month in YYYY-MM format",
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "description": "Calendar month in YYYY-MM format",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entryId",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBudgetEntryInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Add a budget entry from the selected month",
+        "tags": [
+          "ledger"
+        ]
+      }
+    },
+    "/months/{month}/budget/{entryId}/destination": {
+      "put": {
+        "operationId": "set-contribution-destination",
+        "parameters": [
+          {
+            "description": "Calendar month in YYYY-MM format",
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "description": "Calendar month in YYYY-MM format",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entryId",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContributionLinkInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Set a contribution destination from the selected month, moving that month's recorded amount too",
+        "tags": [
+          "ledger"
+        ]
+      }
+    },
+    "/months/{month}/budget/{entryId}/planned-amount": {
+      "put": {
+        "operationId": "override-planned-amount",
+        "parameters": [
+          {
+            "description": "Calendar month in YYYY-MM format",
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "description": "Calendar month in YYYY-MM format",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entryId",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlannedAmountInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Override a fixed or imported planned amount for one month",
+        "tags": [
+          "ledger"
+        ]
+      }
+    },
+    "/months/{month}/budget/{entryId}/recorded-amount": {
+      "put": {
+        "operationId": "record-budget-amount",
+        "parameters": [
+          {
+            "description": "Calendar month in YYYY-MM format",
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "description": "Calendar month in YYYY-MM format",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entryId",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional save ID reused for retries of the same change",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Optional save ID reused for retries of the same change",
+              "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BudgetRecordedAmountInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Replace or clear a recorded amount for one budget entry",
+        "tags": [
+          "ledger"
+        ]
+      }
+    },
+    "/months/{month}/budget/{entryId}/rule": {
+      "put": {
+        "operationId": "change-budget-rule",
+        "parameters": [
+          {
+            "description": "Calendar month in YYYY-MM format",
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "description": "Calendar month in YYYY-MM format",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entryId",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BudgetRule"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Set a budget entry's type and fixed default from the selected month",
+        "tags": [
+          "ledger"
+        ]
+      }
+    },
+    "/months/{month}/snapshot": {
+      "get": {
+        "operationId": "get-snapshot",
+        "parameters": [
+          {
+            "description": "Calendar month in YYYY-MM format",
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "description": "Calendar month in YYYY-MM format",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Read a month-end snapshot and its net worth in PLN",
+        "tags": [
+          "ledger"
+        ]
+      }
+    },
+    "/months/{month}/snapshot/{itemId}/contributions/{entryId}": {
+      "patch": {
+        "operationId": "edit-contribution",
+        "parameters": [
+          {
+            "description": "Calendar month in YYYY-MM format",
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "description": "Calendar month in YYYY-MM format",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "itemId",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entryId",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional save ID reused for retries of the same change",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Optional save ID reused for retries of the same change",
+              "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContributionEditInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Edit what a budget entry contributed to a snapshot item in a month, keeping what is left out as it is",
+        "tags": [
+          "ledger"
+        ]
+      }
+    },
+    "/months/{month}/snapshot/{itemId}/holdings": {
+      "put": {
+        "operationId": "set-skarbonka-holdings",
+        "parameters": [
+          {
+            "description": "Calendar month in YYYY-MM format",
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "description": "Calendar month in YYYY-MM format",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "itemId",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional save ID reused for retries of the same change",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Optional save ID reused for retries of the same change",
+              "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkarbonkaHoldingsInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Set the accounts and term deposits backing a skarbonka from this month",
+        "tags": [
+          "ledger"
+        ]
+      }
+    },
+    "/months/{month}/snapshot/{itemId}/set-amount": {
+      "put": {
+        "operationId": "set-amount",
+        "parameters": [
+          {
+            "description": "Calendar month in YYYY-MM format",
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "description": "Calendar month in YYYY-MM format",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "itemId",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional save ID reused for retries of the same change",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Optional save ID reused for retries of the same change",
+              "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAmountInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Set the month-end balance of a snapshot item, recording the difference as a transaction, and mark it as checked",
+        "tags": [
+          "ledger"
+        ]
+      }
+    },
+    "/months/{month}/status": {
+      "get": {
+        "operationId": "get-month-status",
+        "parameters": [
+          {
+            "description": "Calendar month in YYYY-MM format",
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "description": "Calendar month in YYYY-MM format",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonthStatus"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Read whether a month is open or finished",
+        "tags": [
+          "ledger"
+        ]
+      },
+      "put": {
+        "operationId": "set-month-status",
+        "parameters": [
+          {
+            "description": "Calendar month in YYYY-MM format",
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "description": "Calendar month in YYYY-MM format",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MonthStatusInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonthStatus"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonthStatus"
+                }
+              }
+            },
+            "description": "The status is unchanged because completion requirements are missing or another month comes first"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Finish a complete month, or reopen the latest finished one for corrections",
+        "tags": [
+          "ledger"
+        ]
+      }
+    },
+    "/saves/{saveId}": {
+      "get": {
+        "operationId": "check-save",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "saveId",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveReceiptOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Check whether a save committed"
+      }
+    },
+    "/snapshot-item-order": {
+      "put": {
+        "operationId": "order-snapshot-items",
+        "parameters": [
+          {
+            "description": "Optional save ID reused for retries of the same change",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Optional save ID reused for retries of the same change",
+              "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SnapshotOrderInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Reorder snapshot items within the places they already hold",
+        "tags": [
+          "ledger"
+        ]
+      }
+    },
+    "/snapshot-items/{itemId}": {
+      "put": {
+        "operationId": "add-snapshot-item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "itemId",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional save ID reused for retries of the same change",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Optional save ID reused for retries of the same change",
+              "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSnapshotItemInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Add a snapshot item with a client-assigned ID and its opening transaction",
+        "tags": [
+          "ledger"
+        ]
+      }
+    },
+    "/snapshot-items/{itemId}/name": {
+      "put": {
+        "operationId": "rename-snapshot-item",
+        "parameters": [
+          {
+            "description": "Optional save ID reused for retries of the same change",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Optional save ID reused for retries of the same change",
+              "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "itemId",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Rename a snapshot item in every month",
+        "tags": [
+          "ledger"
+        ]
+      }
+    },
+    "/snapshot-items/{itemId}/retirement": {
+      "put": {
+        "operationId": "retire-snapshot-item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "itemId",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional save ID reused for retries of the same change",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Optional save ID reused for retries of the same change",
+              "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetireSnapshotItemInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Retire a snapshot item from a calendar month",
+        "tags": [
+          "ledger"
+        ]
+      }
+    },
+    "/snapshot-items/{itemId}/target": {
+      "patch": {
+        "operationId": "edit-skarbonka-target",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "itemId",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional save ID reused for retries of the same change",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Optional save ID reused for retries of the same change",
+              "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TargetEditInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Edit a skarbonka's target amount, target month and note in every month, keeping what is left out as it is",
+        "tags": [
+          "ledger"
+        ]
+      }
+    },
+    "/snapshot-items/{itemId}/transactions/{transactionId}": {
+      "delete": {
+        "operationId": "delete-transaction",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "itemId",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "transactionId",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional save ID reused for retries of the same change",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Optional save ID reused for retries of the same change",
+              "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Delete a transaction and the other one of its pair",
+        "tags": [
+          "ledger"
+        ]
+      },
+      "patch": {
+        "operationId": "edit-transaction",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "itemId",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "transactionId",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional save ID reused for retries of the same change",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Optional save ID reused for retries of the same change",
+              "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransactionEditInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Edit a transaction and the other one of its pair, keeping what is left out as it is",
+        "tags": [
+          "ledger"
+        ]
+      },
+      "put": {
+        "operationId": "add-transaction",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "itemId",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "transactionId",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional save ID reused for retries of the same change",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Optional save ID reused for retries of the same change",
+              "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransactionInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Raise or lower a snapshot item's balance on a day, and with another item both as one change",
+        "tags": [
+          "ledger"
+        ]
+      }
+    },
+    "/version": {
+      "get": {
+        "operationId": "get-version",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Read the server's build version"
+      }
+    }
+  },
+  "servers": [
+    {
+      "url": "/api"
+    }
+  ],
+  "tags": [
+    {
+      "description": "Budżet, Salda and finishing a month",
+      "name": "ledger"
+    },
+    {
+      "description": "FWN and Opłaty",
+      "name": "plans"
+    }
+  ]
+}

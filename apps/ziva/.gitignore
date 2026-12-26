@@ -1,0 +1,15 @@
+/bin/
+node_modules/
+/web/dist/*
+!/web/dist/.gitkeep
+/web/test-results/
+/test-results/
+/web/playwright-report/
+*.tsbuildinfo
+.env
+.env.*
+compose.override.yaml
+/ziva-backup-*.db
+/.ziva-backup.*
+__pycache__/
+/.test-times/

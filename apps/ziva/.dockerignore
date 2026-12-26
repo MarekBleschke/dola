@@ -1,0 +1,30 @@
+# Allow only build inputs; credentials, databases and local settings stay out.
+**
+!Dockerfile
+!go.mod
+!go.sum
+!cmd/
+!cmd/**
+!internal/
+!internal/**
+!migrations/
+!migrations/*.go
+!migrations/*.sql
+!web/
+!web/embed.go
+!web/package.json
+!web/package-lock.json
+!web/index.html
+!web/tsconfig*.json
+!web/vite.config.ts
+!web/public/
+!web/public/**
+!web/src/
+!web/src/**
+# Never send local databases or secrets, even inside an allowed source tree.
+**/.env*
+**/*.db
+**/*.db-*
+**/*.sqlite*
+**/*.pem
+**/*.key

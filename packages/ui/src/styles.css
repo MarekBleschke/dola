@@ -1,0 +1,61 @@
+/* The library's colours, sizes and themes, for an app's own Tailwind build. The
+   app imports this after Tailwind, then sets its main colour: see the README. */
+
+@source "./";
+@source not "./*.test.tsx";
+
+@theme {
+  /* Tailwind's own palette goes, so that a utility can only name a token. An app
+     must not repeat this after the import: it would remove the colours below. */
+  --color-*: initial;
+
+  /* Light value first. Names start with ui-, so they never replace an app's. */
+  --color-ui-surface: light-dark(#fff, #171717);
+  --color-ui-panel: light-dark(#fff, #202020);
+  --color-ui-tint: light-dark(#f4f4f4, #262626);
+  --color-ui-selected: light-dark(#e6e6e6, #333);
+  --color-ui-content: light-dark(#1a1a1a, #eee);
+  --color-ui-muted: light-dark(#5c5c5c, #a3a3a3);
+  --color-ui-line: light-dark(#dedede, #3b3b3b);
+  --color-ui-line-strong: light-dark(#8f8f8f, #737373);
+  --color-ui-danger: light-dark(#b3261e, #ff6467);
+  --color-ui-caution: light-dark(#8a4b00, #ffb900);
+  --color-ui-caution-tint: light-dark(#fff1d6, #3d2a08);
+  /* Over the page behind a popup. */
+  --color-ui-overlay: light-dark(rgb(0 0 0 / 35%), rgb(0 0 0 / 55%));
+
+  --spacing-ui-control: 40px;
+  --spacing-ui-icon-button: 38px;
+  --spacing-ui-row: 48px;
+  --spacing-ui-grip: 30px;
+  --text-ui-caption: 0.75rem;
+  --text-ui-body: 0.9375rem;
+  --text-ui-small: 0.8125rem;
+  --text-ui-label: 0.875rem;
+  --text-ui-title: 1.125rem;
+  --text-ui-figure: 1.5rem;
+  --text-ui-page: 1.625rem;
+  /* iOS zooms in on a focused field with smaller text. */
+  --text-ui-field: max(16px, 1rem);
+
+  /* A moved row flashes where it lands. */
+  --animate-ui-landed: ui-landed 0.8s ease-out;
+  @keyframes ui-landed {
+    from {
+      background-color: var(--color-ui-main-tint);
+    }
+  }
+}
+
+/* Controls are larger in anything that opens over the page. */
+[data-ui-popup] {
+  --spacing-ui-control: 44px;
+  --spacing-ui-icon-button: 40px;
+}
+
+/* Follow the system. In a layer, so an app's own rule wins. */
+@layer base {
+  :root {
+    color-scheme: light dark;
+  }
+}

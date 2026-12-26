@@ -1,0 +1,37 @@
+# One preview of a worktree. Driven by tools/preview/preview.py, which
+# supplies the project name and every variable; see docs/previews.md.
+# Standalone on purpose: it never reads compose.yaml or compose.override.yaml,
+# so a preview can't mount the main database.
+
+services:
+  ziva:
+    image: ziva-preview:${ZIVA_PREVIEW_SLUG:?run through mise run preview:up}
+    build:
+      context: .
+      additional_contexts:
+        packages: ../../packages
+      args:
+        VERSION: ${ZIVA_VERSION:?}
+    restart: always
+    stop_grace_period: 30s
+    environment:
+      ZIVA_ADDR: 0.0.0.0:8580
+      ZIVA_DB: /data/ziva.db
+      ZIVA_LOCALE: ${ZIVA_LOCALE:-C}
+    ports:
+      - "127.0.0.1:${ZIVA_PREVIEW_PORT:?}:8580"
+    volumes:
+      - data:/data
+    labels:
+      ziva.preview: "true"
+      ziva.preview.slug: ${ZIVA_PREVIEW_SLUG}
+      ziva.preview.port: ${ZIVA_PREVIEW_PORT}
+      ziva.preview.branch: ${ZIVA_PREVIEW_BRANCH:-}
+      ziva.preview.worktree: ${ZIVA_PREVIEW_WORKTREE:?}
+      ziva.preview.version: ${ZIVA_VERSION}
+      ziva.preview.data: ${ZIVA_PREVIEW_DATA:-}
+    logging:
+      driver: local
+
+volumes:
+  data:

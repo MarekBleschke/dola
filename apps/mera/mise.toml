@@ -1,0 +1,142 @@
+[tools]
+go = "1.26.5"
+node = "24.22.2"
+python = "3.14.10"
+"npm:openapi-typescript" = "7.13.0"
+
+[tasks."web:deps"]
+description = "Install the frontend dependencies"
+sources = ["package.json", "package-lock.json", "../../packages/ui/package.json"]
+outputs = ["node_modules/.package-lock.json"]
+run = "npm ci"
+
+[tasks."web:build"]
+description = "Build the frontend into web/dist"
+depends = ["web:deps"]
+run = "npm run build"
+
+[tasks.build]
+description = "Build Mera with the PWA embedded"
+depends = ["web:build"]
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+version="$(tools/version.sh)"
+go build -ldflags "-X github.com/MarekBleschke/dola/apps/mera/internal/command.version=$version" -o bin/mera ./cmd/mera
+"""
+
+[tasks.run]
+description = "Build and serve Mera"
+depends = ["build"]
+run = "./bin/mera"
+
+[tasks."gen:api"]
+description = "Regenerate the OpenAPI contract and frontend types"
+run = [
+  "go run ./tools/openapi web/src/api/openapi.json",
+  "openapi-typescript web/src/api/openapi.json --output web/src/api/schema.d.ts",
+]
+
+[tasks."db:migrate"]
+description = "Bring a database up to this build's schema with mera migrate: --db <path> (takes no backup: copy the database first)"
+depends = ["build"]
+run = "./bin/mera migrate"
+
+[tasks."check:openapi"]
+description = "Check that the server, committed OpenAPI contract and frontend types agree"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+go run ./tools/openapi "$tmp/openapi.json"
+openapi-typescript "$tmp/openapi.json" --output "$tmp/schema.d.ts"
+diff -u web/src/api/openapi.json "$tmp/openapi.json"
+diff -u web/src/api/schema.d.ts "$tmp/schema.d.ts"
+"""
+
+[tasks."check:types"]
+description = "Type-check the frontend"
+depends = ["web:deps"]
+run = "npm run typecheck"
+
+[tasks."check:lint"]
+description = "Lint the frontend with ESLint"
+depends = ["web:deps"]
+run = "npm run lint"
+
+[tasks."test:web"]
+description = "Run the Vitest suite"
+depends = ["web:deps"]
+run = "npm test"
+
+[tasks."test:go"]
+description = "Vet and test the backend"
+run = ["go vet ./...", "go test ./..."]
+
+[tasks.check]
+description = "Run the quality gates"
+depends = ["check:types", "check:lint", "test:web", "test:go", "check:openapi"]
+
+[tasks."check:quick"]
+description = "Lint and type-check only: what GitHub runs on a pull request"
+depends = ["check:types", "check:lint"]
+
+[tasks."test:e2e"]
+description = "Exercise the embedded PWA against a temporary SQLite database"
+depends = ["build"]
+run = ["npm exec -- playwright install chromium", "npm run e2e"]
+
+[tasks."check:all"]
+description = "Run every test, one suite after another; must pass before a pull request (requires Docker)"
+run = ["mise run check", "mise run test:e2e", "mise run test:containers"]
+
+[tasks."container:build"]
+description = "Build the container image without starting Mera"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+../../packages/update/refuse-in-worktree.sh mera
+MERA_VERSION="$(tools/version.sh)" docker compose build
+"""
+
+[tasks."container:up"]
+description = "Build and start Mera in the background"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+../../packages/update/refuse-in-worktree.sh mera
+MERA_VERSION="$(tools/version.sh)" docker compose up -d --build
+"""
+
+[tasks."container:update"]
+description = "Pull, rebuild while Mera runs, rehearse the migration on a snapshot, back up the stopped database to $XDG_DATA_HOME/mera/backups, migrate, then restart (the previous build if migrating fails): [--skip-pull] [--context <dir>]"
+run = "python3 ../../packages/update/update.py --app mera"
+
+[tasks."test:containers"]
+description = "Run the isolated container tests of container:update and the previews (requires Docker)"
+run = ["python3 tools/containers/update_test.py", "python3 tools/containers/preview_test.py"]
+
+[tasks."data:made-up"]
+description = "Load made-up data into an empty Mera on this machine, for screenshots without Docker: <port> (never 8581, the live one)"
+run = "go run ./tools/madeup"
+
+[tasks."preview:up"]
+description = "Run this worktree as a preview with made-up data: [--live-data | --keep-data]"
+run = "python3 tools/preview/preview.py up"
+
+[tasks."preview:down"]
+description = "Remove this worktree's Mera preview and its data: [<slug> | --all]"
+run = "python3 tools/preview/preview.py down"
+
+[tasks."preview:list"]
+description = "Show every Mera preview, its URL and its data: [--json]"
+run = "python3 tools/preview/preview.py list"
+
+[tasks."preview:gc"]
+description = "Remove Mera previews whose worktree or pull request is gone"
+run = "python3 tools/preview/preview.py gc"
+
+[tasks."preview:schedule"]
+description = "Install a daily preview:gc job; run once from the main checkout (macOS)"
+run = "python3 tools/preview/preview.py schedule"

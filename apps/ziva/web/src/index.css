@@ -1,0 +1,121 @@
+@import "tailwindcss";
+@import "@marekbleschke/ui/styles.css";
+
+/* Native controls and scrollbars follow the theme through color-scheme. */
+:root {
+  color-scheme: light;
+  /* Avoid double-tap zoom and its tap delay while keeping pinch-zoom. */
+  touch-action: manipulation;
+}
+
+/* The light value of every colour token. The UI library removes Tailwind's default
+   palette, so a utility can only name one of these or one of the library's, which
+   start with ui-. */
+@theme {
+  /* The main colour of the UI library's widgets, light value first. */
+  --color-ui-main: light-dark(#973e16, #fe9e79);
+  --color-ui-main-hover: light-dark(#7f2c00, #ffbca2);
+  --color-ui-main-tint: light-dark(#ffece4, #31221d);
+  --color-ui-on-main: light-dark(#fff, #20120d);
+
+  /* The theme-color metas in index.html repeat both values of this token as hex. */
+  --color-surface: oklch(100% 0 0);
+  --color-content: oklch(0% 0 0);
+  --color-muted: oklch(43.9% 0 0);
+  --color-subtle: oklch(55.6% 0 0);
+  --color-line: oklch(92.2% 0 0);
+  --color-line-strong: oklch(87% 0 0);
+  --color-tint: oklch(97% 0 0);
+  --color-selected: oklch(92.2% 0 0);
+  /* Filled controls (inverse and danger) take the surface colour as their text. */
+  --color-inverse: oklch(26.9% 0 0);
+  --color-inverse-hover: oklch(37.1% 0 0);
+  --color-danger: oklch(50.5% 0.213 27.518);
+  --color-danger-line: oklch(80.8% 0.114 19.571);
+  --color-warning: oklch(47.3% 0.137 46.201);
+  --color-warning-line: oklch(87.9% 0.169 91.605);
+  --color-warning-surface: oklch(98.7% 0.022 95.277);
+  --color-warning-chip: oklch(96.2% 0.059 95.617);
+  --color-on-warning: oklch(27.9% 0.077 45.635);
+  --color-success: oklch(44.8% 0.119 151.328);
+  --color-success-surface: oklch(96.2% 0.044 156.743);
+  --color-overlay: oklch(0% 0 0 / 0.2);
+  /* Intake's macro progress bars. */
+  --color-protein: light-dark(oklch(55% 0.12 250), oklch(72% 0.11 250));
+  --color-fat: light-dark(oklch(70% 0.13 75), oklch(80% 0.12 80));
+  --color-carbs: light-dark(oklch(62% 0.11 150), oklch(76% 0.11 150));
+  /* The bar and ring of a value below its Goal range; --color-warning, its
+     text colour, is too brown for them. */
+  --color-below-range: light-dark(oklch(76% 0.16 85), oklch(83% 0.17 85));
+
+  /* Marks a variant group among recipes. */
+  --color-variant: oklch(48% 0.14 295);
+  --color-variant-surface: oklch(95.5% 0.03 295);
+
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --color-surface: oklch(20.5% 0 0);
+    --color-content: oklch(95% 0 0);
+    --color-muted: oklch(70.8% 0 0);
+    --color-subtle: oklch(63% 0 0);
+    --color-line: oklch(26.9% 0 0);
+    --color-line-strong: oklch(43.9% 0 0);
+    --color-tint: oklch(26.9% 0 0);
+    --color-selected: oklch(32% 0 0);
+    --color-inverse: oklch(92.2% 0 0);
+    --color-inverse-hover: oklch(87% 0 0);
+    --color-danger: oklch(70.4% 0.191 22.216);
+    --color-danger-line: oklch(44.4% 0.177 26.899);
+    --color-warning: oklch(82.8% 0.189 84.429);
+    --color-warning-line: oklch(47.3% 0.137 46.201);
+    --color-warning-surface: oklch(27.9% 0.077 45.635);
+    --color-warning-chip: oklch(36% 0.09 48);
+    --color-on-warning: oklch(96.2% 0.059 95.617);
+    --color-success: oklch(87.1% 0.15 154.449);
+    --color-success-surface: oklch(26.6% 0.065 152.934);
+    --color-overlay: oklch(0% 0 0 / 0.5);
+    --color-variant: oklch(80% 0.1 295);
+    --color-variant-surface: oklch(30% 0.06 295);
+  }
+}
+
+@layer base {
+  #root {
+    isolation: isolate;
+    min-height: 100dvh;
+  }
+
+  body {
+    position: relative;
+    @apply bg-surface text-content;
+  }
+
+}
+
+/* Rendered markdown, whose elements can't carry utility classes. */
+@layer components {
+  .markdown > * + * {
+    @apply mt-2;
+  }
+  .markdown h1 {
+    @apply text-xl font-semibold;
+  }
+  .markdown h2 {
+    @apply text-lg font-semibold;
+  }
+  .markdown h3 {
+    @apply font-semibold;
+  }
+  .markdown ul {
+    @apply list-disc pl-5;
+  }
+  .markdown ol {
+    @apply list-decimal pl-5;
+  }
+  .markdown a {
+    @apply underline;
+  }
+}

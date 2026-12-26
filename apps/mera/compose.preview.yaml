@@ -1,0 +1,33 @@
+# One preview of a worktree. Driven by tools/preview/preview.py, which
+# supplies the project name and every variable; see docs/previews.md.
+# Standalone on purpose: it never reads compose.yaml or compose.override.yaml,
+# so a preview can't mount the live database.
+
+services:
+  mera:
+    image: mera-preview:${MERA_PREVIEW_SLUG:?run through mise run preview:up}
+    build:
+      context: .
+      additional_contexts:
+        packages: ../../packages
+      args:
+        VERSION: ${MERA_VERSION:?}
+    restart: always
+    stop_grace_period: 30s
+    ports:
+      - "127.0.0.1:${MERA_PREVIEW_PORT:?}:8581"
+    volumes:
+      - data:/data
+    labels:
+      mera.preview: "true"
+      mera.preview.slug: ${MERA_PREVIEW_SLUG}
+      mera.preview.port: ${MERA_PREVIEW_PORT}
+      mera.preview.branch: ${MERA_PREVIEW_BRANCH:-}
+      mera.preview.worktree: ${MERA_PREVIEW_WORKTREE:?}
+      mera.preview.version: ${MERA_VERSION}
+      mera.preview.data: ${MERA_PREVIEW_DATA:-}
+    logging:
+      driver: local
+
+volumes:
+  data:

@@ -1,0 +1,31 @@
+/* Utilities come from this folder's code only, so that every build is the same: the
+   browser tests aren't in the Docker image. */
+@import "tailwindcss" source("./");
+@import "@marekbleschke/ui/styles.css";
+
+/* The main colour of the shared widgets, the green of the app icon, light value first. */
+@theme {
+  --color-ui-main: light-dark(#0d6f44, #7fcf9f);
+  --color-ui-main-hover: light-dark(#005a34, #9de0b7);
+  --color-ui-main-tint: light-dark(#e3f6e9, #1c2a22);
+  --color-ui-on-main: light-dark(#fff, #0c1911);
+}
+
+@layer base {
+  :root {
+    /* Avoid double-tap zoom and its tap delay while keeping pinch-zoom. */
+    touch-action: manipulation;
+  }
+
+  /* iOS Safari dims the whole screen behind a popup only with a position here. */
+  body {
+    position: relative;
+    /* index.html repeats both values of the surface in its theme-color metas. */
+    @apply bg-ui-surface text-ui-content;
+  }
+
+  /* Keeps the page's own layers below what opens over it. */
+  #root {
+    isolation: isolate;
+  }
+}

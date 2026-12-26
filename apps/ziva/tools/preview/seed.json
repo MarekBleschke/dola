@@ -1,0 +1,65 @@
+{
+  "recipes": [
+    {
+      "name": "Overnight oats",
+      "servings": 2,
+      "tags": ["breakfast"],
+      "macroOverride": { "calories": 420, "protein": 18, "carbs": 62, "fat": 11 },
+      "ingredients": [
+        { "amount": 120, "unit": "g", "name": "rolled oats" },
+        { "amount": 300, "unit": "ml", "name": "milk" },
+        { "amount": 2, "unit": "tbsp", "name": "chia seeds" },
+        { "amount": 1, "name": "banana" }
+      ],
+      "description": "Stir everything together.\n\nChill overnight and top with sliced banana."
+    },
+    {
+      "name": "Chicken rice bowl",
+      "servings": 4,
+      "tags": ["lunch", "batch"],
+      "macroOverride": { "calories": 610, "protein": 44, "carbs": 70, "fat": 15 },
+      "ingredients": [
+        { "amount": 600, "unit": "g", "name": "chicken thighs" },
+        { "amount": 300, "unit": "g", "name": "rice" },
+        { "amount": 2, "name": "bell peppers" },
+        { "amount": 3, "unit": "tbsp", "name": "soy sauce" },
+        { "amount": 2, "unit": "cloves", "name": "garlic" }
+      ],
+      "description": "Cook the rice.\n\nSear the chicken, add peppers, garlic and soy sauce.\n\nPortion into four boxes."
+    },
+    {
+      "name": "Lentil soup",
+      "servings": 4,
+      "tags": ["dinner", "vegetarian"],
+      "macroOverride": { "calories": 380, "protein": 22, "carbs": 55, "fat": 7 },
+      "ingredients": [
+        { "amount": 250, "unit": "g", "name": "red lentils" },
+        { "amount": 1, "name": "onion" },
+        { "amount": 2, "name": "carrots" },
+        { "amount": 2, "unit": "cloves", "name": "garlic" },
+        { "amount": 1, "unit": "l", "name": "vegetable stock" }
+      ],
+      "description": "Soften onion, carrots and garlic.\n\nAdd lentils and stock, simmer 20 minutes, blend half."
+    },
+    {
+      "name": "Yogurt with nuts",
+      "servings": 1,
+      "tags": ["snack"],
+      "macroOverride": { "calories": 250, "protein": 15, "carbs": 14, "fat": 15 },
+      "ingredients": [
+        { "amount": 200, "unit": "g", "name": "greek yogurt" },
+        { "amount": 30, "unit": "g", "name": "walnuts" }
+      ],
+      "description": "Spoon the yogurt into a bowl and add the nuts."
+    }
+  ],
+  "plan": {
+    "name": "Preview week",
+    "days": [
+      { "label": "Monday", "meals": [["Overnight oats", 1], ["Chicken rice bowl", 1], ["Lentil soup", 1], ["Yogurt with nuts", 1]] },
+      { "label": "Tuesday", "meals": [["Overnight oats", 1], ["Chicken rice bowl", 1], ["Lentil soup", 1]] },
+      { "label": "Wednesday", "meals": [["Chicken rice bowl", 2], ["Lentil soup", 2], ["Yogurt with nuts", 1]] }
+    ]
+  },
+  "groceryList": "Preview shop"
+}

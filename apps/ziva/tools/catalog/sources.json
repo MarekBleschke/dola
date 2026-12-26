@@ -1,0 +1,23 @@
+{
+  "off": {
+    "url": "https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz",
+    "group": "off"
+  },
+  "usda_branded": {
+    "url": "https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_branded_food_csv_2026-10-29.zip",
+    "group": "usda",
+    "extract": ["food.csv", "branded_food.csv", "food_nutrient.csv"]
+  },
+  "usda_foundation": {
+    "url": "https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_foundation_food_csv_2026-10-29.zip",
+    "group": "usda",
+    "generic": true,
+    "extract": ["food.csv", "food_nutrient.csv"]
+  },
+  "usda_sr_legacy": {
+    "url": "https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_sr_legacy_food_csv_2018-04.zip",
+    "group": "usda",
+    "generic": true,
+    "extract": ["food.csv", "food_nutrient.csv"]
+  }
+}

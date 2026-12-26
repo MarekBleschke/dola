@@ -1,0 +1,78 @@
+import { expect } from "@playwright/test";
+import { test } from "./own-server";
+import { createPlan, firstMealTypeId, savePlan } from "./plans";
+
+test("generate a new grocery list from a non-current plan and open it", async ({ page, request }) => {
+  const recipeResponse = await request.post("/api/recipes", { data: { name: "Soup", servings: 2, ingredients: [{ name: "tomatoes", amount: 400, unit: "g" }] } });
+  const recipe: { id: number } = await recipeResponse.json();
+  const plan = await createPlan(request, "Weekend guests");
+  await savePlan(request, { ...plan, days: [{ label: "Saturday", meals: [{ mealTypeId: await firstMealTypeId(request), recipeId: recipe.id, servings: 1 }] }] });
+  const current = await createPlan(request, "Current cooking");
+  await request.put("/api/current-plan", { data: { planId: current.id } });
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto("/plans");
+  const row = page.getByRole("list", { name: "Plans", exact: true }).getByRole("listitem").filter({ hasText: "Weekend guests" });
+  const generate = row.getByRole("button", { name: "Generate grocery list" });
+  await generate.click();
+  const sheet = page.getByRole("dialog", { name: "Generate grocery list" });
+  const newList = sheet.getByRole("button", { name: "New list", exact: true });
+  const existing = sheet.getByRole("button", { name: "Add to existing list", exact: true });
+  const cancel = sheet.getByRole("button", { name: "Cancel", exact: true });
+  await expect(cancel).toBeVisible();
+  const boxes = await Promise.all([newList.boundingBox(), existing.boundingBox(), cancel.boundingBox()]);
+  const [first, second, third] = boxes;
+  if (!first || !second || !third) throw new Error("Grocery list choices must be visible");
+  expect(second.y).toBe(first.y);
+  expect(third.y).toBe(first.y);
+  expect(third.x + third.width).toBeLessThanOrEqual(320);
+  await cancel.click();
+  await expect(sheet).toBeHidden();
+  await generate.click();
+  await newList.click();
+  await expect(page).toHaveURL(/\/groceries\/\d+$/);
+  await expect(page.getByRole("heading", { name: "Weekend guests", exact: true })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Grocery items" })).toContainText("200 g");
+  await expect(page.getByRole("list", { name: "Grocery items" })).toContainText("tomatoes");
+});
+
+test("generate into a chosen existing list and open its combined groceries", async ({ page, request }) => {
+  const recipeResponse = await request.post("/api/recipes", { data: { name: "Breakfast", servings: 1, ingredients: [{ name: "Milk", amount: 200, unit: "ml" }] } });
+  const recipe: { id: number } = await recipeResponse.json();
+  const plan = await createPlan(request, "Breakfast plan");
+  await savePlan(request, { ...plan, days: [{ label: "Monday", meals: [{ mealTypeId: await firstMealTypeId(request), recipeId: recipe.id, servings: 1 }] }] });
+  const list: { id: number } = await (await request.post("/api/grocery-lists", { data: { name: "Saturday shop" } })).json();
+  await request.post(`/api/grocery-lists/${list.id}/items`, { data: { text: "bread" } });
+  await request.post("/api/grocery-lists", { data: { name: "Other shop" } });
+  await page.goto("/plans");
+  await page.getByRole("button", { name: "Generate grocery list" }).click();
+  const sheet = page.getByRole("dialog", { name: "Generate grocery list" });
+  await sheet.getByRole("button", { name: "Add to existing list", exact: true }).click();
+  await sheet.getByRole("button", { name: "Saturday shop", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/groceries/${list.id}$`));
+  await expect(page.getByRole("heading", { name: "Saturday shop", exact: true })).toBeVisible();
+  const items = page.getByRole("list", { name: "Grocery items" });
+  await expect(items).toContainText("bread");
+  await expect(items).toContainText("milk");
+  await expect(items).toContainText("200 ml");
+  await page.reload();
+  await expect(items).toContainText("milk");
+});
+
+test("generation from the plans library stays available offline", async ({ page, request, context }) => {
+  const recipe: { id: number } = await (await request.post("/api/recipes", { data: { name: "Salad", servings: 1, ingredients: [{ name: "lettuce", amount: 1, unit: "pcs" }] } })).json();
+  const plan = await createPlan(request, "Shopping plan");
+  await savePlan(request, { ...plan, days: [{ label: "Monday", meals: [{ mealTypeId: await firstMealTypeId(request), recipeId: recipe.id, servings: 1 }] }] });
+  await page.goto("/plans");
+  await expect(page.getByText("daily average")).toBeVisible();
+  await context.setOffline(true);
+  await expect(page.getByRole("status", { name: "Offline status" })).toBeVisible();
+  const action = page.getByRole("button", { name: "Generate grocery list", exact: true });
+  await expect(action).toBeEnabled();
+  await action.click();
+  await page.getByRole("dialog", { name: "Generate grocery list" }).getByRole("button", { name: "New list", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Shopping plan", exact: true })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Grocery items" })).toContainText("lettuce");
+  await context.setOffline(false);
+  await expect(page).toHaveURL(/\/groceries\/\d+$/, { timeout: 15_000 });
+  await expect(page.getByRole("status", { name: "Sync status" })).toHaveText("Everything is saved");
+});

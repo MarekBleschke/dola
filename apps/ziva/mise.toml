@@ -1,0 +1,214 @@
+[tools]
+go = "1.26.5"
+node = "24.22.2"
+python = "3.14.10"
+"npm:openapi-typescript" = "7.13.0"
+
+[tasks."web:deps"]
+description = "Install the frontend's npm packages"
+sources = ["web/package.json", "web/package-lock.json", "../../packages/ui/package.json"]
+outputs = ["web/node_modules/.package-lock.json"]
+run = "npm --prefix web ci"
+
+[tasks."web:build"]
+description = "Build the frontend into web/dist"
+depends = ["web:deps"]
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+ZIVA_VERSION="$(tools/version.sh)" npm --prefix web run build
+"""
+
+[tasks.build]
+description = "Build the ziva binary with the frontend embedded"
+depends = ["web:build"]
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+version="$(tools/version.sh)"
+go build -ldflags "-X github.com/MarekBleschke/dola/apps/ziva/internal/command.version=$version" -o bin/ziva ./cmd/ziva
+"""
+
+[tasks.run]
+description = "Build and run ziva, with the Catalog from catalog:build when there is one"
+depends = ["build"]
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+data="${XDG_DATA_HOME:-}"
+[[ "$data" == /* ]] || data="$HOME/.local/share"
+catalog="$data/ziva/catalog/catalog.sqlite"
+if [[ -z "${ZIVA_CATALOG:-}" && -f "$catalog" ]]; then
+  export ZIVA_CATALOG="$catalog"
+fi
+exec ./bin/ziva "$@"
+"""
+
+[tasks."gen:api"]
+description = "Regenerate the committed OpenAPI document and the UI's TypeScript types"
+run = [
+  "go run ./tools/openapi web/src/api/openapi.json",
+  "openapi-typescript web/src/api/openapi.json --output web/src/api/schema.d.ts",
+]
+
+[tasks."db:migrate"]
+description = "Bring a database up to this build's schema with ziva migrate: --db <path> (takes no backup: copy the database first)"
+depends = ["build"]
+run = "./bin/ziva migrate"
+
+[tasks."check:openapi"]
+description = "Fail if the committed OpenAPI document or types differ from the server's API"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+go run ./tools/openapi "$tmp/openapi.json"
+openapi-typescript "$tmp/openapi.json" --output "$tmp/schema.d.ts"
+diff -u web/src/api/openapi.json "$tmp/openapi.json"
+diff -u web/src/api/schema.d.ts "$tmp/schema.d.ts"
+"""
+
+[tasks."check:types"]
+description = "Type-check the frontend with strict tsc"
+depends = ["web:deps"]
+run = "npm --prefix web run typecheck"
+
+[tasks."check:lint"]
+description = "Lint the frontend with ESLint"
+depends = ["web:deps"]
+run = "npm --prefix web run lint"
+
+[tasks."test:web"]
+description = "Run the Vitest suite"
+depends = ["web:deps"]
+run = "npm --prefix web test"
+
+[tasks."test:go"]
+description = "Run go vet and the Go tests"
+run = ["go vet ./...", "go test ./..."]
+
+[tasks."test:e2e"]
+description = "Run Playwright against a real ziva binary with a throwaway database"
+depends = ["build"]
+run = [
+  "npm --prefix web exec -- playwright install chromium",
+  "npm --prefix web run e2e",
+]
+
+[tasks."test:times"]
+description = "Time the test suites and name their slowest tests: [go] [web] [e2e] [--top N]"
+depends = ["web:deps"]
+run = "python3 tools/test-times/test_times.py"
+
+[tasks."test:catalog"]
+description = "Run the Catalog build tool's Python tests (no network)"
+run = "python3 -m unittest discover -s tools/catalog"
+
+[tasks."catalog:download"]
+description = "Download the Open Food Facts and USDA dumps into $XDG_CACHE_HOME/ziva/catalog/raw, default ~/.cache/ziva/catalog/raw (resumes, skips files already complete; extra flags: --only, --force)"
+run = "python3 tools/catalog/download.py --with-generic"
+
+[tasks."catalog:build"]
+description = "Build the full Catalog, $XDG_DATA_HOME/ziva/catalog/catalog.sqlite (default ~/.local/share/ziva/catalog/catalog.sqlite), with USDA generic foods (about 1.5 GB, a few minutes, about 3 GB RAM)"
+run = "python3 tools/catalog/build_db.py --with-generic"
+
+[tasks."catalog:build:dev"]
+description = "Build a small development Catalog from the first 1000000 rows per source (about 360 MB, about a minute)"
+run = "python3 tools/catalog/build_db.py --with-generic --limit 1000000"
+
+[tasks."catalog:index"]
+description = "Rebuild the name search index of an existing Catalog (build does this too)"
+run = "python3 tools/catalog/search_index.py"
+
+[tasks."catalog:basic"]
+description = "Put tools/catalog/basic_foods.json in an existing Catalog, without importing the sources: [--db <file>]"
+run = "python3 tools/catalog/basic_foods.py"
+
+[tasks."catalog:median"]
+description = "Median macros of products sold in Poland, for a basic food USDA lacks: <pattern> [--not <pattern>] [--db <file>]"
+run = "python3 tools/catalog/median.py"
+
+[tasks."catalog:check"]
+description = "Check that everyday searches find their basic food first on the full Catalog ($ZIVA_CHECK_CATALOG, default the one catalog:build made)"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+export ZIVA_CHECK_CATALOG="${ZIVA_CHECK_CATALOG:-${XDG_DATA_HOME:-$HOME/.local/share}/ziva/catalog/catalog.sqlite}"
+go test ./internal/mealprep/catalog -run TestBasicFoodSearchesOnTheFullCatalog -count=1 -v
+'''
+
+[tasks."catalog:install"]
+description = "Copy a built Catalog into the live app's data, volume or host folder, with no rebuild or restart: [<file>]"
+run = "tools/catalog/install.sh"
+
+[tasks.check]
+description = "Run every quality gate"
+depends = ["check:types", "check:lint", "test:web", "test:go", "test:catalog", "check:openapi"]
+
+[tasks."check:quick"]
+description = "Lint and type-check only: what GitHub runs on a pull request"
+depends = ["check:types", "check:lint"]
+
+[tasks."check:all"]
+description = "Run every test, one suite after another; must pass before a pull request (requires Docker)"
+run = ["mise run check", "mise run test:e2e", "mise run test:containers"]
+
+[tasks."container:build"]
+description = "Build the container image without starting ziva"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+../../packages/update/refuse-in-worktree.sh ziva
+ZIVA_VERSION="$(tools/version.sh)" docker compose build
+"""
+
+[tasks."container:up"]
+description = "Build and run ziva in the background"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+../../packages/update/refuse-in-worktree.sh ziva
+python3 tools/containers/check_data.py
+ZIVA_VERSION="$(tools/version.sh)" docker compose up -d --build
+"""
+
+[tasks."container:down"]
+description = "Shut down the container while preserving its data"
+run = "docker compose down"
+
+[tasks."container:update"]
+description = "Pull, rebuild while ziva runs, rehearse the migration on a snapshot, back up the stopped database to $XDG_DATA_HOME/ziva/backups, migrate, then restart (the previous build if migrating fails): [--skip-pull] [--context <dir>]"
+run = "python3 tools/containers/check_data.py && python3 ../../packages/update/update.py --app ziva"
+
+[tasks."container:logs"]
+description = "Follow the container's recent logs"
+run = "docker compose logs --tail 100 -f ziva"
+
+[tasks."container:status"]
+description = "Show running and stopped ziva containers"
+run = "docker compose ps -a"
+
+[tasks."test:containers"]
+description = "Run isolated container integration checks, container:update and previews included (requires Docker)"
+run = ["python3 tools/containers/test.py", "python3 tools/containers/update_test.py", "python3 tools/containers/preview_test.py"]
+
+[tasks."preview:up"]
+description = "Run this worktree as a preview with a copy of the live data: [--keep-data]"
+run = "python3 tools/preview/preview.py up"
+
+[tasks."preview:down"]
+description = "Remove this worktree's preview and its data: [<slug> | --all]"
+run = "python3 tools/preview/preview.py down"
+
+[tasks."preview:list"]
+description = "Show every ziva preview, its URL and its data: [--json]"
+run = "python3 tools/preview/preview.py list"
+
+[tasks."preview:gc"]
+description = "Remove ziva previews whose worktree or pull request is gone"
+run = "python3 tools/preview/preview.py gc"
+
+[tasks."preview:schedule"]
+description = "Install a daily preview:gc job; run once from the main checkout (macOS)"
+run = "python3 tools/preview/preview.py schedule"

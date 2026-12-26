@@ -1,0 +1,8 @@
+# Repo-wide ignores. Each app keeps its own in apps/<app>/.gitignore.
+.DS_Store
+.env
+.env.*
+node_modules/
+__pycache__/
+bin/
+/web/

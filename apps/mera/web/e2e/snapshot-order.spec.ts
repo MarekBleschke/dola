@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { moveBelow } from "./sorting";
 
 // The browser-test database keeps data between runs, so each run adds its own items.
 // Retiring them from their first month afterwards keeps the list short.
@@ -75,40 +76,22 @@ test("holds and drags a row to a new place and keeps the order after a reload", 
 test("moves a row from its grip with the keyboard", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop");
   const run = Date.now().toString(36);
-  const names = ["D", "E", "F"].map((letter) => `${letter} ${run}`);
+  const [d, e, f] = [`D ${run}`, `E ${run}`, `F ${run}`] as const;
+  const names = [d, e, f];
   const cleanUp = await addItems(page, "asset", names);
   await page.goto("/?miesiac=2047-03&widok=salda");
   await expect.poll(() => order(page, names, "Majątek trwały")).toEqual(names);
 
-  const grip = page.getByRole("button", { name: `Przesuń: ${names[0]}` });
-  // Space lifts the row, an arrow moves it one place and Space drops it. A key pressed
-  // before the rows are measured does nothing, so wait for each announced place, as in Ziva.
-  // Each section has its own live region; this one speaks for the moving row.
-  const announced = page.locator("[id^=DndLiveRegion]").filter({ hasText: names[0] });
-  const row = page.getByRole("listitem").filter({ has: grip });
-  // The section can hold items of other tests, so its place is counted, not assumed.
-  const list = page.getByRole("region", { name: "Majątek trwały" }).getByRole("listitem");
-  const move = async () => {
-    // Rows can't be moved while the last move saves.
-    await expect(grip).toBeEnabled();
-    const from = (await list.allTextContents()).findIndex((text) => text.includes(`Saldo: ${names[0]}`)) + 1;
-    await page.keyboard.press("Space");
-    await expect(row).toHaveAttribute("data-dragging", "true");
-    await expect(async () => {
-      await page.keyboard.press("ArrowDown");
-      await expect(announced).toHaveText(new RegExp(`^${names[0]}: ${from + 1}\\. miejsce`), { timeout: 1000 });
-    }).toPass({ timeout: 10_000 });
-    await page.keyboard.press("Space");
-    await expect(row).not.toHaveAttribute("data-dragging");
-  };
+  const grip = page.getByRole("button", { name: `Przesuń: ${d}` });
+  const section = page.getByRole("region", { name: "Majątek trwały", exact: true });
   await grip.focus();
-  await move();
-  await expect.poll(() => order(page, names, "Majątek trwały")).toEqual([names[1], names[0], names[2]]);
+  await moveBelow(page, section, d, e);
+  await expect.poll(() => order(page, names, "Majątek trwały")).toEqual([e, d, f]);
   await expect(grip).toBeFocused();
-  await move();
-  await expect.poll(() => order(page, names, "Majątek trwały")).toEqual([names[1], names[2], names[0]]);
+  await moveBelow(page, section, d, f);
+  await expect.poll(() => order(page, names, "Majątek trwały")).toEqual([e, f, d]);
 
   await page.reload();
-  await expect.poll(() => order(page, names, "Majątek trwały")).toEqual([names[1], names[2], names[0]]);
+  await expect.poll(() => order(page, names, "Majątek trwały")).toEqual([e, f, d]);
   await cleanUp();
 });

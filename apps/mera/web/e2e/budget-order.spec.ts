@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { nameOf, rowOf, section as sectionOf, settled } from "./budget-page";
+import { moveBelow } from "./sorting";
 
 // The browser-test database keeps data between runs, so each run adds its own entries. Entries
 // exist in their first month only (retired from the next one), which no other spec uses, so
@@ -70,42 +71,23 @@ test("holds and drags a row to a new place and keeps the order after a reload", 
 test("moves a row from its grip with the keyboard", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop");
   const month = "2071-02";
-  const names = ["D", "E", "F"].map((letter) => `${letter} stała ${run}`);
+  const [d, e, f] = [`D stała ${run}`, `E stała ${run}`, `F stała ${run}`] as const;
+  const names = [d, e, f];
   await addEntries(page, month, "fixed", names);
   await page.goto(`/?miesiac=${month}`);
   await expect.poll(() => order(page, names, "Wydatki")).toEqual(names);
 
-  const grip = page.getByRole("button", { name: `Przesuń: ${names[0]}` });
-  // Space lifts the row, an arrow moves it one place and Space drops it. A key pressed
-  // before the rows are measured does nothing, so wait for each announced place.
-  const row = rowOf(page, names[0] ?? "");
-  const announced = page.locator("[id^=DndLiveRegion]").filter({ hasText: names[0] });
-  const move = async () => {
-    // Rows can't be moved while the last move saves.
-    await expect(grip).toBeEnabled();
-    // The opłaty entry and other tests' entries come first, and the row counts among them.
-    const all = await sectionOf(page, "Wydatki").getByRole("button", { name: /^Przesuń: / }).evaluateAll((grips) => grips.map((each) => each.ariaLabel));
-    const to = all.indexOf(`Przesuń: ${names[0]}`) + 2;
-    await page.keyboard.press("Space");
-    await expect(row).toHaveAttribute("data-dragging", "true");
-    await expect(announced).toHaveText(`Podniesiono ${names[0]}.`);
-    await expect(async () => {
-      await page.keyboard.press("ArrowDown");
-      await expect(announced).toHaveText(new RegExp(`^${names[0]}: ${to}\\. miejsce`), { timeout: 1000 });
-    }).toPass({ timeout: 10_000 });
-    await page.keyboard.press("Space");
-    await expect(row).not.toHaveAttribute("data-dragging");
-  };
+  const grip = page.getByRole("button", { name: `Przesuń: ${d}` });
   await grip.focus();
-  await move();
-  await expect.poll(() => order(page, names, "Wydatki")).toEqual([names[1], names[0], names[2]]);
+  await moveBelow(page, sectionOf(page, "Wydatki"), d, e);
+  await expect.poll(() => order(page, names, "Wydatki")).toEqual([e, d, f]);
   await expect(grip).toBeFocused();
-  await move();
-  await expect.poll(() => order(page, names, "Wydatki")).toEqual([names[1], names[2], names[0]]);
+  await moveBelow(page, sectionOf(page, "Wydatki"), d, f);
+  await expect.poll(() => order(page, names, "Wydatki")).toEqual([e, f, d]);
 
   await settled(page);
   await page.reload();
-  await expect.poll(() => order(page, names, "Wydatki")).toEqual([names[1], names[2], names[0]]);
+  await expect.poll(() => order(page, names, "Wydatki")).toEqual([e, f, d]);
 });
 
 test("a finished month has no grips", async ({ page }, testInfo) => {

@@ -112,7 +112,7 @@ func registerMealTypes(api huma.API, mealTypes *app.MealTypes) {
 		Summary:       "Add a meal type to the end of the list",
 		Tags:          []string{tag},
 		DefaultStatus: http.StatusCreated,
-		Errors:        []int{http.StatusUnprocessableEntity},
+		Errors:        []int{http.StatusConflict, http.StatusUnprocessableEntity},
 	}, func(ctx context.Context, input *addMealTypeInput) (*mealTypeOutput, error) {
 		added, err := mealTypes.Add(ctx, input.Body.Name)
 		if err != nil {
@@ -127,7 +127,7 @@ func registerMealTypes(api huma.API, mealTypes *app.MealTypes) {
 		Path:        "/meal-types/{id}",
 		Summary:     "Rename a meal type everywhere",
 		Tags:        []string{tag},
-		Errors:      []int{http.StatusNotFound, http.StatusUnprocessableEntity},
+		Errors:      []int{http.StatusNotFound, http.StatusConflict, http.StatusUnprocessableEntity},
 	}, func(ctx context.Context, input *renameMealTypeInput) (*mealTypeOutput, error) {
 		renamed, err := mealTypes.Rename(ctx, input.ID, input.Body.Name)
 		if err != nil {
@@ -214,7 +214,12 @@ func mealTypeProblem(err error) error {
 		return mealTypeConflict(err, 0)
 	case errors.Is(err, app.ErrMealTypeNotFound):
 		return huma.Error404NotFound(err.Error())
-	case errors.Is(err, app.ErrMealTypeNameEmpty), errors.Is(err, app.ErrMealTypeNameTaken):
+	case errors.Is(err, app.ErrMealTypeNameTaken):
+		return huma.Error409Conflict(err.Error(), &huma.ErrorDetail{
+			Location: "name",
+			Message:  err.Error(),
+		})
+	case errors.Is(err, app.ErrMealTypeNameEmpty):
 		return huma.Error422UnprocessableEntity("validation failed", &huma.ErrorDetail{
 			Location: "name",
 			Message:  err.Error(),

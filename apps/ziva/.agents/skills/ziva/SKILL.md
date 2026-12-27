@@ -1,6 +1,6 @@
 ---
 name: ziva
-description: Find, read, create, duplicate, edit and delete recipes, read ingredient lines, search foods, keep recipe books, variant groups, meal types and grocery lists, review what was eaten and set daily goals in the user's Ziva through ziva-cli.
+description: Find, read, create, duplicate, edit and delete recipes, read ingredient lines, manage and search foods, keep recipe books, variant groups, meal types and grocery lists, review what was eaten and set daily goals in the user's Ziva through ziva-cli.
 ---
 
 # Ziva
@@ -10,7 +10,7 @@ Work with Ziva through `ziva-cli`. `ziva-cli --help` lists every command and err
 Read the file for the area you work in:
 
 - [Recipes](recipes.md): find, read, create, duplicate, edit or delete a recipe, or read pasted ingredients. Import skills save through it too.
-- [Foods](foods.md): look up an ingredient in the food library or the Catalog.
+- [Foods](foods.md): look up a food or Catalog product by name or barcode, and create, edit or delete foods.
 - [Recipe books and variant groups](library.md): keep the recipe library in order.
 - [Meal types](meal-types.md): the slots of a day that plans and intake use.
 - [Intake](intake.md): read what was eaten and review a period against the goals.

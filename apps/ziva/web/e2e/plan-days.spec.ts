@@ -74,7 +74,7 @@ test("a stale meal save reports the conflict and editing resumes from the latest
   await page.getByText("Monday", { exact: true }).click();
   await page.getByRole("button", { name: "Edit Original lunch", exact: true }).click();
   await page.getByLabel("Placeholder name").fill("Device lunch");
-  await savePlan(request, { ...stored, days: [{ label: "Monday", meals: [{ mealTypeId, recipeId: null, placeholderName: "Other lunch", servings: 2 }] }] });
+  await savePlan(request, { ...stored, days: stored.days.map(day => ({ ...day, meals: day.meals.map(meal => ({ ...meal, placeholderName: "Other lunch", servings: 2 })) })) });
   await page.getByRole("button", { name: "Save meal", exact: true }).click();
   await expect(page.getByRole("dialog").getByRole("alert")).toContainText("This plan changed somewhere else");
   await expect(page.getByRole("button", { name: "Save meal", exact: true })).toBeDisabled();
@@ -136,9 +136,15 @@ async function planWith(request: APIRequestContext, ...days: [label: string, mea
   return savePlan(request, { ...(await createPlan(request, "Week")), days: days.map(([label, meals = []]) => ({ label, meals })) });
 }
 
-async function storedDays(request: APIRequestContext, id: number): Promise<Day[]> {
+async function storedWithIds(request: APIRequestContext, id: number): Promise<Day[]> {
   return (await (await request.get(`/api/plans/${id}`)).json()).days;
 }
+
+const withoutIds = (days: Day[]): Day[] => days.map(({ label, meals }) => ({
+  label, meals: meals.map(({ mealTypeId, recipeId, placeholderName, servings }) => ({ mealTypeId, recipeId, placeholderName, servings })),
+}));
+
+const storedDays = async (request: APIRequestContext, id: number) => withoutIds(await storedWithIds(request, id));
 
 const storedLabels = async (request: APIRequestContext, id: number) => (await storedDays(request, id)).map(({ label }) => label);
 
@@ -214,7 +220,7 @@ test("a day label can be cancelled and a stale save keeps the draft for retry", 
   await expect(label).toHaveCount(0);
   await expect.poll(() => storedLabels(request, plan.id)).toEqual(["Monday", "Tuesday"]);
 
-  await savePlan(request, { ...plan, days: [{ label: "Other device", meals: [] }, { label: "Tuesday", meals: [] }] });
+  await savePlan(request, { ...plan, days: plan.days.map((day, index) => index === 0 ? { ...day, label: "Other device" } : day) });
   await edit.click();
   await label.fill("Cooking day");
   await label.press("Enter");
@@ -325,7 +331,7 @@ test("copying a day replaces the meals of only the ticked days, and the copies c
   await expect(copy).toBeEnabled();
   await sheet.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(sheet).toBeHidden();
-  expect(await storedDays(request, plan.id)).toEqual(plan.days);
+  expect(await storedDays(request, plan.id)).toEqual(withoutIds(plan.days));
 
   // The next choice starts with nothing ticked.
   await copyTo.click();
@@ -516,4 +522,59 @@ test("a day added right after a refused save outlives the changes dropped with i
   await expect.poll(() => storedLabels(request, plan.id)).toEqual(["Friday", "Saturday"]);
   await addDay(page);
   await expect.poll(() => storedLabels(request, plan.id)).toEqual(["Friday", "Saturday", "Sunday"]);
+});
+
+test("days and meals keep their IDs through every change made in the editor, also ones made before the first is saved", async ({ page, request }) => {
+  const typeId = await mealTypeIds(request);
+  const plan = await planWith(request, ["Monday", [placeholder(typeId("Breakfast"), "Eggs"), placeholder(typeId("Lunch"), "Soup")]], ["Tuesday"]);
+  const [monday, tuesday] = plan.days;
+  const [eggs, soup] = monday?.meals ?? [];
+  const ids = async () => (await storedWithIds(request, plan.id)).map(({ id, label, meals }) => [id, label, meals.map((meal) => [meal.id, meal.placeholderName])]);
+  await openDays(page, plan.id);
+  const release = await holdSaves(page, plan.id);
+  await addDay(page);
+  await leaveAndReopenDays(page);
+  await addDay(page);
+  await openDay(page, "Wednesday");
+  await page.getByRole("button", { name: "Edit day label" }).click();
+  await page.getByLabel("Day label").fill("Party");
+  await page.keyboard.press("Enter");
+  release();
+  await expect.poll(() => storedLabels(request, plan.id)).toEqual(["Monday", "Tuesday", "Party", "Thursday"]);
+  // Each new day got one ID, and its row stayed open.
+  const added = (await storedWithIds(request, plan.id)).slice(2).map(({ id }) => id);
+  expect(added).toEqual([(tuesday?.id ?? 0) + 1, (tuesday?.id ?? 0) + 2]);
+  await expect(page.getByRole("button", { name: "Edit day label" })).toBeVisible();
+
+  await openDay(page, "Party");
+  await openDay(page, "Monday");
+  await page.getByRole("button", { name: "Edit Eggs", exact: true }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByRole("combobox", { name: "Meal type", exact: true }).click();
+  await page.getByRole("option", { name: "Snack", exact: true }).click();
+  await sheet.getByLabel("Placeholder name").fill("Omelette");
+  await sheet.getByRole("button", { name: "Save meal", exact: true }).click();
+  await expect(sheet).toBeHidden();
+  await dragByKeyboard(page, page.getByRole("button", { name: "Move Monday", exact: true }), "ArrowDown");
+  await expect.poll(ids).toEqual([
+    [tuesday?.id, "Tuesday", []],
+    [monday?.id, "Monday", [[soup?.id, "Soup"], [eggs?.id, "Omelette"]]],
+    [added[0], "Party", []],
+    [added[1], "Thursday", []],
+  ]);
+});
+
+test("a meal of a day that went elsewhere stays in its sheet, and says why it wasn't saved", async ({ page, request }) => {
+  const plan = await planWith(request, ["Monday", [placeholder(await firstMealTypeId(request), "Toast")]], ["Tuesday"]);
+  await openDays(page, plan.id);
+  await openDay(page, "Monday");
+  await page.getByRole("button", { name: "Edit Toast", exact: true }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByLabel("Placeholder name").fill("Rice");
+  await savePlan(request, { ...plan, days: plan.days.slice(1) });
+  await sheet.getByRole("button", { name: "Save meal", exact: true }).click();
+  await expect(sheet.getByRole("alert")).toContainText("This plan changed somewhere else");
+  await expect(sheet.getByLabel("Placeholder name")).toHaveValue("Rice");
+  await sheet.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(days(page)).toHaveText(["Tuesday"]);
 });

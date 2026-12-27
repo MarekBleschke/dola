@@ -78,7 +78,7 @@ func TestCopiedFoodEntriesKeepTheirValuesWhenTheFoodChanged(t *testing.T) {
 
 func TestCopiedPlanEntriesKeepThePlanNameRecipeMacrosAndMissingKcal(t *testing.T) {
 	days, plans := serveDaysWithPlans(t)
-	days.Post("/intake-days/2026-12-07/plan-day-copies", map[string]any{"planId": 7, "dayIndex": 0})
+	days.Post("/intake-days/2026-12-07/plan-day-copies", map[string]any{"planId": 7, "dayId": 31})
 	plans.plans[0].Name = "Renamed"
 	plans.plans[0].Days[0].Meals[0].Recipe.Macros = macrosOf(900, 1, 1, 1)
 

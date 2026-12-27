@@ -1,5 +1,4 @@
 import { expect, test } from "vitest";
-import { newDayRow, toDays } from "./dayRows";
 import { dayMacros, firstFreeMealType, inMealTypeOrder, inPlanLabel, isDayIncomplete, mealMacros } from "./mealRows";
 
 const breakfast = { id: 1, name: "Breakfast", mealCount: 0 };
@@ -79,13 +78,6 @@ test.each([
   ["a recipe with unknown macros as 0", [recipeMeal(5, 1), recipeMeal(8, 2)], { calories: 400, protein: 30, carbs: 20, fat: 10 }],
 ])("a day's macros: %s", (_name, meals, expected) => {
   expect(dayMacros(meals, macroRecipes)).toEqual(expected);
-});
-
-test("a day row gives its meals keys that never reach the document", () => {
-  const row = newDayRow({ label: "Monday", meals: [meal(1), meal(2)] });
-
-  expect(new Set(row.meals.map(({ key }) => key)).size).toBe(2);
-  expect(toDays([row])).toEqual([{ label: "Monday", meals: [meal(1), meal(2)] }]);
 });
 
 test.each([

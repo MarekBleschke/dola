@@ -51,12 +51,14 @@ type planSummary struct {
 }
 
 type daySummary struct {
+	ID     int64         `json:"id" doc:"The plan day's ID, as in the plan"`
 	Label  string        `json:"label"`
 	Macros macros        `json:"macros"`
 	Meals  []mealSummary `json:"meals" nullable:"false"`
 }
 
 type mealSummary struct {
+	ID          int64            `json:"id" doc:"The meal's ID, as in the plan"`
 	MealType    string           `json:"mealType"`
 	RecipeID    *domain.RecipeID `json:"recipeId" nullable:"true"`
 	Name        string           `json:"name"`
@@ -179,6 +181,7 @@ func summaryOf(summary *domain.Summary) planSummary {
 		meals := make([]mealSummary, 0, len(day.Meals))
 		for _, meal := range day.Meals {
 			meals = append(meals, mealSummary{
+				ID:          meal.ID,
 				MealType:    meal.MealType,
 				RecipeID:    meal.RecipeID,
 				Name:        meal.Name,
@@ -187,7 +190,7 @@ func summaryOf(summary *domain.Summary) planSummary {
 				Macros:      toOptionalMacros(meal.Macros, !meal.MacrosUnknown),
 			})
 		}
-		days = append(days, daySummary{Label: day.Label, Macros: toMacros(day.Macros), Meals: meals})
+		days = append(days, daySummary{ID: day.ID, Label: day.Label, Macros: toMacros(day.Macros), Meals: meals})
 	}
 	return planSummary{Days: days, AveragePerDay: toMacros(summary.AveragePerDay)}
 }

@@ -18,15 +18,8 @@ type PlanCopy struct {
 // PlanDayCopy names one day of a plan to copy, as submitted.
 type PlanDayCopy struct {
 	PlanCopy
-	DayIndex *int `json:"dayIndex,omitempty" doc:"The plan day's place in the plan, counting from 0"`
-}
-
-func (c PlanDayCopy) index() int {
 	// A missing day names none, so it's refused like a day the plan hasn't got.
-	if c.DayIndex == nil {
-		return -1
-	}
-	return *c.DayIndex
+	DayID int64 `json:"dayId,omitempty" doc:"The ID of the plan day, as in the plan"`
 }
 
 // RegisterPlanCopies adds the operations that copy plans into intake.
@@ -42,7 +35,7 @@ func RegisterPlanCopies(api huma.API, copies *app.PlanCopies) {
 		Date string `path:"date" doc:"A calendar date, YYYY-MM-DD"`
 		Body PlanDayCopy
 	}) (*dayOutput, error) {
-		return dayResult(copies.CopyDay(ctx, input.Date, domain.PlanID(input.Body.PlanID), input.Body.index()))
+		return dayResult(copies.CopyDay(ctx, input.Date, domain.PlanID(input.Body.PlanID), domain.PlanDayID(input.Body.DayID)))
 	})
 
 	huma.Register(api, huma.Operation{

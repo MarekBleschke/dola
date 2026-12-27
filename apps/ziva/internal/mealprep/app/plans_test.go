@@ -469,6 +469,44 @@ func TestSavingReportsEveryProblemAtOnce(t *testing.T) {
 	}
 }
 
+func TestSavingRefusesIDsThatAreUnknownRepeatedOrFromAnotherPlan(t *testing.T) {
+	toast := func(id int64) app.PlanMeal {
+		return app.PlanMeal{ID: id, MealTypeID: 1, PlaceholderName: "Toast", Servings: 1}
+	}
+	store := newFakePlanStore(
+		app.Plan{ID: 1, Revision: 1, Name: "Week", Days: []app.PlanDay{
+			{ID: 11, Label: "Mon", Meals: []app.PlanMeal{toast(21), toast(22)}}, {ID: 12, Label: "Tue"},
+		}},
+		app.Plan{ID: 2, Revision: 1, Name: "Next week", Days: []app.PlanDay{{ID: 13, Label: "Mon", Meals: []app.PlanMeal{toast(23)}}}},
+	)
+
+	_, err := plansOver(store).Save(context.Background(), app.Plan{ID: 1, Revision: 1, Name: "Week", Days: []app.PlanDay{
+		// A moved meal and new rows are fine.
+		{ID: 12, Meals: []app.PlanMeal{toast(21), toast(0), toast(0)}},
+		{},
+		{ID: 13, Meals: []app.PlanMeal{toast(23), toast(99)}},
+		{ID: 12, Meals: []app.PlanMeal{toast(21), toast(22)}},
+	}})
+
+	const (
+		unknownMeal = "this plan has no meal with this ID; leave the ID out to add a new meal"
+		usedMeal    = "another meal has this ID too; leave the ID out to add a new meal"
+	)
+	want := map[string]string{
+		"days[2].id":          "this plan has no day with this ID; leave the ID out to add a new day",
+		"days[2].meals[0].id": unknownMeal,
+		"days[2].meals[1].id": unknownMeal,
+		"days[3].id":          "another day has this ID too; leave the ID out to add a new day",
+		"days[3].meals[0].id": usedMeal,
+	}
+	if got := planProblems(t, err); !reflect.DeepEqual(got, want) {
+		t.Errorf("problems = %v, want %v", got, want)
+	}
+	if store.plans[1].Revision != 1 {
+		t.Error("the plan was saved")
+	}
+}
+
 func TestWarningsDoNotBlockASave(t *testing.T) {
 	store := newFakePlanStore(app.Plan{ID: 1, Revision: 1, Name: "Week"})
 

@@ -7,7 +7,9 @@ type resolvedMeal struct {
 	DayIndex int
 	// MealIndex is the position of the meal in its day.
 	MealIndex int
-	MealType  string
+	// MealID is the meal's ID.
+	MealID   int64
+	MealType string
 	// Recipe is nil for a placeholder.
 	Recipe *Recipe
 	// PlaceholderName is the placeholder's name.
@@ -51,6 +53,7 @@ func resolveMeals(plan *Plan, recipes map[RecipeID]*Recipe) []resolvedMeal {
 			rm := resolvedMeal{
 				DayIndex:        dayIndex,
 				MealIndex:       mealIndex,
+				MealID:          planned.ID,
 				MealType:        planned.MealType,
 				PlaceholderName: planned.PlaceholderName,
 				Servings:        planned.Servings,

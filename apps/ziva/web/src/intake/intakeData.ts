@@ -112,8 +112,8 @@ export async function moveEntry(date: string, id: number, mealTypeId: number) {
 
 // Copies a plan day's meals onto date, after what is there: each entry keeps
 // the plan name and the recipe's macros as they are now.
-export async function copyPlanDay(date: string, planId: number, dayIndex: number) {
-  const { data, error } = await api.POST("/intake-days/{date}/plan-day-copies", { params: { path: { date } }, body: { planId, dayIndex } });
+export async function copyPlanDay(date: string, planId: number, dayId: number) {
+  const { data, error } = await api.POST("/intake-days/{date}/plan-day-copies", { params: { path: { date } }, body: { planId, dayId } });
   if (error) throw error;
   return data;
 }

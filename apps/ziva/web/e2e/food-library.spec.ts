@@ -131,7 +131,10 @@ test("a food changed elsewhere stays as typed when the latest version can't be l
   const edit = page.getByRole("dialog", { name: "Edit food" });
   await edit.getByLabel("Food name").fill("Kefir naturalny");
   await request.put(`/api/foods/${id}`, { data: { ...kefir, revision: 1, name: "Kefir 2%" } });
+  // The save has to be refused before the food goes, or it finds no food at all.
+  const refused = page.waitForResponse((response) => response.request().method() === "PUT");
   await edit.getByRole("button", { name: "Save food" }).click();
+  expect((await refused).status()).toBe(409);
   await request.delete(`/api/foods/${id}`);
 
   await edit.getByRole("button", { name: "Show the latest version" }).click();

@@ -13,7 +13,8 @@ import { useOfflineStatus } from "../offline/offline";
 import { PlanPicker } from "../plans/PlanPicker";
 
 type ApiProblem = components["schemas"]["ErrorModel"];
-type Copy = { whole: boolean; date: string; dayIndex: number };
+// No day is chosen until one is picked, and the first is offered until then.
+type Copy = { whole: boolean; date: string; dayId?: number };
 
 // The form for one chosen plan: one of its days onto a date, or all of them
 // onto consecutive dates from a start date.
@@ -21,30 +22,37 @@ function CopyForm({ planId, date, offlineReason, onCopied, onBack }: { planId: n
   const { offline } = useOfflineStatus();
   // Read fresh: the server copies the plan as it is now.
   const plan = useQuery({ queryKey: ["intake-plan", planId], queryFn: () => fetchPlan(planId), staleTime: 0, gcTime: 0, networkMode: "always", retry: offline ? false : 1 });
-  const [copy, setCopy] = useState<Copy>({ whole: true, date, dayIndex: 0 });
+  const [copy, setCopy] = useState<Copy>({ whole: true, date });
   const [problems, setProblems] = useState<Record<string, string>>({});
-  const run = useMutation<IntakeDay, ApiProblem, Copy>({
+  const run = useMutation<IntakeDay, ApiProblem, Copy & { dayId: number }>({
     networkMode: "always",
     mutationFn: (submitted) => {
       if (!isCalendarDate(submitted.date)) throw { type: "about:blank", status: 422, detail: "Choose a date.", errors: [{ location: "date", message: "Choose a date." }] } satisfies ApiProblem;
-      return submitted.whole ? copyPlan(submitted.date, planId) : copyPlanDay(submitted.date, planId, submitted.dayIndex);
+      return submitted.whole ? copyPlan(submitted.date, planId) : copyPlanDay(submitted.date, planId, submitted.dayId);
     },
     onMutate: () => setProblems({}),
     onSuccess: onCopied,
-    onError: (error) => setProblems(Object.fromEntries((error.errors ?? []).map(({ location, message }) => [location ?? "", message ?? ""]))),
+    onError: (error) => {
+      const found = Object.fromEntries((error.errors ?? []).map(({ location, message }) => [location ?? "", message ?? ""]));
+      setProblems(found);
+      // The plan changed since it was read, so offer the days it has now.
+      if (found.dayId) void plan.refetch();
+    },
   });
   useReloadHold(run.isPending);
+
+  const days = planDayChoices(plan.data?.days ?? []);
+  const dayId = copy.dayId ?? days[0]?.id ?? 0;
 
   function change(part: Partial<Copy>) {
     setCopy((current) => ({ ...current, ...part }));
   }
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!offline && !run.isPending) run.mutate(copy);
+    if (!offline && !run.isPending) run.mutate({ ...copy, dayId });
   }
   if (plan.isPending) return <Message kind="status">Loading the plan…</Message>;
   if (plan.isError) return <Message kind="error">{offline ? offlineReason : "Couldn't load the plan."}</Message>;
-  const days = planDayChoices(plan.data.days);
   const dateProblem = problems.date ?? problems.planId;
   return <form noValidate className="space-y-4" onSubmit={submit}>
     <p className="font-medium">{plan.data.name}</p>
@@ -55,8 +63,8 @@ function CopyForm({ planId, date, offlineReason, onCopied, onBack }: { planId: n
           <Button isPressed={copy.whole} onClick={() => change({ whole: true })}>The whole plan ({days.length} days)</Button>
           <Button isPressed={!copy.whole} onClick={() => change({ whole: false })}>One day</Button>
         </div>}
-        {!copy.whole && <Dropdown label="Plan day" value={copy.dayIndex} error={problems.dayIndex} disabled={offline || run.isPending}
-          options={days.map(({ index, label }) => ({ value: index, label }))} onChange={(dayIndex) => change({ dayIndex })} />}
+        {!copy.whole && <Dropdown label="Plan day" value={dayId} error={problems.dayId} disabled={offline || run.isPending}
+          options={days.map(({ id, label }) => ({ value: id, label }))} onChange={(dayId) => change({ dayId })} />}
         <TextField label={copy.whole ? "Start date" : "Onto date"} type="date" value={copy.date} error={dateProblem} onChange={(date) => change({ date })} />
         {copy.whole && isCalendarDate(copy.date) && <p className="text-sm text-ui-muted">
           Day 1 goes onto {longDateLabel(copy.date)}, and the last day onto {longDateLabel(lastCopiedDate(copy.date, days.length))}.

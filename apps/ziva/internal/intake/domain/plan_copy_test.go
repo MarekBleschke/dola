@@ -10,17 +10,17 @@ import (
 // prepWeek is a plan of two days: chili and a placeholder on day 1, and on day
 // 2 a recipe whose macros are unknown.
 var prepWeek = domain.Plan{ID: 7, Name: "Prep week", Days: []domain.PlanDay{
-	{Label: "Mon", Meals: []domain.PlanMeal{
+	{ID: 31, Label: "Mon", Meals: []domain.PlanMeal{
 		{MealTypeID: lunch.ID, Recipe: &chili, Servings: 1.5},
 		{MealTypeID: snack.ID, PlaceholderName: "Eat out", Servings: 1},
 	}},
-	{Label: "Tue", Meals: []domain.PlanMeal{
+	{ID: 32, Label: "Tue", Meals: []domain.PlanMeal{
 		{MealTypeID: breakfast.ID, Recipe: &mystery, Servings: 2},
 	}},
 }}
 
 func TestCopyingAPlanDayMakesAnEntryForEachMealInTheSameMealType(t *testing.T) {
-	got, ok := domain.CopyPlanDay(prepWeek, 0, "2026-12-07")
+	got, ok := domain.CopyPlanDay(prepWeek, 31, "2026-12-07")
 	if !ok {
 		t.Fatal("day 1 of the plan wasn't copied")
 	}
@@ -41,7 +41,7 @@ func TestCopyingAPlanDayMakesAnEntryForEachMealInTheSameMealType(t *testing.T) {
 }
 
 func TestACopiedPlaceholderIsACalorieEntryWithNoKcalThatWarns(t *testing.T) {
-	got, _ := domain.CopyPlanDay(prepWeek, 0, "2026-12-07")
+	got, _ := domain.CopyPlanDay(prepWeek, 31, "2026-12-07")
 
 	placeholder := got[1]
 	if placeholder.Kind() != domain.KindCalorie || placeholder.Calorie.Calories != nil {
@@ -65,7 +65,7 @@ func warningsOf(entry domain.Entry) []string {
 }
 
 func TestACopiedRecipeWithUnknownMacrosWarns(t *testing.T) {
-	got, _ := domain.CopyPlanDay(prepWeek, 1, "2026-12-08")
+	got, _ := domain.CopyPlanDay(prepWeek, 32, "2026-12-08")
 
 	if len(got) != 1 || got[0].Recipe == nil || got[0].Recipe.Known() {
 		t.Fatalf("entries = %+v, want one recipe entry with unknown macros", got)
@@ -76,15 +76,16 @@ func TestACopiedRecipeWithUnknownMacrosWarns(t *testing.T) {
 }
 
 func TestOnlyThePlansOwnDaysCanBeCopied(t *testing.T) {
-	for _, index := range []int{-1, 2} {
-		if got, ok := domain.CopyPlanDay(prepWeek, index, "2026-12-07"); ok || got != nil {
-			t.Errorf("CopyPlanDay(%d) = %+v, %v, want nothing", index, got, ok)
+	// 1 is a place in the plan, and no day's ID.
+	for _, id := range []domain.PlanDayID{0, 1, 33} {
+		if got, ok := domain.CopyPlanDay(prepWeek, id, "2026-12-07"); ok || got != nil {
+			t.Errorf("CopyPlanDay(%d) = %+v, %v, want nothing", id, got, ok)
 		}
 	}
 }
 
 func TestCopiesShareNothingWithThePlan(t *testing.T) {
-	got, _ := domain.CopyPlanDay(prepWeek, 0, "2026-12-07")
+	got, _ := domain.CopyPlanDay(prepWeek, 31, "2026-12-07")
 
 	chili.Macros.Calories = 900
 	defer func() { chili.Macros.Calories = 500 }()
@@ -131,7 +132,7 @@ func TestDatesCountOnOverMonthsLeapDaysAndClockChanges(t *testing.T) {
 
 func TestCopiesAreAddedAfterWhatIsAlreadyOnTheDay(t *testing.T) {
 	eaten := calorieEntry(1, lunch, "Soup", 200, nil, nil, nil)
-	copied, _ := domain.CopyPlanDay(prepWeek, 0, "2026-12-05")
+	copied, _ := domain.CopyPlanDay(prepWeek, 31, "2026-12-05")
 
 	day := domain.AssembleDay("2026-12-05", []domain.MealType{breakfast, lunch, snack}, append([]domain.Entry{eaten}, copied...))
 
@@ -148,7 +149,7 @@ func TestCopiesAreAddedAfterWhatIsAlreadyOnTheDay(t *testing.T) {
 }
 
 func TestACopiedEntryTypedByHandKeepsItsPlanName(t *testing.T) {
-	copied, _ := domain.CopyPlanDay(prepWeek, 1, "2026-12-08")
+	copied, _ := domain.CopyPlanDay(prepWeek, 32, "2026-12-08")
 
 	typed, ok := copied[0].TypedByHand(domain.CalorieEntry{Name: "Grandma's soup", Calories: kcal(300)})
 	if !ok || typed.PlanName != "Prep week" {

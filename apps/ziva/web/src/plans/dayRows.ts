@@ -1,26 +1,23 @@
-import { newMealRow, toMeal, type MealRow } from "./mealRows";
+import { copyOfMeal, newMealRow, type MealRow } from "./mealRows";
 import type { Plan } from "./planData";
+import { newRowId } from "./rowIds";
 
 export type Day = Plan["days"][number];
 
-// A day has no id of its own and its label can repeat, so a row's key is what
-// lets it keep its place in the list while it's dragged.
-export type DayRow = Omit<Day, "meals"> & { key: number; meals: MealRow[] };
-
-let lastRowKey = 0;
+// A day's row is known by the day's ID, because labels can repeat.
+export type DayRow = Omit<Day, "id" | "meals"> & { id: number; meals: MealRow[] };
 
 export function newDayRow(day: Day): DayRow {
-  lastRowKey += 1;
-  return { ...day, key: lastRowKey, meals: day.meals.map(newMealRow) };
+  return { ...day, id: day.id ?? newRowId(), meals: day.meals.map(newMealRow) };
 }
 
-export function toDays(rows: DayRow[]): Day[] {
-  return rows.map(({ label, meals }) => ({ label, meals: meals.map(toMeal) }));
+export function copyOfDay({ label, meals }: DayRow): DayRow {
+  return { id: newRowId(), label, meals: meals.map(copyOfMeal) };
 }
 
 // The source's meals are already in meal type order, so the copies are too.
 export function copyMeals(rows: DayRow[], source: DayRow, targets: ReadonlySet<number>) {
-  return rows.map((row) => (targets.has(row.key) ? { ...row, meals: source.meals.map(newMealRow) } : row));
+  return rows.map((row) => (targets.has(row.id) ? { ...row, meals: source.meals.map(copyOfMeal) } : row));
 }
 
 const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];

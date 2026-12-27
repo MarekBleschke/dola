@@ -22,6 +22,9 @@ type Summary struct {
 
 // DaySummary holds the meals and macros of one day of the plan.
 type DaySummary struct {
+	// ID is the plan day's ID.
+	ID int64
+
 	// Label is the day's label.
 	Label string
 
@@ -34,6 +37,9 @@ type DaySummary struct {
 
 // MealSummary is one meal of a day: what it is, how much, and its macros.
 type MealSummary struct {
+	// ID is the meal's ID in the plan.
+	ID int64
+
 	// MealType is the slot the meal takes in the day.
 	MealType string
 

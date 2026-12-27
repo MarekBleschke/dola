@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/MarekBleschke/dola/apps/ziva/internal/mealprep/app"
@@ -83,8 +84,9 @@ func (s *Plans) CreatePlan(ctx context.Context, name string, at time.Time) (app.
 	return plan, nil
 }
 
-// AddPlan stores plan's document as a new plan at revision 1, not current. It all
-// goes in one transaction, so a failure leaves no half-filled plan behind.
+// AddPlan stores plan's document as a new plan at revision 1, not current, with
+// new days and meals. It all goes in one transaction, so a failure leaves no
+// half-filled plan behind.
 func (s *Plans) AddPlan(ctx context.Context, plan app.Plan) (app.Plan, error) {
 	var added app.Plan
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
@@ -96,7 +98,8 @@ func (s *Plans) AddPlan(ctx context.Context, plan app.Plan) (app.Plan, error) {
 		if plan.ID, err = result.LastInsertId(); err != nil {
 			return err
 		}
-		if err := replaceContents(ctx, tx, &plan); err != nil {
+		plan.Days = withoutIDs(plan.Days)
+		if err := writeContents(ctx, tx, &plan); err != nil {
 			return err
 		}
 		added, err = readPlan(ctx, tx, plan.ID)
@@ -116,7 +119,7 @@ func (s *Plans) SavePlan(ctx context.Context, plan app.Plan) (app.Plan, error) {
 		if err := bumpRevision(ctx, tx, &plan); err != nil {
 			return err
 		}
-		if err := replaceContents(ctx, tx, &plan); err != nil {
+		if err := writeContents(ctx, tx, &plan); err != nil {
 			return err
 		}
 		var err error
@@ -248,17 +251,62 @@ func bumpRevision(ctx context.Context, tx *sql.Tx, plan *app.Plan) error {
 	}
 }
 
-func replaceContents(ctx context.Context, tx *sql.Tx, plan *app.Plan) error {
-	if _, err := tx.ExecContext(ctx, `DELETE FROM mealprep_plan_days WHERE plan_id = ?`, plan.ID); err != nil {
-		return err
+// withoutIDs returns a copy of days in which every day and meal is new.
+func withoutIDs(days []app.PlanDay) []app.PlanDay {
+	fresh := slices.Clone(days)
+	for d := range fresh {
+		fresh[d].ID = 0
+		fresh[d].Meals = slices.Clone(fresh[d].Meals)
+		for m := range fresh[d].Meals {
+			fresh[d].Meals[m].ID = 0
+		}
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM mealprep_cook_order WHERE plan_id = ?`, plan.ID); err != nil {
-		return err
-	}
-	for position, day := range plan.Days {
-		if err := insertDay(ctx, tx, plan.ID, position, day); err != nil {
+	return fresh
+}
+
+// writeContents makes the stored days, meals and cook order those of plan. Rows
+// with an ID are updated in place, those without are added, and the rest go.
+//
+// A place holds one row, so the stored rows first step aside to places below 0.
+// Each row that plan has then takes its place from 0 up, and whatever is still
+// below 0 isn't in plan. Going last, the deletion of a day takes none of the meals
+// that moved to another.
+func writeContents(ctx context.Context, tx *sql.Tx, plan *app.Plan) error {
+	for _, statement := range []string{
+		`UPDATE mealprep_plan_days SET position = -1 - position WHERE plan_id = ?`,
+		`UPDATE mealprep_plan_meals SET position = -1 - position
+			WHERE day_id IN (SELECT id FROM mealprep_plan_days WHERE plan_id = ?)`,
+	} {
+		if _, err := tx.ExecContext(ctx, statement, plan.ID); err != nil {
 			return err
 		}
+	}
+	for position, day := range plan.Days {
+		dayID, err := writeDay(ctx, tx, plan.ID, position, day)
+		if err != nil {
+			return err
+		}
+		for position, meal := range day.Meals {
+			if err := writeMeal(ctx, tx, plan.ID, dayID, position, meal); err != nil {
+				return err
+			}
+		}
+	}
+	for _, statement := range []string{
+		`DELETE FROM mealprep_plan_meals
+			WHERE position < 0 AND day_id IN (SELECT id FROM mealprep_plan_days WHERE plan_id = ?)`,
+		`DELETE FROM mealprep_plan_days WHERE position < 0 AND plan_id = ?`,
+	} {
+		if _, err := tx.ExecContext(ctx, statement, plan.ID); err != nil {
+			return err
+		}
+	}
+	return replaceCookOrder(ctx, tx, plan)
+}
+
+func replaceCookOrder(ctx context.Context, tx *sql.Tx, plan *app.Plan) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM mealprep_cook_order WHERE plan_id = ?`, plan.ID); err != nil {
+		return err
 	}
 	for position, recipeID := range plan.CookOrder {
 		_, err := tx.ExecContext(ctx,
@@ -271,25 +319,50 @@ func replaceContents(ctx context.Context, tx *sql.Tx, plan *app.Plan) error {
 	return nil
 }
 
-func insertDay(ctx context.Context, tx *sql.Tx, planID int64, position int, day app.PlanDay) error {
+// writeDay puts day at position and returns its ID, which a new day gets here.
+func writeDay(ctx context.Context, tx *sql.Tx, planID int64, position int, day app.PlanDay) (int64, error) {
+	if day.ID != 0 {
+		return day.ID, updateOne(ctx, tx, "day", day.ID,
+			`UPDATE mealprep_plan_days SET position = ?, label = ? WHERE id = ? AND plan_id = ?`,
+			position, day.Label, day.ID, planID)
+	}
 	result, err := tx.ExecContext(ctx,
 		`INSERT INTO mealprep_plan_days (plan_id, position, label) VALUES (?, ?, ?)`, planID, position, day.Label)
 	if err != nil {
-		return err
+		return 0, err
 	}
-	dayID, err := result.LastInsertId()
+	return result.LastInsertId()
+}
+
+// writeMeal puts meal at position on the day, wherever in the plan it was.
+func writeMeal(ctx context.Context, tx *sql.Tx, planID, dayID int64, position int, meal app.PlanMeal) error {
+	placeholder := sql.NullString{String: meal.PlaceholderName, Valid: meal.RecipeID == nil}
+	if meal.ID != 0 {
+		return updateOne(ctx, tx, "meal", meal.ID, `
+			UPDATE mealprep_plan_meals
+			SET day_id = ?, position = ?, meal_type_id = ?, recipe_id = ?, placeholder_name = ?, servings = ?
+			WHERE id = ? AND day_id IN (SELECT id FROM mealprep_plan_days WHERE plan_id = ?)`,
+			dayID, position, meal.MealTypeID, meal.RecipeID, placeholder, meal.Servings, meal.ID, planID)
+	}
+	_, err := tx.ExecContext(ctx, `
+		INSERT INTO mealprep_plan_meals (day_id, position, meal_type_id, recipe_id, placeholder_name, servings)
+		VALUES (?, ?, ?, ?, ?, ?)`,
+		dayID, position, meal.MealTypeID, meal.RecipeID, placeholder, meal.Servings)
+	return err
+}
+
+// updateOne runs an update of the row with id, and fails when the plan has none.
+func updateOne(ctx context.Context, tx *sql.Tx, noun string, id int64, update string, args ...any) error {
+	result, err := tx.ExecContext(ctx, update, args...)
 	if err != nil {
 		return err
 	}
-	for mealPosition, meal := range day.Meals {
-		placeholder := sql.NullString{String: meal.PlaceholderName, Valid: meal.RecipeID == nil}
-		_, err := tx.ExecContext(ctx, `
-			INSERT INTO mealprep_plan_meals (day_id, position, meal_type_id, recipe_id, placeholder_name, servings)
-			VALUES (?, ?, ?, ?, ?, ?)`,
-			dayID, mealPosition, meal.MealTypeID, meal.RecipeID, placeholder, meal.Servings)
-		if err != nil {
-			return err
-		}
+	updated, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if updated == 0 {
+		return fmt.Errorf("the plan has no %s %d", noun, id)
 	}
 	return nil
 }
@@ -348,12 +421,11 @@ func readDays(ctx context.Context, tx *sql.Tx, planID int64) ([]app.PlanDay, err
 	days := []app.PlanDay{}
 	dayIndex := map[int64]int{}
 	for rows.Next() {
-		var dayID int64
 		day := app.PlanDay{Meals: []app.PlanMeal{}}
-		if err := rows.Scan(&dayID, &day.Label); err != nil {
+		if err := rows.Scan(&day.ID, &day.Label); err != nil {
 			return nil, err
 		}
-		dayIndex[dayID] = len(days)
+		dayIndex[day.ID] = len(days)
 		days = append(days, day)
 	}
 	if err := rows.Err(); err != nil {
@@ -364,7 +436,7 @@ func readDays(ctx context.Context, tx *sql.Tx, planID int64) ([]app.PlanDay, err
 
 func readMeals(ctx context.Context, tx *sql.Tx, planID int64, days []app.PlanDay, dayIndex map[int64]int) error {
 	rows, err := tx.QueryContext(ctx, `
-		SELECT m.day_id, m.meal_type_id, m.recipe_id, m.placeholder_name, m.servings
+		SELECT m.id, m.day_id, m.meal_type_id, m.recipe_id, m.placeholder_name, m.servings
 		FROM mealprep_plan_meals m
 		JOIN mealprep_plan_days d ON d.id = m.day_id
 		WHERE d.plan_id = ?
@@ -379,7 +451,7 @@ func readMeals(ctx context.Context, tx *sql.Tx, planID int64, days []app.PlanDay
 		var meal app.PlanMeal
 		var recipeID sql.NullInt64
 		var placeholder sql.NullString
-		if err := rows.Scan(&dayID, &meal.MealTypeID, &recipeID, &placeholder, &meal.Servings); err != nil {
+		if err := rows.Scan(&meal.ID, &dayID, &meal.MealTypeID, &recipeID, &placeholder, &meal.Servings); err != nil {
 			return err
 		}
 		if recipeID.Valid {

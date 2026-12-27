@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { isApiError } from "../api/errors";
+import { createRowIds } from "./rowIds";
 import { savePlan, planKey, plansKey, planViewKey, type Plan } from "./planData";
 
 export type PlanChange = (plan: Plan) => Plan;
@@ -15,20 +16,25 @@ const staleMessage = "This plan changed somewhere else, so your change wasn't sa
 //
 // `withUnsaved` puts the changes still on their way on top of the stored plan. An
 // editor that can open during a save has to start from that, or its next change
-// would write the days or the order from before them.
+// would write the days or the order from before them. Days and meals added here have
+// the editor's IDs in it, as in the changes; saving translates them.
 export function usePlanChanges(id: number) {
   const client = useQueryClient();
   const [problem, setProblem] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [unsaved, setUnsaved] = useState<PlanChange[]>([]);
   const failures = useRef(0);
+  const [rowIds] = useState(createRowIds);
   const save = useMutation({
     networkMode: "always",
     scope: planChangesScope(id),
     mutationFn: async ({ change, madeIn }: { change: PlanChange; madeIn: number }) => {
       const plan = client.getQueryData<Plan>(planKey(id));
       if (!plan || madeIn !== failures.current) return null;
-      return savePlan(change(plan));
+      const edited = change(plan);
+      const saved = await savePlan({ ...edited, days: rowIds.forServer(edited.days) });
+      rowIds.learn(edited.days, saved.days);
+      return saved;
     },
     onSuccess: (saved, { change }) => {
       if (saved) {
@@ -59,7 +65,8 @@ export function usePlanChanges(id: number) {
   }
 
   function withUnsaved(plan: Plan) {
-    return unsaved.reduce((latest, change) => change(latest), plan);
+    const latest = unsaved.reduce((before, change) => change(before), plan);
+    return { ...latest, days: rowIds.forEditor(latest.days) };
   }
 
   return { change, withUnsaved, problem, attempt };

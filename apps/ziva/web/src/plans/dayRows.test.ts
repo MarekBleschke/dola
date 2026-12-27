@@ -1,11 +1,11 @@
 import { expect, test } from "vitest";
-import { copyMeals, copyOfDay, newDayRow, nextWeekday, type DayRow } from "./dayRows";
+import { copyMeals, copyOfDay, newDayRow, nextWeekday, type Day } from "./dayRows";
 
 const soup = { mealTypeId: 1, recipeId: 7, servings: 2 };
 const toast = { mealTypeId: 2, recipeId: null, placeholderName: "Toast", servings: 1 };
 const stew = { mealTypeId: 1, recipeId: 9, servings: 3 };
 
-const withoutIds = (rows: DayRow[]) => rows.map(({ label, meals }) => ({ label, meals: meals.map(({ mealTypeId, recipeId, placeholderName, servings }) => ({ mealTypeId, recipeId, placeholderName, servings })) }));
+const withoutIds = (rows: Day[]) => rows.map(({ label, meals }) => ({ label, meals: meals.map(({ mealTypeId, recipeId, placeholderName, servings }) => ({ mealTypeId, recipeId, placeholderName, servings })) }));
 
 function week() {
   return [
@@ -19,7 +19,7 @@ function week() {
 test("replaces the meals of the target days and of no others", () => {
   const [monday, tuesday, wednesday, thursday] = week();
 
-  const copied = copyMeals([monday, tuesday, wednesday, thursday], monday, new Set([tuesday.id, thursday.id]));
+  const copied = copyMeals(monday, new Set([tuesday.id, thursday.id]))([monday, tuesday, wednesday, thursday]);
 
   expect(withoutIds(copied)).toEqual([
     { label: "Monday", meals: [soup, toast] },
@@ -32,7 +32,7 @@ test("replaces the meals of the target days and of no others", () => {
 test("empties the target days when the source has no meals", () => {
   const [monday, tuesday, , thursday] = week();
 
-  const copied = copyMeals([monday, thursday], thursday, new Set([monday.id]));
+  const copied = copyMeals(thursday, new Set([monday.id]))([monday, thursday]);
 
   expect(withoutIds(copied)).toEqual([
     { label: "Monday", meals: [] },
@@ -61,7 +61,7 @@ test("a copied day and its meals are new", () => {
 test("gives every copy an ID of its own", () => {
   const [monday, tuesday, wednesday] = week();
 
-  const copied = copyMeals([monday, tuesday, wednesday], monday, new Set([tuesday.id, wednesday.id]));
+  const copied = copyMeals(monday, new Set([tuesday.id, wednesday.id]))([monday, tuesday, wednesday]);
 
   const ids = copied.flatMap(({ meals }) => meals.map(({ id }) => id));
   expect(new Set(ids).size).toBe(6);

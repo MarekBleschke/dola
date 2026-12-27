@@ -5,7 +5,11 @@ import type { SendOnce } from "../useRequestKey";
 
 export type Plan = components["schemas"]["PlanDocument"];
 export type PlanView = components["schemas"]["PlanView"];
+export type MealChange = components["schemas"]["PlanMealChange"];
 type PlanRow = components["schemas"]["PlanRow"];
+type NewPlanDay = components["schemas"]["NewPlanDay"];
+type NewPlanMeal = components["schemas"]["NewPlanMeal"];
+type DayPlace = components["schemas"]["DayPlace"];
 
 // Device plan lists put the current plan first, then the most recently edited.
 export function comparePlans(a: PlanRow, b: PlanRow) {
@@ -53,6 +57,50 @@ export async function savePlan(plan: Plan) {
   const { data, error, response } = await api.PUT("/plans/{id}", { params: { path: { id: plan.id } }, body: plan });
   if (error) throw new ApiError(response.status, error);
   return data;
+}
+
+// The operations that change one day or meal. Each returns the whole plan as it is
+// now, with changes made elsewhere.
+
+type PlanAnswer = { data?: Plan; error?: components["schemas"]["ErrorModel"]; response: Response };
+
+function planFrom({ data, error, response }: PlanAnswer) {
+  if (!data) throw new ApiError(response.status, error ?? {});
+  return data;
+}
+
+// The new ID belongs to the answer and not to the plan, which is kept and sent back.
+function addedFrom(answer: PlanAnswer) {
+  const { addedId, ...saved } = planFrom(answer);
+  return { saved, addedId };
+}
+
+export async function addPlanDay(id: number, day: NewPlanDay, key: string) {
+  return addedFrom(await api.POST("/plans/{id}/days", { params: { path: { id }, header: { "Request-Key": key } }, body: day }));
+}
+
+export async function renamePlanDay(id: number, dayId: number, label: string) {
+  return planFrom(await api.PATCH("/plans/{id}/days/{dayId}", { params: { path: { id, dayId } }, body: { label } }));
+}
+
+export async function movePlanDay(id: number, dayId: number, place: DayPlace) {
+  return planFrom(await api.POST("/plans/{id}/days/{dayId}/move", { params: { path: { id, dayId } }, body: place }));
+}
+
+export async function removePlanDay(id: number, dayId: number) {
+  return planFrom(await api.DELETE("/plans/{id}/days/{dayId}", { params: { path: { id, dayId } } }));
+}
+
+export async function addPlanMeal(id: number, dayId: number, meal: NewPlanMeal, key: string) {
+  return addedFrom(await api.POST("/plans/{id}/days/{dayId}/meals", { params: { path: { id, dayId }, header: { "Request-Key": key } }, body: meal }));
+}
+
+export async function changePlanMeal(id: number, mealId: number, change: MealChange) {
+  return planFrom(await api.PATCH("/plans/{id}/meals/{mealId}", { params: { path: { id, mealId } }, body: change }));
+}
+
+export async function removePlanMeal(id: number, mealId: number) {
+  return planFrom(await api.DELETE("/plans/{id}/meals/{mealId}", { params: { path: { id, mealId } } }));
 }
 
 export async function duplicatePlan(id: number, sendOnce: SendOnce) {

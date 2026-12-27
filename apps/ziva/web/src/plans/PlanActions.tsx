@@ -3,7 +3,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { currentPlanKey, deletePlan, duplicatePlan, fetchCurrentPlan, planKey, plansKey, setCurrentPlan, type Plan } from "./planData";
-import { planChangesScope, type PlanChange } from "./planChanges";
+import { planChangesScope } from "./planChanges";
+import { changePlan, type PlanChange } from "./planEdits";
 import { useOfflineStatus } from "../offline/offline";
 import { useRequestKey } from "../useRequestKey";
 import { PlanNameSheet } from "./PlanNameSheet";
@@ -52,7 +53,7 @@ export function PlanActions({ plan, onChange, problem }: { plan: Plan; problem: 
       </div>
     </Popup>}
     {action === "generate" && <GenerateGroceryListSheet planId={plan.id} onClose={close} />}
-    {action === "rename" && <PlanNameSheet title="Rename plan" saveProblem={problem} name={plan.name} action="Save" onClose={close} onSave={async name => { const saved = await onChange(latest => ({ ...latest, name })); if (saved) close(); }} />}
+    {action === "rename" && <PlanNameSheet title="Rename plan" saveProblem={problem} name={plan.name} action="Save" onClose={close} onSave={async name => { const saved = await onChange(changePlan(latest => ({ ...latest, name }))); if (saved) close(); }} />}
     {action === "delete" && <DeletePopup title="Delete this plan?" closeLabel="Close" deleteLabel="Delete plan" cancelLabel="Cancel"
       disabled={offline || pending} onDelete={() => remove.mutate()} onClose={close}>
       <p>Delete “{plan.name}”? This cannot be undone.</p>

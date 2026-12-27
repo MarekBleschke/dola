@@ -27,3 +27,9 @@ test("rows added here go to the server without an ID, and later with the one it 
 test("a day the server doesn't have yet keeps its own ID in the editor", () => {
   expect(createRowIds().forEditor([{ id: -9, label: "Monday", meals: [] }])).toEqual([{ id: -9, label: "Monday", meals: [] }]);
 });
+
+test("a day keeps its ID when a meal added here got the same one from the server", () => {
+  const rowIds = createRowIds();
+  rowIds.rememberMeal(-1, 11);
+  expect(rowIds.forEditor([{ id: 11, label: "Monday", meals: [meal(11, 1, "Eggs")] }])).toEqual([{ id: 11, label: "Monday", meals: [meal(-1, 1, "Eggs")] }]);
+});

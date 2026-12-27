@@ -2,8 +2,8 @@ import { useRef } from "react";
 
 type RequestKeyHeader = { "Request-Key": string };
 
-// Also works on a plain http address, where crypto.randomUUID doesn't exist.
-function newKey() {
+// Makes a request key. Also works on a plain http address, where crypto.randomUUID doesn't exist.
+export function newKey() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 

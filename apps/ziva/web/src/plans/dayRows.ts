@@ -1,4 +1,4 @@
-import { copyOfMeal, newMealRow, type MealRow } from "./mealRows";
+import { copyOfMeal, inMealTypeOrder, newMealRow, type MealRow } from "./mealRows";
 import type { Plan } from "./planData";
 import { newRowId } from "./rowIds";
 
@@ -15,9 +15,21 @@ export function copyOfDay({ label, meals }: DayRow): DayRow {
   return { id: newRowId(), label, meals: meals.map(copyOfMeal) };
 }
 
-// The source's meals are already in meal type order, so the copies are too.
-export function copyMeals(rows: DayRow[], source: DayRow, targets: ReadonlySet<number>) {
-  return rows.map((row) => (targets.has(row.id) ? { ...row, meals: source.meals.map(copyOfMeal) } : row));
+// Copies the meals of a day in place of those of the target days. The copies are made
+// here once, so that they keep their IDs however often the result is worked out. The
+// source's meals are already in meal type order, so the copies are too.
+export function copyMeals(source: DayRow, targets: ReadonlySet<number>) {
+  const copies = new Map([...targets].map((id) => [id, source.meals.map(copyOfMeal)]));
+  return (days: Day[]) => days.map((day) => ({ ...day, meals: copies.get(day.id ?? 0) ?? day.meals }));
+}
+
+// Adds a copy of a meal to each target day.
+export function copyMealTo(meal: MealRow, targets: ReadonlySet<number>, mealTypes: { id: number }[]) {
+  const copies = new Map([...targets].map((id) => [id, copyOfMeal(meal)]));
+  return (days: Day[]) => days.map((day) => {
+    const copy = copies.get(day.id ?? 0);
+    return copy ? { ...day, meals: inMealTypeOrder([...day.meals, copy], mealTypes) } : day;
+  });
 }
 
 const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];

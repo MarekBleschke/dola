@@ -1,7 +1,7 @@
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { dragByKeyboard, liftOver } from "./drag";
 import { test } from "./own-server";
-import { createPlan, createRecipe, firstMealTypeId, holdSaves, savePlan, type PlanDocument } from "./plans";
+import { createPlan, createRecipe, firstMealTypeId, holdSaves, planChanges, savePlan, type PlanDocument } from "./plans";
 
 test("meal sheets edit and copy meals and manage days", async ({ page, request }) => {
   const recipe = await (await request.post("/api/recipes", { data: { name: "Soup", servings: 2 } })).json();
@@ -65,7 +65,7 @@ test("stale day removal stays in its sheet with the latest server plan", async (
   await expect(page.getByText("Other device day", { exact: true })).toBeVisible();
 });
 
-test("a stale meal save reports the conflict and editing resumes from the latest meal", async ({ page, request }) => {
+test("a meal changed elsewhere while its sheet is open keeps what wasn't edited here, and shows it", async ({ page, request }) => {
   const plan = await createPlan(request, "Stale meal");
   const mealTypeId = await firstMealTypeId(request);
   const stored = await savePlan(request, { ...plan, days: [{ label: "Monday", meals: [{ mealTypeId, recipeId: null, placeholderName: "Original lunch", servings: 1 }] }] });
@@ -76,14 +76,9 @@ test("a stale meal save reports the conflict and editing resumes from the latest
   await page.getByLabel("Placeholder name").fill("Device lunch");
   await savePlan(request, { ...stored, days: stored.days.map(day => ({ ...day, meals: day.meals.map(meal => ({ ...meal, placeholderName: "Other lunch", servings: 2 })) })) });
   await page.getByRole("button", { name: "Save meal", exact: true }).click();
-  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("This plan changed somewhere else");
-  await expect(page.getByRole("button", { name: "Save meal", exact: true })).toBeDisabled();
-  await page.getByRole("dialog").getByRole("button", { name: "Cancel", exact: true }).click();
-  await page.getByRole("button", { name: "Edit Other lunch", exact: true }).click();
-  await page.getByLabel("Placeholder name").fill("Device lunch");
-  await page.getByRole("button", { name: "Save meal", exact: true }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(page.getByRole("list", { name: "Meals on Monday" })).toContainText("Device lunch");
+  await expect(page.getByRole("list", { name: "Meals on Monday" })).toContainText("2 servings");
   await page.reload();
   await page.getByRole("tab", { name: "Days", exact: true }).click();
   await page.getByText("Monday", { exact: true }).click();
@@ -206,7 +201,7 @@ test("a day's label can be any text, even another day's, and is saved when the n
   await expect(days(page)).toHaveText(["Tuesday", "Tuesday", "Wednesday"]);
 });
 
-test("a day label can be cancelled and a stale save keeps the draft for retry", async ({ page, request }) => {
+test("a day label can be cancelled and a failed save keeps the draft for retry", async ({ page, request }) => {
   const plan = await planWith(request, ["Monday"], ["Tuesday"]);
   await openDays(page, plan.id);
   await openDay(page, "Monday");
@@ -220,13 +215,15 @@ test("a day label can be cancelled and a stale save keeps the draft for retry", 
   await expect(label).toHaveCount(0);
   await expect.poll(() => storedLabels(request, plan.id)).toEqual(["Monday", "Tuesday"]);
 
-  await savePlan(request, { ...plan, days: plan.days.map((day, index) => index === 0 ? { ...day, label: "Other device" } : day) });
+  let failing = true;
+  await page.route(planChanges(plan.id), (route) => failing && route.request().method() !== "GET" ? route.abort() : route.continue());
   await edit.click();
   await label.fill("Cooking day");
   await label.press("Enter");
   await expect(page.getByRole("button", { name: "Retry label" })).toBeVisible();
   await expect(label).toHaveValue("Cooking day");
-  await expect(days(page)).toHaveText(["Other device", "Tuesday"]);
+  await expect(days(page)).toHaveText(["Monday", "Tuesday"]);
+  failing = false;
   await page.getByRole("button", { name: "Retry label" }).click();
   await expect(label).toHaveCount(0);
   await expect.poll(() => storedLabels(request, plan.id)).toEqual(["Cooking day", "Tuesday"]);
@@ -287,14 +284,20 @@ test("days reorder from the keyboard with their meals, and Escape cancels a drag
   await expect.poll(() => storedDays(request, plan.id)).toEqual([{ label: "Tuesday", meals: [] }, { label: "Monday", meals }]);
 });
 
+// Duplicates Monday, which is refused when Monday was deleted elsewhere.
+async function duplicateMonday(page: Page) {
+  await openDay(page, "Monday");
+  await page.getByRole("button", { name: "Duplicate Monday", exact: true }).click();
+}
+
 test("changes queued behind a refused one are dropped, and editing resumes from the latest days", async ({ page, request }) => {
   const plan = await planWith(request, ["Monday"]);
   await openDays(page, plan.id);
   await savePlan(request, { ...plan, days: [{ label: "Friday", meals: [] }] });
   const release = await holdSaves(page, plan.id);
+  await duplicateMonday(page);
   await addDay(page);
-  await addDay(page);
-  await expect(days(page)).toHaveText(["Monday", "Tuesday", "Wednesday"]);
+  await expect(days(page)).toHaveText(["Monday", "Monday", "Tuesday"]);
   release();
   await expect(page.getByRole("alert")).toContainText("This plan changed somewhere else");
   await expect(days(page)).toHaveText(["Friday"]);
@@ -307,7 +310,7 @@ test("changes queued behind a refused one are dropped, and editing resumes from 
 test("a save that fails puts the days back as they're stored and says so", async ({ page, request }) => {
   const plan = await planWith(request, ["Monday"]);
   await openDays(page, plan.id);
-  await page.route(`**/api/plans/${plan.id}`, (route) => route.request().method() === "PUT" ? route.abort() : route.continue());
+  await page.route(planChanges(plan.id), (route) => route.request().method() !== "GET" ? route.abort() : route.continue());
   await addDay(page);
   await expect(page.getByRole("alert")).toBeVisible();
   await expect(days(page)).toHaveText(["Monday"]);
@@ -487,7 +490,7 @@ test("a save refused while another tab is open leaves the stored days and says w
   await openDays(page, plan.id);
   await savePlan(request, { ...plan, days: [{ label: "Friday", meals: [] }] });
   const release = await holdSaves(page, plan.id);
-  await addDay(page);
+  await duplicateMonday(page);
   await addDay(page);
   await openTab(page, "Macros");
   release();
@@ -504,7 +507,7 @@ test("a day added right after a refused save outlives the changes dropped with i
   await openDays(page, plan.id);
   await savePlan(request, { ...plan, days: [{ label: "Friday", meals: [] }] });
   const release = await holdSaves(page, plan.id);
-  await addDay(page);
+  await duplicateMonday(page);
   await addDay(page);
   // The queue moves on to the second change only once the plan's view is reloaded.
   // The service worker asks for it, so the route is on the context.

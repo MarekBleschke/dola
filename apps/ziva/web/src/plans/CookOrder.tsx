@@ -1,6 +1,6 @@
 import { Message, SortableList, SortableRow } from "@marekbleschke/ui";
 import type { Plan, PlanView } from "./planData";
-import type { PlanChange } from "./planChanges";
+import { changePlan, type PlanChange } from "./planEdits";
 import { sortTexts } from "./sortTexts";
 
 export type CookOrderProps = { plan: Plan; view: PlanView; onChange: (change: PlanChange) => Promise<Plan | null>; disabled: boolean };
@@ -20,7 +20,7 @@ export function CookOrder({ plan, view, onChange, disabled }: CookOrderProps) {
 
   function reorder(ids: number[]) {
     if (disabled) return;
-    void onChange(latest => ({ ...latest, cookOrder: ids }));
+    void onChange(changePlan(latest => ({ ...latest, cookOrder: ids })));
   }
 
   if (!shown.length) return <Message kind="empty">No recipes in this plan.</Message>;

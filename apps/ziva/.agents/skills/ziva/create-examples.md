@@ -40,4 +40,4 @@ The same add request returns an existing Apple granola, ID 17. Ask “Should I e
 }
 ```
 
-Suppose the first lookup found no match and the create then failed with `outcome_unknown`. Look up Carrot dip again. If it finds one new candidate with ID 52, read ID 52 and compare the saved draft fields. If they match, report that Carrot dip was saved and verified as ID 52, with no second create. If there are multiple possible matches or the lookup leaves the outcome unclear, explain the uncertainty and ask before attempting another save.
+Suppose the first lookup found no match and the create then failed with `outcome_unknown`. Run the same `recipes create` with the same draft and `--request-key` with the `requestKey` from `details`. It returns Carrot dip, ID 52, whether the first try saved it or this one did. Read ID 52, compare it with the draft, and report that Carrot dip was saved and verified as ID 52.

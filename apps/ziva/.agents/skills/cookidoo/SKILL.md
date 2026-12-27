@@ -21,4 +21,4 @@ description: Import a recipe into Ziva when the user sends its direct Cookidoo.p
 
 ## Hand off to the ziva skill
 
-Load the `ziva` skill and use its recipe creation workflow with the prepared `RecipeDraft`. Sending the direct recipe URL to import is a request to add it. The `ziva` skill handles checking for duplicate names, deciding when to ask before writing, saving with `ziva-cli`, verifying the saved recipe by ID, and reporting the result in the requesting chat. Use the saved ingredient links, per-serving macro override, and Description to verify the import along with its name and serving count.
+Load the `ziva` skill and follow "Create a recipe" in its `recipes.md` with the prepared draft, which is the JSON input of `recipes create`. Sending the direct recipe URL to import is a request to add it. The `ziva` skill handles checking for duplicate names, deciding when to ask before writing, saving with `ziva-cli`, verifying the saved recipe by ID, and reporting the result in the requesting chat. Use the saved ingredient links, per-serving macro override, and Description to verify the import along with its name and serving count.

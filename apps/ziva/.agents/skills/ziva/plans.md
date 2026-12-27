@@ -10,7 +10,7 @@ A plan is a sequence of days, each with meals in meal-type order. A meal is a re
 
 ## Prepare a plan
 
-1. **Get the facts.** Ask what the owner wants where the request doesn't say: how many days, which meals, how many servings, which recipes. Read the slots with `meal-types list`, find recipes with `recipes list`, and read the goals with `goals get` when macros matter.
+1. **Get the facts.** Ask what the owner wants where the request doesn't say: how many days, which meals, how many servings, which recipes. Read the slots with `meal-types list`, find recipes with `recipes list`, and read the goals with `goals list` when macros matter.
 2. **Start the plan.** `plans create` makes an empty one. To start from a similar plan, `plans duplicate` it instead.
 3. **Fill it in one save** with `plans edit`: all days, meals and the cook order at once. The save works as a whole or not at all.
 4. **Verify**: read it with `plans get` and compare it with what you sent. Ziva puts each day's meals in meal-type order and keeps only planned recipes in the cook order.

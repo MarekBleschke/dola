@@ -22,7 +22,7 @@ Read the file for the area you work in:
 
 - **Name records by ID.** Find the ID with a list or search command. When more than one record could be the one the user means, ask, giving names and IDs.
 - **A clear request authorizes the save.** Ask first when the record, the change or a needed value is unclear.
-- **Always ask the owner before deleting.** (Removing one grocery item, one intake entry, one plan meal or a plan day without meals needs no confirmation.) Run the delete command with `--dry-run`, tell them the record's name and ID and what `effects` says it affects, and add `--yes` only once they agree. A request to delete doesn't skip this: they may not know the effects.
+- **Always ask the owner before deleting.** (Removing one grocery item, one intake entry, one plan meal, a plan day without meals or the goal of one date needs no confirmation when the user asked for it.) Run the delete command with `--dry-run`, tell them the record's name and ID and what `effects` says it affects, and add `--yes` only once they agree. A request to delete doesn't skip this: they may not know the effects.
 - **Verify each save.** Read the record again by its ID, compare it with what you sent, and report its name, ID and the verified result in the requesting chat.
 - **Verify each delete.** Reading the record again must answer `not_found`.
 
@@ -31,7 +31,7 @@ Read the file for the area you work in:
 The error is JSON on standard error, with a `code`, a `message` and a suggested `fix`. Exit code 2 means that the command line or its input was wrong and nothing was changed. Exit code 1 means that the command failed. Follow `fix`, and for these codes also:
 
 - `confirmation_required`: nothing was deleted. `details` holds the record and the effects: ask the owner with them.
-- `validation_failed`: `errors` names each refused field. Correct what follows from the request, and ask about the rest.
+- `validation_failed`: `errors` names each refused field. An ID there, such as `recipeId`, may be one that Ziva doesn't have. Correct what follows from the request, and ask about the rest.
 - `name_taken`: another record of that kind has the name. Find it with the noun's list command and ask whether it is the one meant.
 - `revision_conflict`: someone changed the record after you read it. Read it again, tell the user what changed and how the edit would apply now, and save only once they agree.
 - `outcome_unknown`: the change may have been saved.

@@ -1,0 +1,134 @@
+package cli
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+
+	"github.com/MarekBleschke/dola/tools/cli/internal/zivaapi"
+)
+
+// Exit codes.
+const (
+	exitSuccess = 0
+	exitFailure = 1
+	exitUsage   = 2
+)
+
+// Error codes are part of the CLI's interface: agents decide on them. errorCodes
+// describes each one in the help.
+const (
+	codeWrongUsage         = "wrong_usage"
+	codeNotFound           = "not_found"
+	codeValidationFailed   = "validation_failed"
+	codeRevisionConflict   = "revision_conflict"
+	codeConflict           = "conflict"
+	codeRefused            = "refused"
+	codeServerUnreachable  = "server_unreachable"
+	codeOutcomeUnknown     = "outcome_unknown"
+	codeServerError        = "server_error"
+	codeUnexpectedResponse = "unexpected_response"
+	codeInternal           = "internal_error"
+)
+
+var errorCodes = []struct{ code, meaning string }{
+	{codeWrongUsage, "the command line or its JSON input is wrong; nothing was sent"},
+	{codeNotFound, "Ziva has no such record"},
+	{codeValidationFailed, "Ziva refused the values; errors lists each one"},
+	{codeRevisionConflict, "the record changed since it was read"},
+	{codeConflict, "Ziva refused the change because of other data"},
+	{codeRefused, "Ziva refused the request"},
+	{codeServerUnreachable, "no answer from the server; nothing was changed"},
+	{codeOutcomeUnknown, "the answer to a change was lost; it may be saved"},
+	{codeServerError, "Ziva failed"},
+	{codeUnexpectedResponse, "the answer isn't one Ziva gives"},
+	{codeInternal, "the CLI failed"},
+}
+
+// Error is a failed command, as it is written to standard error.
+type Error struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+	// Fix tells the agent what to do next.
+	Fix string `json:"fix"`
+	// Status is the HTTP status, when Ziva answered.
+	Status int `json:"status,omitempty"`
+	// Errors are Ziva's validation problems, one per field.
+	Errors json.RawMessage `json:"errors,omitempty"`
+	// Details are more facts to act on, named per code.
+	Details map[string]any `json:"details,omitempty"`
+}
+
+func (e *Error) Error() string { return e.Message }
+
+// wrongUsage refuses a command line. A nil command means that none was recognised.
+func wrongUsage(command *Command, message, fix string) *Error {
+	usage := programUsage
+	if command != nil {
+		usage = command.usage()
+	}
+	return &Error{Code: codeWrongUsage, Message: message, Fix: fix, Details: map[string]any{"usage": usage}}
+}
+
+// isStatus reports whether Ziva refused a request with this HTTP status, for
+// commands that know a more exact code than the general one.
+func isStatus(err error, status int) bool {
+	var response *zivaapi.ResponseError
+	return errors.As(err, &response) && response.Problem && response.StatusCode == status
+}
+
+// toError gives any error its code and fix.
+func toError(err error) *Error {
+	var known *Error
+	var unreachable *zivaapi.UnreachableError
+	var unknown *zivaapi.UnknownOutcomeError
+	var response *zivaapi.ResponseError
+	switch {
+	case errors.As(err, &known):
+		return known
+	case errors.As(err, &unreachable):
+		return &Error{
+			Code: codeServerUnreachable, Message: unreachable.Error(),
+			Fix:     "Check that Ziva is running and that --base-url or ZIVA_BASE_URL is its address.",
+			Details: map[string]any{"address": unreachable.Address},
+		}
+	case errors.As(err, &unknown):
+		return &Error{
+			Code: codeOutcomeUnknown, Message: unknown.Error(),
+			Fix:     "Look the record up to see whether the change was saved before you repeat the command.",
+			Details: map[string]any{"address": unknown.Address},
+		}
+	case errors.As(err, &response):
+		return responseError(response)
+	default:
+		return &Error{Code: codeInternal, Message: err.Error(), Fix: "Report this to the owner with the command that caused it."}
+	}
+}
+
+func responseError(response *zivaapi.ResponseError) *Error {
+	result := &Error{Message: response.Message, Status: response.StatusCode, Errors: response.Errors}
+	status := response.StatusCode
+	switch {
+	case !response.Problem:
+		result.Code = codeUnexpectedResponse
+		result.Fix = "Check that --base-url or ZIVA_BASE_URL is the address of a Ziva server, without /api."
+		result.Details = map[string]any{"address": response.Address}
+	case status == http.StatusNotFound:
+		result.Code = codeNotFound
+		result.Fix = "Check the ID with the noun's list command. If it is right, compare the versions with `ziva-cli version`."
+	case status == http.StatusUnprocessableEntity || status == http.StatusBadRequest:
+		result.Code = codeValidationFailed
+		result.Fix = "Correct the values named in errors and run the command again."
+	case status == http.StatusConflict:
+		result.Code = codeConflict
+		result.Fix = "Read the records involved, then decide on another change."
+	case status >= http.StatusInternalServerError:
+		result.Code = codeServerError
+		result.Fix = "Try once more. If it fails again, ask the owner to check Ziva's logs."
+	default:
+		result.Code = codeRefused
+		result.Fix = fmt.Sprintf("Ziva answered %d. Follow the message, or ask the owner.", status)
+	}
+	return result
+}

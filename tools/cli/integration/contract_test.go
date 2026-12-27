@@ -1,0 +1,197 @@
+package integration_test
+
+import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/MarekBleschke/dola/tools/cli/internal/cli"
+	"github.com/MarekBleschke/dola/tools/cli/internal/testsupport"
+)
+
+// These tests hold for every command. The help test reads the command table, so
+// a new command joins it by itself.
+
+// noServer fails the test when a command contacts the server.
+func noServer(t *testing.T) string {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("unexpected request: %s %s", r.Method, r.URL)
+		w.WriteHeader(http.StatusTeapot)
+	}))
+	t.Cleanup(server.Close)
+	return server.URL
+}
+
+func TestHelpWorksEverywhereWithoutTheServer(t *testing.T) {
+	baseURL := noServer(t)
+	topics := map[string]bool{"": true}
+	for _, command := range cli.Commands() {
+		topics[command.Name] = true
+		if noun, _, nested := strings.Cut(command.Name, " "); nested {
+			topics[noun] = true
+		}
+	}
+	for topic := range topics {
+		words := strings.Fields(topic)
+		for _, args := range [][]string{
+			append(words[:len(words):len(words)], "--help"),
+			append(words[:len(words):len(words)], "-h"),
+			append([]string{"--help"}, words...),
+			append(words[:len(words):len(words)], "--no-such-option", "--revision", "--help"),
+			append([]string{"--base-url", "not a url"}, append(words[:len(words):len(words)], "-h")...),
+		} {
+			result := testsupport.Run(t, baseURL, args...)
+			usage := strings.TrimSpace("Usage: ziva-cli " + topic)
+			if result.ExitCode != 0 || result.Stderr != "" || !strings.HasPrefix(result.Stdout, usage) {
+				t.Errorf("ziva-cli %q exited %d, want help starting with %q\nstdout: %s\nstderr: %s", args, result.ExitCode, usage, result.Stdout, result.Stderr)
+			}
+			examples := strings.Index(result.Stdout, "\nExamples:\n")
+			reference := strings.Index(result.Stdout, "\nOptions:\n")
+			if examples < 0 || reference < examples {
+				t.Errorf("ziva-cli %q: want the examples before the options:\n%s", args, result.Stdout)
+			}
+		}
+	}
+
+	// Extra or wrong arguments still show the closest help.
+	for prefix, args := range map[string][]string{
+		"Usage: ziva-cli recipes edit": {"recipes", "edit", "x", "y", "z", "--help"},
+		"Usage: ziva-cli recipes <":    {"recipes", "nonsense", "--help"},
+		"Usage: ziva-cli <":            {"nonsense", "--help"},
+	} {
+		if result := testsupport.Run(t, baseURL, args...); result.ExitCode != 0 || !strings.HasPrefix(result.Stdout, prefix) {
+			t.Errorf("ziva-cli %q exited %d, want help starting with %q\n%s", args, result.ExitCode, prefix, result.Stdout)
+		}
+	}
+}
+
+func TestWrongUsageIsAJSONErrorAndNeverReachesTheServer(t *testing.T) {
+	baseURL := noServer(t)
+	for _, test := range []struct {
+		args    []string
+		input   string
+		message string
+	}{
+		{args: nil, message: "command"},
+		{args: []string{"nonsense"}, message: "nonsense"},
+		{args: []string{"recipes"}, message: "recipes"},
+		{args: []string{"recipes", "nonsense"}, message: "nonsense"},
+		{args: []string{"recipes", "list", "--nmae", "soup"}, message: "--nmae"},
+		{args: []string{"recipes", "list", "--revision", "3"}, message: "--revision"},
+		{args: []string{"recipes", "list", "--name"}, message: "--name"},
+		{args: []string{"recipes", "list", "--name", "--base-url", baseURL}, message: "--name"},
+		{args: []string{"recipes", "list", "--name", "a", "--name", "b"}, message: "--name"},
+		{args: []string{"recipes", "get"}, message: "<id>"},
+		{args: []string{"recipes", "get", "soup"}, message: "soup"},
+		{args: []string{"recipes", "get", "0"}, message: "0"},
+		{args: []string{"recipes", "get", "1", "2"}, message: "2"},
+		{args: []string{"recipes", "edit", "1"}, input: `{"name":"Soup"}`, message: "--revision"},
+		{args: []string{"recipes", "edit", "1", "--revision", "new"}, input: `{"name":"Soup"}`, message: "--revision"},
+		{args: []string{"recipes", "edit", "1", "--revision", "1"}, input: `{}`, message: "empty"},
+		{args: []string{"recipes", "edit", "1", "--revision", "1"}, input: `{"id":2}`, message: `"id"`},
+		{args: []string{"recipes", "create"}, message: "standard input"},
+		{args: []string{"recipes", "create"}, input: `{"name":`, message: "JSON"},
+		{args: []string{"recipes", "create"}, input: `["Soup"]`, message: "object"},
+		{args: []string{"recipes", "create"}, input: `null`, message: "object"},
+		{args: []string{"recipes", "create"}, input: `{"name":"Soup"} {"name":"Stew"}`, message: "one JSON object"},
+		{args: []string{"foods", "search"}, message: "<query>"},
+		{args: []string{"--base-url", "ziva", "recipes", "list"}, message: "ziva"},
+	} {
+		t.Run(strings.Join(test.args, " ")+test.input, func(t *testing.T) {
+			problem := testsupport.RunJSON(t, baseURL, test.input, test.args...).Fails(t, 2, "wrong_usage")
+			if !strings.Contains(problem.Message, test.message) {
+				t.Errorf("message %q does not name %q", problem.Message, test.message)
+			}
+			if usage, _ := problem.Details["usage"].(string); !strings.HasPrefix(usage, "ziva-cli ") {
+				t.Errorf("details %v lack the usage", problem.Details)
+			}
+		})
+	}
+}
+
+func TestATerminalAsInputIsRefusedInsteadOfWaitedFor(t *testing.T) {
+	terminal, err := os.OpenFile("/dev/ptmx", os.O_RDWR, 0)
+	if err != nil {
+		t.Skipf("no pseudo-terminal: %v", err)
+	}
+	defer terminal.Close()
+	testsupport.RunWithInput(t, noServer(t), terminal, "recipes", "create").Fails(t, 2, "wrong_usage")
+}
+
+func TestOptionsWorkInAnyOrder(t *testing.T) {
+	ziva := testsupport.StartZiva(t)
+	recipe := ziva.CreateRecipe(t, "Lentil soup")
+	id := fmt.Sprint(recipe.ID)
+	for index, args := range [][]string{
+		{"recipes", "edit", id, "--revision", "1"},
+		{"recipes", "edit", "--revision", "2", id},
+		{"--revision=3", "recipes", "edit", id},
+		{"recipes", "--base-url", ziva.BaseURL, "edit", "--revision", "4", "--", id},
+	} {
+		name := fmt.Sprintf("Soup %d", index)
+		saved := testsupport.RunJSON(t, ziva.BaseURL, fmt.Sprintf(`{"name":%q}`, name), args...).Object(t)
+		if saved["name"] != name {
+			t.Errorf("ziva-cli %q saved %v, want name %q", args, saved, name)
+		}
+	}
+	// The option wins over the environment.
+	testsupport.Run(t, "http://127.0.0.1:1", "recipes", "get", id, "--base-url", ziva.BaseURL).Object(t)
+}
+
+func TestAnUnreachableServerNamesTheAddress(t *testing.T) {
+	server := httptest.NewServer(http.NotFoundHandler())
+	address := server.URL
+	server.Close()
+	for _, args := range [][]string{{"recipes", "list"}, {"recipes", "create"}, {"version"}} {
+		problem := testsupport.RunJSON(t, address, `{"name":"Soup"}`, args...).Fails(t, 1, "server_unreachable")
+		if problem.Details["address"] != address || !strings.Contains(problem.Message, address) {
+			t.Errorf("ziva-cli %q: %+v does not name %s", args, problem, address)
+		}
+		if args[0] == "version" && problem.Details["cli"] != testsupport.CLIVersion {
+			t.Errorf("version without a server: details %v, want the CLI's version", problem.Details)
+		}
+	}
+}
+
+func TestALostAnswerToAChangeIsReportedAsUnknownAndNotRepeated(t *testing.T) {
+	for name, answer := range map[string]http.HandlerFunc{
+		"dropped connection": func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) },
+		"gateway error":      func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusBadGateway) },
+		"unreadable answer":  func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, "<html>") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			requests := 0
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				requests++
+				answer(w, r)
+			}))
+			defer server.Close()
+			testsupport.RunJSON(t, server.URL, `{"name":"Soup"}`, "recipes", "create").Fails(t, 1, "outcome_unknown")
+			server.Close()
+			if requests != 1 {
+				t.Errorf("sent %d requests, want 1", requests)
+			}
+		})
+	}
+}
+
+func TestAnAddressThatIsNotZivaIsNotMistakenForAMissingRecord(t *testing.T) {
+	server := httptest.NewServer(http.NotFoundHandler())
+	defer server.Close()
+	problem := testsupport.Run(t, server.URL, "recipes", "get", "1").Fails(t, 1, "unexpected_response")
+	if problem.Details["address"] != server.URL {
+		t.Errorf("details %v do not name %s", problem.Details, server.URL)
+	}
+}
+
+func TestVersionShowsTheCLIAndTheServer(t *testing.T) {
+	ziva := testsupport.StartZiva(t)
+	versions := testsupport.Run(t, ziva.BaseURL, "version").Object(t)
+	if versions["cli"] != testsupport.CLIVersion || versions["server"] != testsupport.ServerVersion {
+		t.Errorf("versions = %v, want CLI %q and server %q", versions, testsupport.CLIVersion, testsupport.ServerVersion)
+	}
+}

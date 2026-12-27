@@ -2,7 +2,7 @@
 
 The standalone Go CLI reads and saves recipes and searches foods through Ziva's HTTP API. Its source lives in [`tools/cli`](../../../tools/cli).
 
-Successful commands print JSON on standard output. API errors print a JSON object with `status`, `message`, and any field-level `errors` on standard error. Stale recipe edits report the revision conflict on standard output.
+Results are JSON on standard output, and errors are JSON on standard error with a code, a message and a suggested fix. The exit code is 0 for success, 1 for failure and 2 for wrong usage. `ziva-cli --help` lists the commands and error codes, and `--help` after any command shows its syntax.
 
 ## Install the CLI
 
@@ -14,7 +14,7 @@ mise trust mise.toml
 mise run install:ziva-cli
 ```
 
-The task installs `ziva-cli` in `~/.local/bin`. Make sure that directory is on the agent process's `PATH`. Rerun `mise run install:ziva-cli` after updating the repository.
+The task installs `ziva-cli` in `~/.local/bin`. Make sure that directory is on the agent process's `PATH`. Reinstall it after each update of Ziva: `ziva-cli version` shows whether the CLI and the server are the same version.
 
 ## Configure Ziva's address
 
@@ -34,17 +34,23 @@ ziva-cli --base-url "http://127.0.0.1:8580" recipes list --name "lentil soup"
 
 ## Install the general skill
 
-Copy the whole `apps/ziva/skills/ziva/` folder into the shell agent's configured skills directory and keep the folder name `ziva`. Make sure that agent's process can find `ziva-cli` on `PATH` and receives `ZIVA_BASE_URL`. [Ziva skill](../skills/ziva/SKILL.md)
+Copy the whole `apps/ziva/.agents/skills/ziva/` folder into the shell agent's configured skills directory and keep the folder name `ziva`. Make sure that agent's process can find `ziva-cli` on `PATH` and receives `ZIVA_BASE_URL`. [Ziva skill](../.agents/skills/ziva/SKILL.md)
 
 ## Install the Cookidoo skill
 
-Copy the whole `apps/ziva/skills/cookidoo/` folder into the same skills directory and keep the folder name `cookidoo`. Make both `cookidoo` and `ziva` available to the same agent. The import needs the `orca-cli` skill and Orca Browser with an existing Cookidoo.pl login in the profile the agent will use. [Cookidoo skill](../skills/cookidoo/SKILL.md)
+Copy the whole `apps/ziva/.agents/skills/cookidoo/` folder into the same skills directory and keep the folder name `cookidoo`. Make both `cookidoo` and `ziva` available to the same agent. The import needs the `orca-cli` skill and Orca Browser with an existing Cookidoo.pl login in the profile the agent will use. [Cookidoo skill](../.agents/skills/cookidoo/SKILL.md)
 
 The owner configures the skills and any instructions for Ziva chef. To request an import once it is configured, send the bot a direct Cookidoo.pl recipe URL in chat.
 
 ## Verify connectivity
 
-Choose a recipe name already in the library and run a read-only lookup.
+Ask for the versions, which changes nothing.
+
+```sh
+ziva-cli version
+```
+
+The command prints the CLI's version as `cli` and the server's as `server`. If it can't reach Ziva, the error names the address it tried. Then look up a recipe that is already in the library.
 
 ```sh
 ziva-cli recipes list --name "lentil soup"
@@ -58,13 +64,6 @@ ziva-cli recipes get 42
 
 The recipe JSON includes its `revision`. These lookup commands do not change recipes.
 
-## Run the standalone CLI tests
+## Change the CLI
 
-Run the CLI checks separately from the app checks. Run these commands from `tools/cli/`.
-
-```sh
-go vet ./...
-go test -race -count=1 ./...
-```
-
-The integration tests build the CLI and start disposable Ziva servers. They load the Catalog fixture with `python3`.
+[The CLI's README](../../../tools/cli/README.md) says how to add a command and run its tests, which are separate from the app checks.

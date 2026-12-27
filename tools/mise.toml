@@ -4,4 +4,9 @@ go = "1.26.5"
 [tasks."install:ziva-cli"]
 description = "Install ziva-cli into ~/.local/bin"
 dir = "{{config_root}}/cli"
-run = 'GOBIN="$HOME/.local/bin" go install ./cmd/ziva-cli'
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+version="$(../../apps/ziva/tools/version.sh)"
+GOBIN="$HOME/.local/bin" go install -ldflags "-X github.com/MarekBleschke/dola/tools/cli/internal/cli.version=$version" ./cmd/ziva-cli
+"""

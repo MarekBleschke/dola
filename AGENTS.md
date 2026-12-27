@@ -131,7 +131,7 @@ The shared update and preview tools work these names out from the app's name, so
 
 ## Agent CLI
 
-The standalone `ziva-cli` Go module in [`tools/cli/`](tools/cli/) uses Ziva's HTTP API at `/api`, described at `/api/openapi.json`. Keep the CLI independent of app code and databases. The [Ziva agent CLI setup guide](apps/ziva/docs/agent-cli.md) covers building, configuring, installing the skills, and running the CLI tests.
+The standalone `ziva-cli` Go module in [`tools/cli/`](tools/cli/) uses Ziva's HTTP API at `/api`, described at `/api/openapi.json`. Keep the CLI independent of app code and databases. The [Ziva agent CLI setup guide](apps/ziva/docs/agent-cli.md) covers building and configuring the CLI and installing the skills. [The CLI's README](tools/cli/README.md) covers adding a command and running the tests.
 
 ## Agent skills
 

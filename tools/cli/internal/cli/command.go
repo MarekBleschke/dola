@@ -203,6 +203,11 @@ func (c *Call) ReadObject() (map[string]json.RawMessage, error) {
 	return object, nil
 }
 
+// wrongOptions refuses options that are each right but don't go together.
+func (c *Call) wrongOptions(message string) *Error {
+	return wrongUsage(c.command, message, followUsage(c.command))
+}
+
 func (c *Call) wrongInput(message string) *Error {
 	return wrongUsage(c.command, message, fmt.Sprintf("Send one JSON object on standard input. See `ziva-cli %s --help`.", c.command.Name))
 }

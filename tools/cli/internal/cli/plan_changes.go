@@ -85,11 +85,8 @@ To copy a day, send its label and its meals from plans get without their ids.`,
 		Uses: []Use{{movePlanDay, []string{"id", "dayId", "place", "after"}}, currentPlanUse},
 		Run: func(ctx context.Context, call *Call) (any, error) {
 			body := map[string]any{}
-			if err := putPlace(call, body); err != nil {
+			if err := requirePlace(call, body); err != nil {
 				return nil, err
-			}
-			if len(body) == 0 {
-				return nil, wrongPlace(call)
 			}
 			return changePlan(ctx, call, movePlanDay, body)
 		},
@@ -131,7 +128,7 @@ To copy a day, send its label and its meals from plans get without their ids.`,
 		},
 		Run: func(ctx context.Context, call *Call) (any, error) {
 			if call.Has("recipe") == call.Has("placeholder") {
-				return nil, wrongUsage(call.command, "give one of --recipe and --placeholder", "Follow the usage. See `ziva-cli plans add-meal --help`.")
+				return nil, call.wrongOptions("give one of --recipe and --placeholder")
 			}
 			body := mealFields(call)
 			if !call.Has("recipe") {
@@ -165,14 +162,11 @@ To copy a day, send its label and its meals from plans get without their ids.`,
 			if call.Has("day") {
 				body["dayId"] = call.Number("day")
 			}
-			refuse := func(message string) error {
-				return wrongUsage(call.command, message, "Follow the usage. See `ziva-cli plans edit-meal --help`.")
-			}
 			switch {
 			case len(body) == 0:
-				return nil, refuse("nothing to change: give --recipe, --placeholder, --servings, --meal-type or --day")
+				return nil, call.wrongOptions("nothing to change: give --recipe, --placeholder, --servings, --meal-type or --day")
 			case call.Has("recipe") && call.Has("placeholder"):
-				return nil, refuse("--recipe and --placeholder contradict each other")
+				return nil, call.wrongOptions("--recipe and --placeholder contradict each other")
 			}
 			return changePlan(ctx, call, changePlanMeal, body)
 		},
@@ -239,7 +233,7 @@ func runPlansAddDay(ctx context.Context, call *Call) (any, error) {
 	return changePlan(ctx, call, addPlanDay, body)
 }
 
-// putPlace adds the place that the options of dayPlaces give, if any.
+// putPlace adds the place that --top, --bottom or --after gives, if any.
 func putPlace(call *Call, body map[string]any) error {
 	for _, place := range []string{"top", "bottom", "after"} {
 		if !call.Has(place) {
@@ -256,8 +250,19 @@ func putPlace(call *Call, body map[string]any) error {
 	return nil
 }
 
+// requirePlace is putPlace for a command that can't do without a place.
+func requirePlace(call *Call, body map[string]any) error {
+	if err := putPlace(call, body); err != nil {
+		return err
+	}
+	if _, given := body["place"]; !given {
+		return wrongPlace(call)
+	}
+	return nil
+}
+
 func wrongPlace(call *Call) *Error {
-	return wrongUsage(call.command, "give one of --top, --bottom and --after", fmt.Sprintf("Follow the usage. See `ziva-cli %s --help`.", call.command.Name))
+	return call.wrongOptions("give one of --top, --bottom and --after")
 }
 
 // mealFields returns the fields of a meal that the options give.

@@ -297,7 +297,7 @@ var intakeEntryCommands = []Command{
 		Run: func(ctx context.Context, call *Call) (any, error) {
 			given := givenCalorieFields(call)
 			if len(given) == 0 {
-				return nil, wrongUsage(call.command, "nothing to change: give --name, --calories, --protein, --carbs or --fat", "Follow the usage. See `ziva-cli intake edit-calories --help`.")
+				return nil, call.wrongOptions("nothing to change: give --name, --calories, --protein, --carbs or --fat")
 			}
 			entry, err := readEntry(ctx, call)
 			if err != nil {

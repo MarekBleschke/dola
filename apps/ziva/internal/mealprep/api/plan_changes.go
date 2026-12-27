@@ -17,12 +17,15 @@ import (
 // smallChange describes what they all do about the revision.
 const smallChange = "Needs no revision: the change applies to the plan as it is now. It raises the revision, so a whole save of an older one is refused."
 
-type planDayPath struct {
+// PlanDayPath is embedded in the input of an operation on one day. It is exported
+// because huma leaves out the fields of an unexported embedded struct.
+type PlanDayPath struct {
 	ID    int64 `path:"id"`
 	DayID int64 `path:"dayId"`
 }
 
-type planMealPath struct {
+// PlanMealPath is PlanDayPath for one meal.
+type PlanMealPath struct {
 	ID     int64 `path:"id"`
 	MealID int64 `path:"mealId"`
 }
@@ -93,9 +96,8 @@ func registerPlanChanges(api huma.API, plans *app.Plans) {
 		Tags:        []string{tag},
 		Errors:      changeErrors,
 	}, func(ctx context.Context, input *struct {
-		ID    int64 `path:"id"`
-		DayID int64 `path:"dayId"`
-		Body  struct {
+		PlanDayPath
+		Body struct {
 			Label string `json:"label"`
 		}
 	}) (*planOutput, error) {
@@ -111,9 +113,8 @@ func registerPlanChanges(api huma.API, plans *app.Plans) {
 		Tags:        []string{tag},
 		Errors:      changeErrors,
 	}, func(ctx context.Context, input *struct {
-		ID    int64 `path:"id"`
-		DayID int64 `path:"dayId"`
-		Body  dayPlace
+		PlanDayPath
+		Body dayPlace
 	}) (*planOutput, error) {
 		return planResult(plans.MoveDay(ctx, input.ID, input.DayID, app.DayPlace(input.Body)))
 	})
@@ -126,7 +127,7 @@ func registerPlanChanges(api huma.API, plans *app.Plans) {
 		Description: smallChange,
 		Tags:        []string{tag},
 		Errors:      []int{http.StatusNotFound},
-	}, func(ctx context.Context, input *planDayPath) (*planOutput, error) {
+	}, func(ctx context.Context, input *PlanDayPath) (*planOutput, error) {
 		return planResult(plans.RemoveDay(ctx, input.ID, input.DayID))
 	})
 
@@ -141,9 +142,8 @@ func registerPlanChanges(api huma.API, plans *app.Plans) {
 		Errors:        addErrors,
 	}, func(ctx context.Context, input *struct {
 		requestkeyapi.Input
-		ID    int64 `path:"id"`
-		DayID int64 `path:"dayId"`
-		Body  newPlanMeal
+		PlanDayPath
+		Body newPlanMeal
 	}) (*planOutput, error) {
 		return addedResult(plans.AddMeal(ctx, input.Key(), input.ID, input.DayID, input.Body.meal()))
 	})
@@ -157,9 +157,8 @@ func registerPlanChanges(api huma.API, plans *app.Plans) {
 		Tags:        []string{tag},
 		Errors:      changeErrors,
 	}, func(ctx context.Context, input *struct {
-		ID     int64 `path:"id"`
-		MealID int64 `path:"mealId"`
-		Body   planMealChange
+		PlanMealPath
+		Body planMealChange
 	}) (*planOutput, error) {
 		return planResult(plans.ChangeMeal(ctx, input.ID, input.MealID, app.MealChange(input.Body)))
 	})
@@ -172,7 +171,7 @@ func registerPlanChanges(api huma.API, plans *app.Plans) {
 		Description: smallChange,
 		Tags:        []string{tag},
 		Errors:      []int{http.StatusNotFound},
-	}, func(ctx context.Context, input *planMealPath) (*planOutput, error) {
+	}, func(ctx context.Context, input *PlanMealPath) (*planOutput, error) {
 		return planResult(plans.RemoveMeal(ctx, input.ID, input.MealID))
 	})
 }

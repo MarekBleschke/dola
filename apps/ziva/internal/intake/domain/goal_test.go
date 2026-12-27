@@ -41,7 +41,7 @@ func TestADayBeforeAnyGoalHasNone(t *testing.T) {
 
 func TestADayShowsWhatRemainsOfItsGoalAndGoesNegativeWhenOver(t *testing.T) {
 	entries := []domain.Entry{calorieEntry(1, breakfast, "Feast", 2100, grams(100), grams(250), grams(10))}
-	day := domain.AssembleDay("2026-12-05", []domain.MealType{breakfast}, entries).WithGoal([]domain.GoalVersion{cutting}, nil)
+	day := domain.AssembleDay("2026-12-05", []domain.MealType{breakfast}, entries).WithGoal([]domain.GoalVersion{cutting}, nil, domain.DefaultTolerances)
 
 	if day.Goal == nil || *day.Goal != *cutting.Goal.SameEveryDay {
 		t.Fatalf("goal = %v, want %v", day.Goal, cutting.Goal)
@@ -53,7 +53,7 @@ func TestADayShowsWhatRemainsOfItsGoalAndGoesNegativeWhenOver(t *testing.T) {
 }
 
 func TestADayWithoutAGoalShowsTotalsOnly(t *testing.T) {
-	day := domain.AssembleDay("2026-11-30", []domain.MealType{breakfast}, nil).WithGoal([]domain.GoalVersion{cutting}, nil)
+	day := domain.AssembleDay("2026-11-30", []domain.MealType{breakfast}, nil).WithGoal([]domain.GoalVersion{cutting}, nil, domain.DefaultTolerances)
 	if day.Goal != nil || day.Remaining != nil {
 		t.Errorf("goal %v remaining %v, want none", day.Goal, day.Remaining)
 	}

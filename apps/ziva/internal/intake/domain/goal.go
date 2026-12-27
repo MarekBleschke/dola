@@ -48,9 +48,10 @@ func GoalOn(versions []GoalVersion, date Date) (Macros, bool) {
 	return found.Goal.on(date), true
 }
 
-// WithGoal sets the day's goal, and what remains of it: oneDay, the goal set
-// for its date alone, or without one the regular goal from versions.
-func (d Day) WithGoal(versions []GoalVersion, oneDay *Macros) Day {
+// WithGoal sets the day's goal, what remains of it and its status within
+// tolerances. The goal is oneDay, the one set for its date alone, or without
+// one the regular goal from versions.
+func (d Day) WithGoal(versions []GoalVersion, oneDay *Macros, tolerances Tolerances) Day {
 	goal, ok := GoalOn(versions, d.Date)
 	if oneDay != nil {
 		goal, ok = *oneDay, true
@@ -65,7 +66,8 @@ func (d Day) WithGoal(versions []GoalVersion, oneDay *Macros) Day {
 		Carbs:    goal.Carbs - d.Totals.Carbs,
 		Fat:      goal.Fat - d.Totals.Fat,
 	}
-	d.Goal, d.Remaining = &goal, &remaining
+	status := tolerances.Judge(d.Totals, goal)
+	d.Goal, d.Remaining, d.Status = &goal, &remaining, &status
 	return d
 }
 

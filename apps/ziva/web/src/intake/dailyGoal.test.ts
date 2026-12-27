@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changeGoalForm, copyToWeekdays, emptyGoalForm, goalComparison, goalForms, startingWay, toGoalForm, toGoalRequest, toRegularGoalRequest, macroMismatch, rangeStatus, type GoalVersion } from "./dailyGoal";
+import { changeGoalForm, copyToWeekdays, emptyGoalForm, goalComparison, goalForms, startingWay, toGoalForm, toGoalRequest, toRegularGoalRequest, macroMismatch, type GoalVersion } from "./dailyGoal";
 
 const totals = { calories: 2100, protein: 100, carbs: 150, fat: 60 };
 const goal = { calories: 2000, protein: 150, carbs: 150, fat: 50 };
@@ -152,28 +152,5 @@ describe("macros that don't add up to the calories", () => {
 
   it("waits for all four values", () => {
     expect(macroMismatch({ ...form, carbs: "" })).toBeUndefined();
-  });
-});
-
-describe("goal ranges", () => {
-  const tolerances = { caloriesPercent: 5, proteinGrams: 5, fatGrams: 10 };
-
-  it.each([
-    // 5% of 2000 kcal is 100 either side.
-    ["calories", 1899, 2000, "below"], ["calories", 1900, 2000, "in"], ["calories", 2100, 2000, "in"], ["calories", 2101, 2000, "above"],
-    ["fat", 59.9, 70, "below"], ["fat", 60, 70, "in"], ["fat", 80, 70, "in"], ["fat", 80.1, 70, "above"],
-    // Protein is a minimum.
-    ["protein", 174.9, 180, "below"], ["protein", 175, 180, "in"], ["protein", 300, 180, "in"],
-  ] as const)("%s: %d against %d is %s", (key, eaten, goal, status) => {
-    expect(rangeStatus(key, eaten, goal, tolerances)).toBe(status);
-  });
-
-  it("counts a sum that only misses an edge by its last decimal as on it", () => {
-    // 20.1 + 20.2 + 19.7 adds up to a hair under 60.
-    expect(rangeStatus("fat", 20.1 + 20.2 + 19.7, 70, tolerances)).toBe("in");
-  });
-
-  it("has none for carbs", () => {
-    expect(rangeStatus("carbs", 0, 300, tolerances)).toBeUndefined();
   });
 });

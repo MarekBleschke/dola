@@ -71,7 +71,12 @@ func (g *Goals) Set(ctx context.Context, start string, goal domain.RegularGoal) 
 
 // Tolerances returns those set, or the defaults.
 func (g *Goals) Tolerances(ctx context.Context) (domain.Tolerances, error) {
-	set, err := g.store.Tolerances(ctx)
+	return currentTolerances(ctx, g.store)
+}
+
+// currentTolerances are those set, or the defaults.
+func currentTolerances(ctx context.Context, store GoalStore) (domain.Tolerances, error) {
+	set, err := store.Tolerances(ctx)
 	if err != nil || set == nil {
 		return domain.DefaultTolerances, err
 	}

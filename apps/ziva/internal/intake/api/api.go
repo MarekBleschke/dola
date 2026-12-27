@@ -108,6 +108,14 @@ type intakeDay struct {
 	Goal       *intakeMacros    `json:"goal,omitempty" doc:"The Daily goal in force on the date; left out before any goal"`
 	OneDayGoal bool             `json:"oneDayGoal" doc:"Whether goal was set for this date alone, in place of the regular one"`
 	Remaining  *intakeMacros    `json:"remaining,omitempty" doc:"Goal minus totals, negative where the day is over; left out with the goal"`
+	// GoalStatus has no carbs: they have no goal range.
+	GoalStatus *intakeGoalStatus `json:"goalStatus,omitempty" doc:"Where the totals are against the goal ranges, within the tolerances as they are now; carbs have no range. Left out with the goal"`
+}
+
+type intakeGoalStatus struct {
+	Calories string `json:"calories" enum:"below,in,above"`
+	Protein  string `json:"protein" enum:"below,in" doc:"Protein is a minimum: no amount over the goal counts against the day"`
+	Fat      string `json:"fat" enum:"below,in,above"`
 }
 
 type dayOutput struct {
@@ -130,6 +138,8 @@ func toDay(day domain.Day) intakeDay {
 	if day.Goal != nil {
 		goal, remaining := toMacros(*day.Goal), toMacros(*day.Remaining)
 		out.Goal, out.Remaining = &goal, &remaining
+		s := day.Status
+		out.GoalStatus = &intakeGoalStatus{Calories: string(s.Calories), Protein: string(s.Protein), Fat: string(s.Fat)}
 	}
 	return out
 }

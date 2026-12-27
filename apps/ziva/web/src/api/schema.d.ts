@@ -1581,6 +1581,8 @@ export interface components {
             date: string;
             /** @description The Daily goal in force on the date; left out before any goal */
             goal?: components["schemas"]["IntakeMacros"];
+            /** @description Where the totals are against the goal ranges, within the tolerances as they are now; carbs have no range. Left out with the goal */
+            goalStatus?: components["schemas"]["IntakeGoalStatus"];
             /** @description Every meal type, in the meal types' order */
             mealTypes: components["schemas"]["IntakeMealType"][];
             /** @description Whether goal was set for this date alone, in place of the regular one */
@@ -1655,6 +1657,17 @@ export interface components {
             portions: components["schemas"]["IntakePortion"][];
             /** @description The basis unit or the name of one of the portions */
             unit: string;
+        };
+        IntakeGoalStatus: {
+            /** @enum {string} */
+            calories: "below" | "in" | "above";
+            /** @enum {string} */
+            fat: "below" | "in" | "above";
+            /**
+             * @description Protein is a minimum: no amount over the goal counts against the day
+             * @enum {string}
+             */
+            protein: "below" | "in";
         };
         IntakeMacros: {
             /**

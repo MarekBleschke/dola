@@ -57,7 +57,8 @@ type Operation struct{ ID, Method, Path string }
 
 // Use names the parameters and request body fields of an operation that a
 // command can send. Nested fields are joined with dots, and lists add nothing:
-// "ingredients.amount". Only the innermost fields are listed.
+// "ingredients.amount". Only the innermost fields are listed. The sync check in
+// internal/apisync compares them with the OpenAPI document.
 type Use struct {
 	Operation Operation
 	Fields    []string

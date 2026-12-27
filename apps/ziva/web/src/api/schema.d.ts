@@ -2108,9 +2108,9 @@ export interface components {
         PlanDayCopy: {
             /**
              * Format: int64
-             * @description The plan day's place in the plan, counting from 0
+             * @description The ID of the plan day, as in the plan
              */
-            dayIndex?: number;
+            dayId?: number;
             /**
              * Format: int64
              * @description The plan to copy

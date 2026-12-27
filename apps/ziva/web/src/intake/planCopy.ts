@@ -1,13 +1,13 @@
 import { addDays } from "./intakeDates";
 
-// A plan day as the copy sheet offers it: its place in the plan, counting from
-// 0 as the API does, and a label counting from 1 as people do.
-export type PlanDayChoice = { index: number; label: string };
+// A plan day as the copy sheet offers it, with its place in the plan in the label.
+export type PlanDayChoice = { id: number; label: string };
 
-export function planDayChoices(days: { label: string }[]): PlanDayChoice[] {
-  return days.map((day, index) => {
+// Every day the server answers with has an ID, and 0 names none.
+export function planDayChoices(days: { id?: number; label: string }[]): PlanDayChoice[] {
+  return days.map(({ id = 0, ...day }, index) => {
     const label = day.label.trim();
-    return { index, label: label ? `Day ${index + 1} · ${label}` : `Day ${index + 1}` };
+    return { id, label: label ? `Day ${index + 1} · ${label}` : `Day ${index + 1}` };
   });
 }
 

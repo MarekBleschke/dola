@@ -3,10 +3,10 @@ import { lastCopiedDate, planDayChoices } from "./planCopy";
 
 describe("copying a plan into Intake", () => {
   it("names each plan day by its place and its label", () => {
-    expect(planDayChoices([{ label: "Mon" }, { label: "" }, { label: "  Wed " }])).toEqual([
-      { index: 0, label: "Day 1 · Mon" },
-      { index: 1, label: "Day 2" },
-      { index: 2, label: "Day 3 · Wed" },
+    expect(planDayChoices([{ id: 7, label: "Mon" }, { id: 4, label: "" }, { id: 9, label: "  Wed " }])).toEqual([
+      { id: 7, label: "Day 1 · Mon" },
+      { id: 4, label: "Day 2" },
+      { id: 9, label: "Day 3 · Wed" },
     ]);
   });
 

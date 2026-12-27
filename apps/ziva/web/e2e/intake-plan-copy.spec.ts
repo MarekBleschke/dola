@@ -1,6 +1,6 @@
 import { violations } from "./axe";
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
-import { createPlan, savePlan } from "./plans";
+import { createPlan, savePlan, type PlanDocument } from "./plans";
 import { test } from "./own-server";
 
 // Saturday 5 December 2026, in the device's own time zone.
@@ -33,6 +33,7 @@ async function prepWeek(request: APIRequestContext) {
   // Edited last, so only being current puts Prep week first.
   const older = await createPlan(request, "Older plan");
   await savePlan(request, { ...older, days: [{ label: "", meals: [] }] });
+  return plan.id;
 }
 
 function mealType(page: Page, name: string) {
@@ -139,4 +140,29 @@ test("copying onto a day that already has entries adds to them", async ({ page, 
   await expect(entries.nth(0)).toContainText("Soup");
   await expect(entries.nth(1)).toContainText("Chili con carne");
   await expect(mealType(page, "Day totals")).toContainText("950 kcal");
+});
+
+test("the chosen plan day is copied wherever it is by then, and one that is gone gives way to the plan's days now", async ({ page, request }) => {
+  const id = await prepWeek(request);
+  await page.clock.setFixedTime(today);
+  await page.goto("/intake");
+  const sheet = await openCopySheet(page);
+  await sheet.getByRole("button", { name: "One day" }).click();
+  await sheet.getByRole("combobox", { name: "Plan day" }).click();
+  await page.getByRole("option", { name: "Day 2 · Tue" }).click();
+
+  const read = async (): Promise<PlanDocument> => (await request.get(`/api/plans/${id}`)).json();
+  const plan = await read();
+  await savePlan(request, { ...plan, days: [{ label: "Rest", meals: [] }, ...plan.days.slice(0, 1)] });
+  await sheet.getByRole("button", { name: "Add day" }).click();
+  await expect(sheet.getByText("Choose a day of the plan.")).toBeVisible();
+  await sheet.getByRole("combobox", { name: "Plan day" }).click();
+  await page.getByRole("option", { name: "Day 2 · Mon" }).click();
+
+  // Mon goes first again after it was chosen.
+  const moved = await read();
+  await savePlan(request, { ...moved, days: moved.days.toReversed() });
+  await sheet.getByRole("button", { name: "Add day" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(mealType(page, "Lunch").getByRole("button", { name: /^Chili con carne/ })).toBeVisible();
 });

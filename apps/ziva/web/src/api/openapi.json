@@ -2372,8 +2372,8 @@
       "PlanDayCopy": {
         "additionalProperties": false,
         "properties": {
-          "dayIndex": {
-            "description": "The plan day's place in the plan, counting from 0",
+          "dayId": {
+            "description": "The ID of the plan day, as in the plan",
             "format": "int64",
             "type": "integer"
           },

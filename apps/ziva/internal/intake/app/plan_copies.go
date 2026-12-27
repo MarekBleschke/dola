@@ -32,9 +32,9 @@ func NewPlanCopies(days *Days, plans PlanReader) *PlanCopies {
 	return &PlanCopies{days: days, plans: plans}
 }
 
-// CopyDay adds an entry on date for each meal of the plan's day at dayIndex,
+// CopyDay adds an entry on date for each meal of the plan's day dayID,
 // after what is already there, and returns the day.
-func (c *PlanCopies) CopyDay(ctx context.Context, date string, planID domain.PlanID, dayIndex int) (domain.Day, error) {
+func (c *PlanCopies) CopyDay(ctx context.Context, date string, planID domain.PlanID, dayID domain.PlanDayID) (domain.Day, error) {
 	day, err := domain.ParseDate(date)
 	if err != nil {
 		return domain.Day{}, ErrInvalidDate
@@ -43,9 +43,9 @@ func (c *PlanCopies) CopyDay(ctx context.Context, date string, planID domain.Pla
 	if err != nil {
 		return domain.Day{}, err
 	}
-	entries, ok := domain.CopyPlanDay(plan, dayIndex, day)
+	entries, ok := domain.CopyPlanDay(plan, dayID, day)
 	if !ok {
-		return domain.Day{}, invalid("dayIndex", "Choose a day of the plan.")
+		return domain.Day{}, invalid("dayId", "Choose a day of the plan.")
 	}
 	return c.add(ctx, day, entries)
 }

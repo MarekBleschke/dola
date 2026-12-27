@@ -31,7 +31,7 @@ func (p intakePlans) Plan(ctx context.Context, id intakedomain.PlanID) (intakedo
 	recipes := map[intakedomain.RecipeID]*intakedomain.Recipe{}
 	out := intakedomain.Plan{ID: id, Name: plan.Name, Days: make([]intakedomain.PlanDay, 0, len(plan.Days))}
 	for _, day := range plan.Days {
-		copied := intakedomain.PlanDay{Label: day.Label, Meals: make([]intakedomain.PlanMeal, 0, len(day.Meals))}
+		copied := intakedomain.PlanDay{ID: intakedomain.PlanDayID(day.ID), Label: day.Label, Meals: make([]intakedomain.PlanMeal, 0, len(day.Meals))}
 		for _, meal := range day.Meals {
 			planMeal := intakedomain.PlanMeal{
 				MealTypeID: intakedomain.MealTypeID(meal.MealTypeID), PlaceholderName: meal.PlaceholderName, Servings: meal.Servings,

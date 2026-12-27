@@ -45,11 +45,11 @@ func serveDaysWithPlans(t *testing.T) (humatest.TestAPI, *fakePlans) {
 	soup := domain.Recipe{ID: 13, Name: "Grandma's soup"}
 	plans := &fakePlans{plans: []domain.Plan{
 		{ID: 7, Name: "Prep week", Days: []domain.PlanDay{
-			{Label: "Mon", Meals: []domain.PlanMeal{
+			{ID: 31, Label: "Mon", Meals: []domain.PlanMeal{
 				{MealTypeID: 2, Recipe: &chili, Servings: 1.5},
 				{MealTypeID: 4, PlaceholderName: "Eat out", Servings: 1},
 			}},
-			{Label: "Tue", Meals: []domain.PlanMeal{{MealTypeID: 1, Recipe: &soup, Servings: 2}}},
+			{ID: 32, Label: "Tue", Meals: []domain.PlanMeal{{MealTypeID: 1, Recipe: &soup, Servings: 2}}},
 		}},
 		{ID: 8, Name: "Empty"},
 	}}
@@ -72,7 +72,7 @@ const (
 func TestAPlanDayIsCopiedOntoADate(t *testing.T) {
 	days, plans := serveDaysWithPlans(t)
 
-	copied := days.Post("/intake-days/2026-12-07/plan-day-copies", map[string]any{"planId": 7, "dayIndex": 0})
+	copied := days.Post("/intake-days/2026-12-07/plan-day-copies", map[string]any{"planId": 7, "dayId": 31})
 	if copied.Code != http.StatusCreated {
 		t.Fatalf("copy = %d %s", copied.Code, copied.Body)
 	}
@@ -94,7 +94,7 @@ func TestCopyingAddsToWhatIsAlreadyOnTheDay(t *testing.T) {
 	days, _ := serveDaysWithPlans(t)
 	days.Post("/intake-days/2026-12-07/entries", map[string]any{"mealTypeId": 2, "name": "Soup", "calories": 200})
 
-	copied := days.Post("/intake-days/2026-12-07/plan-day-copies", map[string]any{"planId": 7, "dayIndex": 0})
+	copied := days.Post("/intake-days/2026-12-07/plan-day-copies", map[string]any{"planId": 7, "dayId": 31})
 	day := decodeDay(t, copied.Body.String())
 
 	var lunch []string
@@ -108,7 +108,7 @@ func TestCopyingAddsToWhatIsAlreadyOnTheDay(t *testing.T) {
 		t.Errorf("totals = %v, want 950 kcal", day.Totals)
 	}
 
-	again := decodeDay(t, days.Post("/intake-days/2026-12-07/plan-day-copies", map[string]any{"planId": 7, "dayIndex": 0}).Body.String())
+	again := decodeDay(t, days.Post("/intake-days/2026-12-07/plan-day-copies", map[string]any{"planId": 7, "dayId": 31}).Body.String())
 	if len(again.MealTypes[1].Entries) != 3 || again.Totals["calories"] != 1700 {
 		t.Errorf("copying again = %+v, want a second chili added", again)
 	}
@@ -140,8 +140,9 @@ func TestCopyingNeedsAPlanAndOneOfItsDays(t *testing.T) {
 		location string
 		message  string
 	}{
-		{"/intake-days/2026-12-07/plan-day-copies", map[string]any{"planId": 42, "dayIndex": 0}, "planId", "Choose a plan."},
-		{"/intake-days/2026-12-07/plan-day-copies", map[string]any{"planId": 7, "dayIndex": 2}, "dayIndex", "Choose a day of the plan."},
+		{"/intake-days/2026-12-07/plan-day-copies", map[string]any{"planId": 42, "dayId": 31}, "planId", "Choose a plan."},
+		{"/intake-days/2026-12-07/plan-day-copies", map[string]any{"planId": 7, "dayId": 33}, "dayId", "Choose a day of the plan."},
+		{"/intake-days/2026-12-07/plan-day-copies", map[string]any{"planId": 7}, "dayId", "Choose a day of the plan."},
 		{"/intake-days/2026-12-07/plan-copies", map[string]any{"planId": 42}, "planId", "Choose a plan."},
 		{"/intake-days/2026-12-07/plan-copies", map[string]any{"planId": 8}, "planId", "This plan has no days to copy."},
 	} {
@@ -158,7 +159,7 @@ func TestCopyingNeedsAPlanAndOneOfItsDays(t *testing.T) {
 
 func TestACopiedRecipeTypedByHandKeepsItsPlanName(t *testing.T) {
 	days, _ := serveDaysWithPlans(t)
-	days.Post("/intake-days/2026-12-08/plan-day-copies", map[string]any{"planId": 7, "dayIndex": 1})
+	days.Post("/intake-days/2026-12-08/plan-day-copies", map[string]any{"planId": 7, "dayId": 32})
 
 	typed := days.Post("/intake-days/2026-12-08/recipe-entries/1/calorie-entry", map[string]any{"name": "Grandma's soup", "calories": 300})
 	if !strings.Contains(typed.Body.String(), `"kind":"calorie","name":"Grandma's soup","planName":"Prep week","calories":300`) {
@@ -168,7 +169,7 @@ func TestACopiedRecipeTypedByHandKeepsItsPlanName(t *testing.T) {
 
 func TestACopiedPlaceholderIsFilledInByTypingItsKcal(t *testing.T) {
 	days, _ := serveDaysWithPlans(t)
-	days.Post("/intake-days/2026-12-07/plan-day-copies", map[string]any{"planId": 7, "dayIndex": 0})
+	days.Post("/intake-days/2026-12-07/plan-day-copies", map[string]any{"planId": 7, "dayId": 31})
 
 	if still := days.Put("/intake-days/2026-12-07/entries/2", map[string]any{"name": "Eat out"}); still.Code != http.StatusUnprocessableEntity {
 		t.Errorf("saving without kcal = %d %s, want 422", still.Code, still.Body)

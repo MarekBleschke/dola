@@ -1,9 +1,7 @@
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { test } from "./own-server";
-import { createPlan, firstMealTypeId, holdSaves, planChanges, savePlan, type PlanDocument } from "./plans";
+import { createPlan, firstMealTypeId, holdSaves, planChanges, planWith, type Meal } from "./plans";
 import { installRetryClock, untilRetriesGiveUp } from "./retries";
-
-type Meal = PlanDocument["days"][number]["meals"][number];
 
 // Per serving, with fractions that only whole-number display hides.
 const soupMacros = { calories: 400.4, protein: 30.4, carbs: 20.4, fat: 10.4 };
@@ -12,10 +10,6 @@ async function createRecipeWithMacros(request: APIRequestContext, name: string, 
   const response = await request.post("/api/recipes", { data: { name, servings: 2, macroOverride } });
   expect(response.status()).toBe(201);
   return (await response.json()).id;
-}
-
-async function planWith(request: APIRequestContext, ...days: [label: string, meals: Meal[]][]) {
-  return savePlan(request, { ...(await createPlan(request, "Week")), days: days.map(([label, meals]) => ({ label, meals })) });
 }
 
 async function setup(request: APIRequestContext) {

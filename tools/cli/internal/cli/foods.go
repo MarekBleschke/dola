@@ -39,7 +39,7 @@ var foodID = Param{Name: "id", Kind: Positive, Help: "The food's ID, from foods 
 var foodCommands = []Command{
 	{
 		Name:    "foods list",
-		Summary: "List or search the owner's foods, sorted by name, without the Catalog.",
+		Summary: "List or search the owner's foods, but not the Catalog, sorted by name, with their macros.",
 		Options: []Param{{Name: "query", Help: "Only foods whose name has words starting with each of these"}},
 		Examples: []string{
 			`ziva-cli foods list --query "rolled oats"`,
@@ -47,7 +47,21 @@ var foodCommands = []Command{
 		},
 		Uses: []Use{{listFoods, []string{"q"}}},
 		Run: func(ctx context.Context, call *Call) (any, error) {
-			return call.Send(ctx, listFoods, map[string]string{"q": call.Text("query")}, nil)
+			data, err := call.Send(ctx, listFoods, map[string]string{"q": call.Text("query")}, nil)
+			if err != nil {
+				return nil, err
+			}
+			// The rest of a food is left to `foods get`, to keep the rows short.
+			var foods []struct {
+				ID     int64           `json:"id"`
+				Name   string          `json:"name"`
+				Basis  string          `json:"basis"`
+				Macros json.RawMessage `json:"macros"`
+			}
+			if err := json.Unmarshal(data, &foods); err != nil {
+				return nil, fmt.Errorf("reading the foods: %w", err)
+			}
+			return foods, nil
 		},
 	},
 	{
@@ -76,7 +90,7 @@ var foodCommands = []Command{
 	},
 	{
 		Name:     "foods get",
-		Summary:  "Read one food, with the revision that an edit needs.",
+		Summary:  "Read one food in full, with the revision that an edit needs.",
 		Args:     []Param{foodID},
 		Examples: []string{"ziva-cli foods get 42"},
 		Uses:     []Use{{getFood, []string{"id"}}},

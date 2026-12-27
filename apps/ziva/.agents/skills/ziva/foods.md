@@ -6,7 +6,7 @@ The food library holds the owner's own foods, with macros per 100 g or 100 ml. T
 
 - `foods search` looks through the owner's foods and the Catalog by name. Use it to link an ingredient.
 - `foods find-barcode` does the same for a barcode, which finds the exact product.
-- `foods list` shows only the owner's foods. Use it to manage the library.
+- `foods list` shows only the owner's foods, with their macros. Use it to manage the library, and `foods get` for a food's barcode, portions and revision.
 
 Each search result has a `source`:
 

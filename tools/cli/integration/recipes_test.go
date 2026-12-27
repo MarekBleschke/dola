@@ -138,6 +138,13 @@ func TestRecipesParseIngredientReadsALineWithItsWarnings(t *testing.T) {
 	if warnings, _ := doubtful["warnings"].([]any); len(warnings) == 0 {
 		t.Errorf("read %v, want a warning for a unit apart from its amount", doubtful)
 	}
+	for line, code := range map[string]string{"½ cup sugar": "malformed_amount", "0g flour": "zero_amount"} {
+		var parsed struct{ Warnings []struct{ Code string } }
+		testsupport.Run(t, ziva.BaseURL, "recipes", "parse-ingredient", line).Decode(t, &parsed)
+		if len(parsed.Warnings) != 1 || parsed.Warnings[0].Code != code {
+			t.Errorf("%q warned %v, want %s", line, parsed.Warnings, code)
+		}
+	}
 }
 
 func TestRecipesParseIngredientListReadsEachLine(t *testing.T) {

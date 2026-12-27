@@ -17,6 +17,8 @@ func TestExtraParsePreservesAbsentAndExplicitAmounts(t *testing.T) {
 		{"2x lemons", "lemons", "", ptr(2)},
 		{"1.2.3 milk", "1.2.3 milk", "", nil},
 		{"500 ml milk", "ml milk", "", ptr(500)},
+		{"1 1/2 cup flour", "1 1/2 cup flour", "", nil},
+		{"½ cup sugar", "½ cup sugar", "", nil},
 	} {
 		got := domain.ParseExtra(tt.line)
 		if got.Name != tt.name || got.Unit != tt.unit || (got.Amount == nil) != (tt.amount == nil) || (got.Amount != nil && *got.Amount != *tt.amount) {

@@ -107,7 +107,7 @@ func (f *groceryMemory) DeleteGroceryList(_ context.Context, id int64) error {
 }
 func TestSavedGroceryListsHTTPContract(t *testing.T) {
 	_, a := humatest.New(t)
-	api.RegisterGroceryLists(a, app.NewGroceryLists(newGroceryMemory(), nil, func() time.Time { return changed }))
+	api.RegisterGroceryLists(a, app.NewGroceryLists(newGroceryMemory(), nil, nil, func() time.Time { return changed }))
 	created := a.Post("/grocery-lists", map[string]any{})
 	if created.Code != 201 {
 		t.Fatalf("%d %s", created.Code, created.Body)
@@ -143,7 +143,7 @@ func TestSavedGroceryListsHTTPContract(t *testing.T) {
 func TestGroceryChecksHTTPContract(t *testing.T) {
 	_, a := humatest.New(t)
 	memory := newGroceryMemory(app.SavedGroceryList{ID: 1, Name: "Shop", Version: changed, Entries: []app.GroceryEntry{{ID: 1, Name: "Milk"}, {ID: 2, Name: "Bread"}}})
-	api.RegisterGroceryLists(a, app.NewGroceryLists(memory, nil, func() time.Time { return changed }))
+	api.RegisterGroceryLists(a, app.NewGroceryLists(memory, nil, nil, func() time.Time { return changed }))
 	put := func(checks []app.GroceryCheck) app.GroceryList {
 		t.Helper()
 		got := a.Put("/grocery-lists/1/checks", map[string]any{"checks": checks})
@@ -200,7 +200,7 @@ func TestGroceryChecksHTTPContract(t *testing.T) {
 func TestGroceryAddWithKeyHTTPContract(t *testing.T) {
 	_, a := humatest.New(t)
 	memory := newGroceryMemory(app.SavedGroceryList{ID: 1, Name: "Shop", Version: changed, Entries: []app.GroceryEntry{{ID: 1, Name: "Milk"}}}, app.SavedGroceryList{ID: 2, Name: "Market", Version: changed})
-	api.RegisterGroceryLists(a, app.NewGroceryLists(memory, nil, func() time.Time { return changed }))
+	api.RegisterGroceryLists(a, app.NewGroceryLists(memory, nil, nil, func() time.Time { return changed }))
 	addTo := func(id int, body map[string]any) app.GroceryList {
 		t.Helper()
 		got := a.Post(fmt.Sprintf("/grocery-lists/%d/items", id), body)
@@ -263,7 +263,7 @@ func TestGroceryAddWithKeyHTTPContract(t *testing.T) {
 func TestGroceryEditingHTTPContract(t *testing.T) {
 	_, a := humatest.New(t)
 	memory := newGroceryMemory(app.SavedGroceryList{ID: 1, Name: "Shop", Version: changed, Entries: []app.GroceryEntry{{ID: 1, Name: "Milk"}}})
-	api.RegisterGroceryLists(a, app.NewGroceryLists(memory, nil, func() time.Time { return changed }))
+	api.RegisterGroceryLists(a, app.NewGroceryLists(memory, nil, nil, func() time.Time { return changed }))
 	if got := a.Post("/grocery-lists/1/items", map[string]string{"text": "dish soap"}); got.Code != 200 {
 		t.Fatalf("add %d %s", got.Code, got.Body)
 	}
@@ -306,7 +306,7 @@ func TestGroceryEditingHTTPContract(t *testing.T) {
 func TestGroceryRemoveWithKeyHTTPContract(t *testing.T) {
 	_, a := humatest.New(t)
 	memory := newGroceryMemory(app.SavedGroceryList{ID: 1, Name: "Shop", Version: changed, Entries: []app.GroceryEntry{{ID: 1, Name: "Milk"}, {ID: 2, Name: "Bread", Position: 1}}})
-	api.RegisterGroceryLists(a, app.NewGroceryLists(memory, nil, func() time.Time { return changed }))
+	api.RegisterGroceryLists(a, app.NewGroceryLists(memory, nil, nil, func() time.Time { return changed }))
 	decode := func(code int, body []byte, into any) {
 		t.Helper()
 		if code != 200 {

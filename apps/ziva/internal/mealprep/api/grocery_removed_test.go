@@ -15,7 +15,7 @@ import (
 func TestUnkeyedGroceryOperationsAreNotOffered(t *testing.T) {
 	_, a := humatest.New(t)
 	memory := newGroceryMemory(app.SavedGroceryList{ID: 1, Name: "Shop", Version: changed, Entries: []app.GroceryEntry{{ID: 1, Name: "Milk"}}})
-	api.RegisterGroceryLists(a, app.NewGroceryLists(memory, nil, func() time.Time { return changed }))
+	api.RegisterGroceryLists(a, app.NewGroceryLists(memory, nil, nil, func() time.Time { return changed }))
 	paths := a.OpenAPI().Paths
 	for _, op := range []struct {
 		method, path string
@@ -23,8 +23,6 @@ func TestUnkeyedGroceryOperationsAreNotOffered(t *testing.T) {
 		offered      func() bool
 	}{
 		{http.MethodPatch, "/grocery-lists/1/items/1", map[string]any{"name": "Cream"}, func() bool { return paths["/grocery-lists/{id}/items/{itemId}"].Patch != nil }},
-		{http.MethodPost, "/grocery-lists/1/plans", map[string]any{"planId": 7}, func() bool { return paths["/grocery-lists/{id}/plans"] != nil }},
-		{http.MethodPost, "/grocery-lists/1/recipes", map[string]any{"recipeId": 7, "servings": 1}, func() bool { return paths["/grocery-lists/{id}/recipes"] != nil }},
 		{http.MethodPut, "/grocery-lists/1/order", map[string]any{"ids": []int64{1}}, func() bool { return paths["/grocery-lists/{id}/order"] != nil }},
 		{http.MethodPost, "/recipes/7/grocery-lists", map[string]any{"servings": 1}, func() bool { return paths["/recipes/{id}/grocery-lists"] != nil }},
 	} {
@@ -34,6 +32,15 @@ func TestUnkeyedGroceryOperationsAreNotOffered(t *testing.T) {
 		got := a.Do(op.method, op.path, op.body)
 		if got.Code != 404 && got.Code != 405 {
 			t.Errorf("%s %s answered %d", op.method, op.path, got.Code)
+		}
+	}
+	// An add by ID is offered only with its key.
+	for path, body := range map[string]map[string]any{
+		"/grocery-lists/1/plans":   {"planId": 7},
+		"/grocery-lists/1/recipes": {"recipeId": 7, "servings": 1},
+	} {
+		if got := a.Post(path, body); got.Code != 422 {
+			t.Errorf("POST %s without a key answered %d", path, got.Code)
 		}
 	}
 }

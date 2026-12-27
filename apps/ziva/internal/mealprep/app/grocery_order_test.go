@@ -11,7 +11,7 @@ import (
 func TestMovingAMergedItemMovesEveryEntryOfItAtomically(t *testing.T) {
 	ctx := context.Background()
 	store := &fakeGroceryStore{lists: map[int64]app.SavedGroceryList{1: {ID: 1, Version: noon, Entries: []app.GroceryEntry{{ID: 1, Name: "Milk", Position: 0}, {ID: 2, Name: "milk", Position: 1}, {ID: 3, Name: "Bread", Position: 2, Checked: true}}}}}
-	lists := app.NewGroceryLists(store, nil, func() time.Time { return noon })
+	lists := app.NewGroceryLists(store, nil, nil, func() time.Time { return noon })
 	got, err := lists.Move(ctx, 1, app.GroceryMove{Key: "m1", IDs: []int64{3}, Place: "top"})
 	if err != nil {
 		t.Fatal(err)

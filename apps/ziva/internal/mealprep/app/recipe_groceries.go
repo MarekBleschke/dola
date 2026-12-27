@@ -29,3 +29,12 @@ func (r *Recipes) AllGroceries(ctx context.Context) ([]RecipeGroceries, error) {
 	}
 	return all, nil
 }
+
+// Groceries returns what cooking servings of one recipe takes to buy.
+func (r *Recipes) Groceries(ctx context.Context, id domain.RecipeID, servings float64) ([]domain.GroceryItem, error) {
+	document, err := r.store.Recipe(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return document.Recipe.Groceries(servings, r.compare).Items, nil
+}

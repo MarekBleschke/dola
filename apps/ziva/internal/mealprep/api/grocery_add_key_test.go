@@ -24,7 +24,7 @@ func TestGroceryAddKeyNamesItsItemHTTPContract(t *testing.T) {
 		{ID: 1, Name: "Milk", Amount: &one, Unit: "l", Position: 0},
 		{ID: 2, Name: "Bread", Position: 1},
 	}})
-	api.RegisterGroceryLists(a, app.NewGroceryLists(memory, nil, func() time.Time { return changed }))
+	api.RegisterGroceryLists(a, app.NewGroceryLists(memory, nil, nil, func() time.Time { return changed }))
 	decode := func(code int, body []byte, what string) app.GroceryList {
 		t.Helper()
 		if code != 200 {

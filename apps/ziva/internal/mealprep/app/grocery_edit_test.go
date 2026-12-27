@@ -20,7 +20,7 @@ func TestEditingMergedItemScalesEveryEntryAndShareThenRemerges(t *testing.T) {
 		{ID: 2, Name: "milk", Amount: amount(200), Unit: "ml", Position: 6, Checked: true, Shares: []app.GroceryShare{{RecipeName: "Cake", PlanName: "Week", Amount: 200}}},
 		{ID: 3, Name: "Cream", Amount: amount(50), Unit: "ml", Position: 2},
 	}}}}
-	lists := app.NewGroceryLists(store, nil, func() time.Time { return noon })
+	lists := app.NewGroceryLists(store, nil, nil, func() time.Time { return noon })
 	cream := "Cream"
 	got, err := lists.ChangeItem(context.Background(), 1, app.GroceryItemChange{Key: "k1", ItemID: 1, Name: &cream, Amount: amount(150)})
 	if err != nil {
@@ -35,7 +35,7 @@ func TestRemovalUndoRestoresExactEntriesAndIsOneUse(t *testing.T) {
 	amount := 300.0
 	entries := []app.GroceryEntry{{ID: 1, Name: "Milk", Amount: &amount, Unit: "ml", Position: 7, Checked: true, Shares: []app.GroceryShare{{RecipeName: "Soup", PlanName: "Week", Amount: 300}}}, {ID: 2, Name: "milk", Unit: "ml", Position: 2, Checked: false}, {ID: 3, Name: "Soap", Position: 9}}
 	store := &fakeGroceryStore{lists: map[int64]app.SavedGroceryList{1: {ID: 1, Version: noon, Entries: entries}}}
-	lists := app.NewGroceryLists(store, nil, func() time.Time { return noon })
+	lists := app.NewGroceryLists(store, nil, nil, func() time.Time { return noon })
 	removed, err := lists.RemoveItem(context.Background(), 1, app.GroceryItemRef{ID: 1}, "")
 	if err != nil || len(removed.List.Items) != 1 {
 		t.Fatalf("removed %+v %v", removed, err)
@@ -51,7 +51,7 @@ func TestRemovalUndoRestoresExactEntriesAndIsOneUse(t *testing.T) {
 
 func TestEditRejectsInvalidAmountsWithoutChangingTheList(t *testing.T) {
 	store := &fakeGroceryStore{lists: map[int64]app.SavedGroceryList{1: {ID: 1, Version: noon, Entries: []app.GroceryEntry{{ID: 1, Name: "Soap"}}}}}
-	lists := app.NewGroceryLists(store, nil, func() time.Time { return noon })
+	lists := app.NewGroceryLists(store, nil, nil, func() time.Time { return noon })
 	for i, n := range []float64{0, -1, math.NaN(), math.Inf(1)} {
 		changed := "Changed"
 		if _, err := lists.ChangeItem(context.Background(), 1, app.GroceryItemChange{Key: fmt.Sprintf("bad%d", i), ItemID: 1, Name: &changed, Amount: &n}); err == nil {
@@ -66,7 +66,7 @@ func TestEditRejectsInvalidAmountsWithoutChangingTheList(t *testing.T) {
 
 func TestQuickAddEntryIsOneItemAtTopEvenWithCommas(t *testing.T) {
 	store := &fakeGroceryStore{lists: map[int64]app.SavedGroceryList{1: {ID: 1, Version: noon, Entries: []app.GroceryEntry{{ID: 1, Name: "Existing", Position: -3}}}}}
-	lists := app.NewGroceryLists(store, nil, func() time.Time { return noon })
+	lists := app.NewGroceryLists(store, nil, nil, func() time.Time { return noon })
 	got, err := lists.AddItems(context.Background(), 1, app.GroceryAdd{Text: "500ml milk, semi-skimmed"})
 	if err != nil || len(got.Items) != 2 || got.Items[0].Name != "milk, semi-skimmed" || *got.Items[0].Amount != 500 || got.Items[0].Unit != "ml" || got.Items[1].Name != "Existing" {
 		t.Fatalf("added %+v %v", got, err)
@@ -75,7 +75,7 @@ func TestQuickAddEntryIsOneItemAtTopEvenWithCommas(t *testing.T) {
 
 func TestAmountlessItemGetsAmountOnItsOldestEntry(t *testing.T) {
 	store := &fakeGroceryStore{lists: map[int64]app.SavedGroceryList{1: {ID: 1, Version: noon, Entries: []app.GroceryEntry{{ID: 1, Name: "Soap", Position: 8}, {ID: 2, Name: "soap", Position: 1}}}}}
-	lists := app.NewGroceryLists(store, nil, func() time.Time { return noon })
+	lists := app.NewGroceryLists(store, nil, nil, func() time.Time { return noon })
 	n := 2.5
 	got, err := lists.ChangeItem(context.Background(), 1, app.GroceryItemChange{Key: "k1", ItemID: 1, Amount: &n})
 	if err != nil || len(got.Items) != 1 || *got.Items[0].Amount != 2.5 || store.lists[1].Entries[0].Amount == nil || store.lists[1].Entries[1].Amount != nil {
@@ -89,7 +89,7 @@ func TestAddingAPlanAgainRestoresItsRemovedItemAsAFreshCopy(t *testing.T) {
 	source := newFakePlanStore(app.Plan{ID: 7, Name: "Week", Days: []app.PlanDay{{Meals: []app.PlanMeal{{RecipeID: &rid, Servings: 1}}}}})
 	source.recipes = []domain.Recipe{{ID: rid, Name: "Soup", Servings: 1, Ingredients: []domain.Ingredient{{Name: "Carrots", Amount: 300, Unit: "g"}}}}
 	plans := app.NewPlans(source, &fakeMealTypeStore{}, strings.Compare, func() time.Time { return noon })
-	lists := app.NewGroceryLists(&fakeGroceryStore{lists: map[int64]app.SavedGroceryList{}}, plans, func() time.Time { return noon })
+	lists := app.NewGroceryLists(&fakeGroceryStore{lists: map[int64]app.SavedGroceryList{}}, plans, nil, func() time.Time { return noon })
 	pid := int64(7)
 	created, err := lists.Create(ctx, "", &pid)
 	if err != nil {
@@ -112,7 +112,7 @@ func TestAddingAPlanAgainRestoresItsRemovedItemAsAFreshCopy(t *testing.T) {
 func TestRenamingWithoutChangingAmountPreservesExactShares(t *testing.T) {
 	amount := 11.0
 	store := &fakeGroceryStore{lists: map[int64]app.SavedGroceryList{1: {ID: 1, Version: noon, Entries: []app.GroceryEntry{{ID: 1, Name: "Milk", Amount: &amount, Unit: "ml", Shares: []app.GroceryShare{{RecipeName: "Soup", Amount: 0.1}}}}}}}
-	lists := app.NewGroceryLists(store, nil, func() time.Time { return noon })
+	lists := app.NewGroceryLists(store, nil, nil, func() time.Time { return noon })
 	cream := "Cream"
 	got, err := lists.ChangeItem(context.Background(), 1, app.GroceryItemChange{Key: "k1", ItemID: 1, Name: &cream})
 	if err != nil || got.Items[0].Shares[0].Amount != 0.1 {
@@ -123,7 +123,7 @@ func TestRenamingWithoutChangingAmountPreservesExactShares(t *testing.T) {
 func newListWith(t *testing.T, entries ...app.GroceryEntry) (*app.GroceryLists, *fakeGroceryStore) {
 	t.Helper()
 	store := &fakeGroceryStore{lists: map[int64]app.SavedGroceryList{1: {ID: 1, Version: noon, Entries: entries}}}
-	return app.NewGroceryLists(store, nil, func() time.Time { return noon }), store
+	return app.NewGroceryLists(store, nil, nil, func() time.Time { return noon }), store
 }
 
 func itemNames(l app.GroceryList) []string {

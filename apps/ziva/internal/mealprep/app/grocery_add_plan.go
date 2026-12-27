@@ -12,12 +12,18 @@ import (
 
 // groceryPlanEntries copies the existing computed plan view, including provenance.
 func groceryPlanEntries(view PlanView) []GroceryEntry {
-	entries := make([]GroceryEntry, 0, len(view.Groceries.Items))
-	for i, item := range view.Groceries.Items {
+	return copiedEntries(view.Groceries.Items, view.Plan.Name)
+}
+
+// copiedEntries copies computed items as the entries of a list. planName is
+// empty for a recipe added on its own.
+func copiedEntries(items []domain.GroceryItem, planName string) []GroceryEntry {
+	entries := make([]GroceryEntry, 0, len(items))
+	for i, item := range items {
 		amount := item.Amount
 		shares := make([]GroceryShare, 0, len(item.Recipes))
 		for _, share := range item.Recipes {
-			shares = append(shares, GroceryShare{RecipeName: share.RecipeName, PlanName: view.Plan.Name, Amount: share.Amount})
+			shares = append(shares, GroceryShare{RecipeName: share.RecipeName, PlanName: planName, Amount: share.Amount})
 		}
 		entries = append(entries, GroceryEntry{Name: item.Name, Amount: &amount, Unit: item.Unit, Position: i, Shares: shares})
 	}

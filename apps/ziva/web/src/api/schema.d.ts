@@ -316,6 +316,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/grocery-lists/{id}/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a plan's grocery items, with their recipe shares, to the bottom of a list
+         * @description The items are copies of what the plan takes to buy now, as when a list is created from it. Adding the plan again adds its amounts again.
+         */
+        post: operations["add-plan-to-grocery-list"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/grocery-lists/{id}/recipes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a recipe's grocery items, scaled to some servings, to the bottom of a list
+         * @description The items are copies of what the recipe takes to buy now. Adding the recipe again adds its amounts again.
+         */
+        post: operations["add-recipe-to-grocery-list"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/grocery-lists/{id}/undo": {
         parameters: {
             query?: never;
@@ -1074,6 +1114,23 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        "Add-plan-to-grocery-listRequest": {
+            /** @description Made by the client for one add. Makes the add safe to repeat: with a key already applied to this grocery list, nothing is added and no check changes. */
+            key: string;
+            /** Format: int64 */
+            planId: number;
+        };
+        "Add-recipe-to-grocery-listRequest": {
+            /** @description Made by the client for one add. Makes the add safe to repeat: with a key already applied to this grocery list, nothing is added and no check changes. */
+            key: string;
+            /** Format: int64 */
+            recipeId: number;
+            /**
+             * Format: double
+             * @description Above 0; fractions allowed
+             */
+            servings: number;
+        };
         CalorieEntryDraft: {
             /**
              * Format: double
@@ -3490,6 +3547,114 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["GroceryPlanItems"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroceryList"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "add-plan-to-grocery-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The grocery list's id, or the list key the device made when it created the list. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Add-plan-to-grocery-listRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroceryList"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "add-recipe-to-grocery-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The grocery list's id, or the list key the device made when it created the list. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Add-recipe-to-grocery-listRequest"];
             };
         };
         responses: {

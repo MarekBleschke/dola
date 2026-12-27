@@ -145,6 +145,7 @@ function RecipeSheet({ recipe, section, onClose }: { recipe?: RecipeDocument; se
     onClose();
     if (!recipe) void navigate(recipePath(document.id));
   });
+  const disabled = offline || editor.save.isPending || editor.latest.isPending;
   // The row whose food is being swapped.
   const [swapping, setSwapping] = useState<IngredientRow>();
   // How an ingredient is being added, if one is.
@@ -169,17 +170,17 @@ function RecipeSheet({ recipe, section, onClose }: { recipe?: RecipeDocument; se
   const fields = section === "New recipe" ? ["name"] as const : ["name", "servings", "calories", "protein", "fat", "carbs", "tags"] as const;
   const creating = section === "New recipe";
   return <Popup title={section} closeLabel="Close" onClose={onClose}
-    onSubmit={() => { if (!offline && !editor.save.isPending) editor.save.mutate(editor.draft); }}
-    actions={<><Button type="submit" kind="main" disabled={offline || editor.save.isPending}>{creating ? "Create recipe" : "Save"}</Button><Button onClick={onClose}>Cancel</Button></>}>
-    <fieldset disabled={offline || editor.save.isPending} className="min-w-0 space-y-4">
+    onSubmit={() => { if (!disabled) editor.save.mutate(editor.draft); }}
+    actions={<><Button type="submit" kind="main" disabled={disabled}>{creating ? "Create recipe" : "Save"}</Button><Button onClick={onClose}>Cancel</Button></>}>
+    <fieldset disabled={disabled} className="min-w-0 space-y-4">
       {(section === "Basics" || creating) && fields.map((field) => {
         const Control = field === "name" || field === "tags" ? TextField : DraftNumberField;
         return <Control key={field} label={field === "name" ? "Recipe name" : field.charAt(0).toUpperCase() + field.slice(1)}
           value={editor.draft[field]} error={editor.problems[field]} onChange={(value) => editor.change({ [field]: value })} />;
       })}
       {section === "Basics" && <>
-        <VariantGroupField disabled={offline || editor.save.isPending} value={editor.draft.variantGroupId} problem={editor.problems.variantGroupId} onChange={(variantGroupId) => editor.change({ variantGroupId })} />
-        {recipe && <ComputedMacros computed={recipe.computed} />}
+        <VariantGroupField disabled={disabled} value={editor.draft.variantGroupId} problem={editor.problems.variantGroupId} onChange={(variantGroupId) => editor.change({ variantGroupId })} />
+        {editor.recipe && <ComputedMacros computed={editor.recipe.computed} />}
         <Button onClick={editor.clearMacros}>Restore computed macros</Button>
         <p className="text-ui-small text-ui-muted">Macros are per serving. Fill in all four to override the macros computed from the ingredients, or clear them to use the computed ones. Separate tags with commas.</p>
       </>}
@@ -187,6 +188,11 @@ function RecipeSheet({ recipe, section, onClose }: { recipe?: RecipeDocument; se
       {section === "Description" && <DescriptionField value={editor.draft.description} onChange={(description) => editor.change({ description })} />}
     </fieldset>
     {offline && <Message kind="status">Editing needs the server.</Message>}
+    {editor.changedElsewhere && <Message kind="error" actions={<Button disabled={disabled} onClick={() => editor.latest.mutate()}>Show the latest version</Button>}>
+      This recipe changed elsewhere, so your changes weren't saved. The latest version replaces what you typed.
+    </Message>}
+    {editor.latestFailure && <Message kind="error">{editor.latestFailure}</Message>}
+    {editor.deletedElsewhere && <Message kind="error">This recipe was deleted elsewhere, so your changes weren't saved.</Message>}
     {editor.failure && <Message kind="error">{editor.failure}</Message>}
     {swapping && <Popup title={`Swap the food for ${swapping.name.trim() || "the ingredient"}`} closeLabel="Close" onClose={() => setSwapping(undefined)} actions={<><Button onClick={() => swap(uncountedRow)}>Don't count</Button><Button onClick={() => setSwapping(undefined)}>Cancel</Button></>}>
       <FoodSearch onPick={(found) => swap((row) => swappedRow(row, found))} onPickProduct={(found) => swap((row) => swappedRow(row, found))} />

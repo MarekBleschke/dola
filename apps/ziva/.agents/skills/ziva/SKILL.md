@@ -1,6 +1,6 @@
 ---
 name: ziva
-description: Find, read, create, duplicate, edit and delete recipes, read ingredient lines, search foods, keep recipe books, variant groups and meal types and grocery lists, review what was eaten and set daily goals in the user's Ziva through ziva-cli.
+description: Find, read, create, duplicate, edit and delete recipes, read ingredient lines, search foods, keep recipe books, variant groups, meal types and grocery lists, review what was eaten and set daily goals in the user's Ziva through ziva-cli.
 ---
 
 # Ziva

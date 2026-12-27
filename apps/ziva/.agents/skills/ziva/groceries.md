@@ -5,7 +5,7 @@ A grocery list holds copied values: changing it changes no plan or recipe. Its i
 ## Make a list
 
 1. Look at `groceries list`, and ask whether to use a list there when the user may mean one.
-2. Make it with `groceries create`, with `--plan` for a plan's groceries. Adding the same plan or items twice doubles their amounts.
+2. Make it with `groceries create`, with `--plan` for a plan's groceries. Adding the same items twice doubles their amounts.
 
 ## Add items
 

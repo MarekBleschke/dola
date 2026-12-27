@@ -366,6 +366,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/intake-days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a range of intake days, one row per date: totals, goal and goal range status, without the entries */
+        get: operations["list-intake-days"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/intake-days/{date}": {
         parameters: {
             query?: never;
@@ -1594,6 +1611,23 @@ export interface components {
         IntakeDayCopy: {
             /** @description The calendar date to copy, YYYY-MM-DD */
             fromDate?: string;
+        };
+        IntakeDayRange: {
+            /** @description One for every date of the range, in order, also those with no entries */
+            days: components["schemas"]["IntakeDaySummary"][];
+        };
+        IntakeDaySummary: {
+            /** Format: date */
+            date: string;
+            /** @description The Daily goal in force on the date; left out before any goal */
+            goal?: components["schemas"]["IntakeMacros"];
+            /** @description Where the totals are against the goal ranges, within the tolerances as they are now; carbs have no range. Left out with the goal */
+            goalStatus?: components["schemas"]["IntakeGoalStatus"];
+            /** @description Whether any entry of the day lacks its calories, so that the totals are lower than what was eaten */
+            missingCalories: boolean;
+            /** @description Whether goal was set for this date alone, in place of the regular one */
+            oneDayGoal: boolean;
+            totals: components["schemas"]["IntakeMacros"];
         };
         IntakeEntry: {
             /**
@@ -3551,6 +3585,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ParsedIngredient"][] | null;
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-intake-days": {
+        parameters: {
+            query: {
+                /** @description The first date of the range, YYYY-MM-DD */
+                from: string;
+                /** @description The last date of the range, YYYY-MM-DD; at most 92 days, both ends counted */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeDayRange"];
                 };
             };
             /** @description Unprocessable Entity */

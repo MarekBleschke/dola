@@ -338,6 +338,7 @@ func Register(api huma.API, days *app.Days, goals *app.Goals) {
 		return dayResult(days.ClearDay(ctx, input.Date))
 	})
 
+	registerRanges(api, days)
 	registerRecipeEntries(api, days)
 	registerRecent(api, days)
 	registerIntakeCopies(api, days)

@@ -36,6 +36,12 @@ func (s *Entries) EntriesOn(ctx context.Context, date domain.Date) ([]domain.Ent
 	return s.read(ctx, "the entries of "+string(date), `e.date = ?`, `ORDER BY e.id`, date)
 }
 
+// EntriesBetween returns the entries of the dates from from to to in the order
+// they were added.
+func (s *Entries) EntriesBetween(ctx context.Context, from, to domain.Date) ([]domain.Entry, error) {
+	return s.read(ctx, fmt.Sprintf("the entries from %s to %s", from, to), `e.date BETWEEN ? AND ?`, `ORDER BY e.id`, from, to)
+}
+
 // Entry returns one entry of a date.
 func (s *Entries) Entry(ctx context.Context, date domain.Date, id domain.EntryID) (domain.Entry, error) {
 	entries, err := s.read(ctx, fmt.Sprintf("entry %d of %s", id, date), `e.date = ? AND e.id = ?`, `ORDER BY e.id`, date, id)

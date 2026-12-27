@@ -86,6 +86,9 @@ type RecipeReader interface {
 type EntryStore interface {
 	// EntriesOn returns a date's entries in the order they were added, never nil.
 	EntriesOn(ctx context.Context, date domain.Date) ([]domain.Entry, error)
+	// EntriesBetween returns the entries of every date from from to to, both
+	// included, in the order they were added, never nil.
+	EntriesBetween(ctx context.Context, from, to domain.Date) ([]domain.Entry, error)
 	// AddEntry stores a new entry under a new id. It returns ErrMealTypeNotFound
 	// if the storage refuses the meal type.
 	AddEntry(ctx context.Context, entry domain.Entry) (domain.Entry, error)

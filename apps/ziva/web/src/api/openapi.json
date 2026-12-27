@@ -1339,6 +1339,57 @@
         },
         "type": "object"
       },
+      "IntakeDayRange": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "description": "One for every date of the range, in order, also those with no entries",
+            "items": {
+              "$ref": "#/components/schemas/IntakeDaySummary"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "days"
+        ],
+        "type": "object"
+      },
+      "IntakeDaySummary": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "goal": {
+            "$ref": "#/components/schemas/IntakeMacros",
+            "description": "The Daily goal in force on the date; left out before any goal"
+          },
+          "goalStatus": {
+            "$ref": "#/components/schemas/IntakeGoalStatus",
+            "description": "Where the totals are against the goal ranges, within the tolerances as they are now; carbs have no range. Left out with the goal"
+          },
+          "missingCalories": {
+            "description": "Whether any entry of the day lacks its calories, so that the totals are lower than what was eaten",
+            "type": "boolean"
+          },
+          "oneDayGoal": {
+            "description": "Whether goal was set for this date alone, in place of the regular one",
+            "type": "boolean"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/IntakeMacros"
+          }
+        },
+        "required": [
+          "date",
+          "totals",
+          "oneDayGoal",
+          "missingCalories"
+        ],
+        "type": "object"
+      },
       "IntakeEntry": {
         "additionalProperties": false,
         "properties": {
@@ -4834,6 +4885,71 @@
         "summary": "Read pasted text as ingredients, one per line once list markers are removed, without storing them",
         "tags": [
           "mealprep"
+        ]
+      }
+    },
+    "/intake-days": {
+      "get": {
+        "operationId": "list-intake-days",
+        "parameters": [
+          {
+            "description": "The first date of the range, YYYY-MM-DD",
+            "explode": false,
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "description": "The first date of the range, YYYY-MM-DD",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The last date of the range, YYYY-MM-DD; at most 92 days, both ends counted",
+            "explode": false,
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "description": "The last date of the range, YYYY-MM-DD; at most 92 days, both ends counted",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeDayRange"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Read a range of intake days, one row per date: totals, goal and goal range status, without the entries",
+        "tags": [
+          "intake"
         ]
       }
     },

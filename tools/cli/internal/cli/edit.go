@@ -27,9 +27,11 @@ type edit struct {
 	save   Operation
 	// fields are the writable fields, as JSON input names them.
 	fields []string
-	// clearable are the fields that null clears, where the API wants them left
-	// out instead.
+	// clearable are the fields that null clears. null for any other field is
+	// refused: Ziva would take some of them as left out, and empty the field.
 	clearable []string
+	// empties is what empties a field instead, such as [] for a list.
+	empties map[string]string
 	// forSave turns the document that get returned into the one that save takes,
 	// without its revision.
 	forSave func(json.RawMessage) (map[string]json.RawMessage, error)
@@ -49,6 +51,12 @@ func runEdit(e edit) func(context.Context, *Call) (any, error) {
 		for field := range changes {
 			if !slices.Contains(e.fields, field) {
 				return nil, call.wrongInput(fmt.Sprintf("a %s has no field %q to edit; the fields are %s", e.record, field, strings.Join(e.fields, ", ")))
+			}
+		}
+		// In the fields' order, so that the same input always names the same one.
+		for _, field := range e.fields {
+			if string(changes[field]) == "null" && !slices.Contains(e.clearable, field) {
+				return nil, e.refusedNull(call, field)
 			}
 		}
 
@@ -77,6 +85,7 @@ func runEdit(e edit) func(context.Context, *Call) (any, error) {
 		for field, value := range changes {
 			document[field] = value
 		}
+		// Ziva clears a field that is left out, and doesn't take null for every one.
 		for _, field := range e.clearable {
 			if string(document[field]) == "null" {
 				delete(document, field)
@@ -89,6 +98,16 @@ func runEdit(e edit) func(context.Context, *Call) (any, error) {
 		}
 		return saved, err
 	}
+}
+
+func (e edit) refusedNull(call *Call, field string) *Error {
+	instead := "send its new value"
+	if empty, ok := e.empties[field]; ok {
+		instead = fmt.Sprintf("send %s to empty it", empty)
+	}
+	return wrongUsage(call.command,
+		fmt.Sprintf("null does not clear a %s's %s; nothing was saved", e.record, field),
+		fmt.Sprintf("Leave %s out to keep it, or %s.", field, instead))
 }
 
 // conflict refuses an edit of an old revision. current is 0 when the record

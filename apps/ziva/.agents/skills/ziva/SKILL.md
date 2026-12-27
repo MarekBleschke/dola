@@ -22,6 +22,7 @@ Read the file for the area you work in:
 
 - **Name records by ID.** Find the ID with a list or search command. When more than one record could be the one the user means, ask, giving names and IDs.
 - **A clear request authorizes the save.** Ask first when the record, the change or a needed value is unclear.
+- **In an edit, leave out what you don't change.** Don't send `null` for "no value": an edit refuses it, except for the fields that its `--help` says `null` clears. Empty a list with `[]` and a recipe's description with `""`.
 - **Always ask the owner before deleting.** (Removing one grocery item, one intake entry, one plan meal, a plan day without meals or the goal of one date needs no confirmation when the user asked for it.) Run the delete command with `--dry-run`, tell them the record's name and ID and what `effects` says it affects, and add `--yes` only once they agree. A request to delete doesn't skip this: they may not know the effects.
 - **Verify each save.** Read the record again by its ID, compare it with what you sent, and report its name, ID and the verified result in the requesting chat.
 - **Verify each delete.** Reading the record again must answer `not_found`.

@@ -40,7 +40,7 @@ const planInput = `Fields:
 
 A given days replaces every day of the plan. Send back the id of each day and
 meal you keep, on whichever day it is now: one without an id is new, and one left
-out is deleted. [] clears days and cookOrder.`
+out is deleted. null is refused for name, days and cookOrder: [] empties a list.`
 
 var planID = Param{Name: "id", Kind: PlanID, Help: "The plan's ID from plans list, or current"}
 
@@ -124,6 +124,7 @@ var planCommands = []Command{
 		Run: runEdit(edit{
 			record: "plan", get: getPlan, save: savePlan,
 			fields: planFields, forSave: planForSave,
+			empties: map[string]string{"days": "[]", "cookOrder": "[]"},
 		}),
 	},
 	{

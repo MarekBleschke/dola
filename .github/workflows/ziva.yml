@@ -97,6 +97,5 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: python3 tools/containers/test.py
-      - run: python3 tools/containers/update_test.py
-      - run: python3 tools/containers/preview_test.py
+      - run: >-
+          python3 ../../packages/update/side_by_side.py "python3 tools/containers/test.py" "python3 tools/containers/update_test.py volume" "python3 tools/containers/update_test.py folder" "python3 tools/containers/preview_test.py"

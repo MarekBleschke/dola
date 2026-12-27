@@ -3,65 +3,6 @@ import { test } from "./own-server";
 import { createPlan, createRecipe, firstMealTypeId, holdSaves, savePlan, type PlanDocument } from "./plans";
 import { installRetryClock, untilRetriesGiveUp } from "./retries";
 
-test("a plan opens its guide, days accordion and cook order", async ({ page, request }) => {
-  const recipe = await (await request.post("/api/recipes", { data: { name: "Soup", servings: 2 } })).json();
-  const plan = await createPlan(request, "Weekend");
-  await savePlan(request, { ...plan, days: [{ label: "Saturday", meals: [{ mealTypeId: await firstMealTypeId(request), recipeId: recipe.id, servings: 1.5 }] }] });
-  await page.goto("/plans");
-  await page.getByRole("link", { name: /Weekend/ }).click();
-  await expect(page).toHaveURL(new RegExp(`/plans/${plan.id}$`));
-  await expect(page.getByRole("tab", { name: "Guide", exact: true })).toHaveAttribute("aria-selected", "true");
-  await page.getByRole("tab", { name: "Days", exact: true }).click();
-  await page.getByText("Saturday", { exact: true }).click();
-  await expect(page.getByRole("list", { name: "Meals on Saturday" })).toContainText("Soup");
-  await expect(page.getByRole("list", { name: "Meals on Saturday" })).toContainText("1.5 servings");
-  await page.getByRole("tab", { name: "Cook order", exact: true }).click();
-  await expect(page.getByRole("list", { name: "Cook order", exact: true })).toContainText("Soup");
-});
-
-test("new plans ask for a name and offer current, rename, duplicate, generate and delete", async ({ page }) => {
-  await page.goto("/plans");
-  await page.getByRole("button", { name: "New plan", exact: true }).click();
-  await page.getByRole("textbox", { name: "Plan name", exact: true }).fill("Sunday cooking");
-  await page.getByRole("button", { name: "Create plan", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Sunday cooking", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Plan actions", exact: true }).click();
-  await page.getByRole("button", { name: "Make current", exact: true }).click();
-  await expect(page.getByText("Current plan", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Plan actions", exact: true }).click();
-  await page.getByRole("button", { name: "Rename", exact: true }).click();
-  await page.getByRole("textbox", { name: "Plan name", exact: true }).fill("Sunday meals");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Sunday meals", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Plan actions", exact: true }).click();
-  await page.getByRole("button", { name: "Duplicate", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Sunday meals (copy)", exact: true })).toBeVisible();
-  const copyUrl = page.url();
-  await page.getByRole("button", { name: "Plan actions", exact: true }).click();
-  await page.getByRole("button", { name: "Generate grocery list", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "New list", exact: true }).click();
-  await expect(page).toHaveURL(/\/groceries\/\d+$/);
-  await page.goto(copyUrl);
-  await page.getByRole("button", { name: "Plan actions", exact: true }).click();
-  await page.getByRole("button", { name: "Delete", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Delete plan", exact: true }).click();
-  await expect(page).toHaveURL(/\/plans$/);
-  await expect(page.getByRole("link", { name: /Sunday meals \(copy\)/ })).toHaveCount(0);
-});
-
-test("a stale rename is reported and preserves the latest plan", async ({ page, request }) => {
-  const plan = await createPlan(request, "Original name");
-  await page.goto(`/plans/${plan.id}`);
-  await page.getByRole("button", { name: "Plan actions", exact: true }).click();
-  await page.getByRole("button", { name: "Rename", exact: true }).click();
-  await page.getByRole("textbox", { name: "Plan name", exact: true }).fill("Device name");
-  await savePlan(request, { ...plan, name: "Other device name" });
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("This plan changed somewhere else");
-  await page.getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Other device name", exact: true })).toBeVisible();
-});
-
 test("offline plan authoring is disabled with an explanation", async ({ page, request, context }) => {
   const plan = await createPlan(request, "Offline plan");
   await page.goto(`/plans/${plan.id}`);

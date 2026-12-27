@@ -7,7 +7,7 @@ const screens = [
   { label: "Opłaty", query: "&widok=oplaty", title: "Opłaty miesięczne" },
 ];
 
-test("the menu opens every screen, and the address opens it again", async ({ page }) => {
+test("the menu opens every screen, and the address opens it again", { tag: "@desktop" }, async ({ page }) => {
   await page.goto("/?miesiac=2051-03&widok=salda");
   const menu = page.getByRole("navigation", { name: "Widok" });
   for (const { label, query, title } of screens) {

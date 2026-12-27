@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import { violations } from "./axe";
 import { expect, type Page } from "@playwright/test";
 import { test } from "./own-server";
 import { createPlan, firstMealTypeId, savePlan } from "./plans";
@@ -139,14 +139,14 @@ test.describe("device", () => {
     const label = page.getByText(/^Version \S+/);
     await expect(label).toBeVisible();
     await expect(label).toHaveText(`Version ${version}`);
-    expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze()).violations).toEqual([]);
+    expect(await violations(page, undefined, { runOnly: ["wcag2a", "wcag2aa"] })).toEqual([]);
   });
 
   test("names the server's other version and promises the update", async ({ page }) => {
     await page.route("**/api/version", (route) => route.fulfill({ json: { version: "v9.9.9-other" } }));
     await page.goto("/");
     await expect(page.getByText(/^Version \S+ · Server runs v9\.9\.9-other\. Will update automatically\.$/)).toBeVisible();
-    expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze()).violations).toEqual([]);
+    expect(await violations(page, undefined, { runOnly: ["wcag2a", "wcag2aa"] })).toEqual([]);
   });
 
   test("shows only its own version when the server can't be asked", async ({ page }) => {

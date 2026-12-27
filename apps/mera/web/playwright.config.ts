@@ -16,10 +16,15 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   // GitHub's slow machines fail tests at random. Locally a failure always shows.
   retries: process.env.CI ? 2 : 0,
+  // Half of the processors, the default, leaves the rest idle: a test mostly waits.
+  workers: "100%",
   use: { baseURL: url },
+  // Every test runs at phone size. The screens hardly differ on a computer, so there only
+  // the tests with a tag run: @desktop is for what a mouse could change and for each
+  // screen's main use, and @desktop-only for what the phone doesn't run at all.
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
-    { name: "phone", use: { ...devices["iPhone 13"], defaultBrowserType: "chromium" } },
+    { name: "desktop", grep: /@desktop/, use: { ...devices["Desktop Chrome"] } },
+    { name: "phone", grepInvert: /@desktop-only/, use: { ...devices["iPhone 13"], defaultBrowserType: "chromium" } },
   ],
   webServer: {
     cwd: fileURLToPath(new URL("..", import.meta.url)),

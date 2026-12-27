@@ -1,15 +1,12 @@
 # The apps' builds use this folder as the context named packages. They need only
 # the Go code and the UI library's source, without its catalogue or tests.
 **
-!database/
 !database/go.mod
 !database/go.sum
 !database/*.go
-!backend/
 !backend/go.mod
 !backend/go.sum
 !backend/**/*.go
-!ui/
 !ui/package.json
 !ui/src/
 !ui/src/**

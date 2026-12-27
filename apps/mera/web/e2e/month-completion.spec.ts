@@ -5,8 +5,7 @@ import { expect, test } from "@playwright/test";
 // go one after the other, and each reopens its month.
 test.describe.configure({ mode: "serial" });
 
-test("reviews a skarbonka shortage before closing the month", async ({ page, request }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop");
+test("reviews a skarbonka shortage before closing the month", { tag: "@desktop-only" }, async ({ page, request }) => {
   const month = "2024-01";
   const run = crypto.randomUUID().slice(0, 8);
   const items = [
@@ -49,8 +48,7 @@ test("reviews a skarbonka shortage before closing the month", async ({ page, req
   }
 });
 
-test("finishes months in order, and reopens the latest one to correct a balance", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop");
+test("finishes months in order, and reopens the latest one to correct a balance", { tag: "@desktop-only" }, async ({ page }) => {
   const run = crypto.randomUUID().slice(0, 8);
   const name = `Portfel ${run}`;
   const item = `/api/snapshot-items/cash-${run}`;

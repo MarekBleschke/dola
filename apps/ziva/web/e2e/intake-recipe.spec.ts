@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import { violations } from "./axe";
 import { expect, type Page } from "@playwright/test";
 import { test } from "./own-server";
 
@@ -37,7 +37,7 @@ test("a recipe entry copies its recipe: its servings change from that copy, and 
   await expect(add.getByLabel("Servings")).toHaveValue("1");
   await add.getByLabel("Servings").fill("1,5");
   await expect(add.getByRole("status")).toHaveText("750 kcal · P 45 · F 30 · C 60");
-  expect((await new AxeBuilder({ page }).include("[role=dialog]").analyze()).violations).toEqual([]);
+  expect(await violations(page, "[role=dialog]")).toEqual([]);
   await add.getByRole("button", { name: "Add entry" }).click();
   await expect(add).toBeHidden();
 
@@ -113,7 +113,7 @@ test("a recipe with unknown macros adds nothing and warns, until its kcal are ty
   await expect(edit.getByLabel("Name")).toHaveValue("Grandma's soup");
   await edit.getByLabel("Calories (kcal)").fill("420");
   await edit.getByLabel("Protein (g)").fill("15");
-  expect((await new AxeBuilder({ page }).include("[role=dialog]").analyze()).violations).toEqual([]);
+  expect(await violations(page, "[role=dialog]")).toEqual([]);
   await edit.getByRole("button", { name: "Save entry" }).click();
   await expect(edit).toBeHidden();
 

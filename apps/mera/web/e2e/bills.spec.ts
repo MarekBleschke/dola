@@ -29,7 +29,7 @@ async function choose(page: Page, label: string, option: string) {
   await page.getByRole("option", { name: option, exact: true }).click();
 }
 
-test("adds opłaty due in the month or later, and deletes them", async ({ page }, testInfo) => {
+test("adds opłaty due in the month or later, and deletes them", { tag: "@desktop" }, async ({ page }, testInfo) => {
   const id = tag(testInfo);
   const water = `Woda ${id}`;
   const service = `Serwis ${id}`;
@@ -231,7 +231,7 @@ test.describe("reorder", () => {
     });
   }
 
-  test("drags an opłata with the mouse and moves another from its grip, and the order survives a reload", async ({ page }, testInfo) => {
+  test("drags an opłata with the mouse and moves another from its grip, and the order survives a reload", { tag: "@desktop-only" }, async ({ page }, testInfo) => {
     const id = tag(testInfo);
     const names = ["A", "B", "C"].map((name) => `${name} ${id}`);
     for (const name of names) await addBill(page, name);

@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import { violations } from "./axe";
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { test } from "./own-server";
 
@@ -36,7 +36,7 @@ test("a past day is copied onto today, after what is there", async ({ page, requ
   await expect(sheet.getByText("2 entries from Friday, December 4, 2026.")).toBeVisible();
   await expect(sheet.getByLabel("Onto date")).toHaveValue("2026-12-05");
   await expect(sheet.getByText("Added to what's already on Saturday, December 5, 2026.")).toBeVisible();
-  expect((await new AxeBuilder({ page }).include("[role=dialog]").analyze()).violations).toEqual([]);
+  expect(await violations(page, "[role=dialog]")).toEqual([]);
 
   // A day can't go onto itself.
   await sheet.getByLabel("Onto date").fill("2026-12-04");

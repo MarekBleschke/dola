@@ -29,8 +29,7 @@ async function order(page: Page, names: string[], section: string) {
   return shown.filter((name) => names.includes(name));
 }
 
-test("holds and drags a row to a new place and keeps the order after a reload", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop");
+test("holds and drags a row to a new place and keeps the order after a reload", { tag: "@desktop-only" }, async ({ page }) => {
   const month = "2071-01";
   const names = ["A", "B", "C"].map((letter) => `${letter} zmienna ${run}`);
   await addEntries(page, month, "variable", names);
@@ -68,8 +67,7 @@ test("holds and drags a row to a new place and keeps the order after a reload", 
   await expect.poll(() => order(page, names, "Wydatki")).toEqual(moved);
 });
 
-test("moves a row from its grip with the keyboard", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop");
+test("moves a row from its grip with the keyboard", { tag: "@desktop-only" }, async ({ page }) => {
   const month = "2071-02";
   const [d, e, f] = [`D stała ${run}`, `E stała ${run}`, `F stała ${run}`] as const;
   const names = [d, e, f];
@@ -90,8 +88,7 @@ test("moves a row from its grip with the keyboard", async ({ page }, testInfo) =
   await expect.poll(() => order(page, names, "Wydatki")).toEqual([e, f, d]);
 });
 
-test("a finished month has no grips", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop");
+test("a finished month has no grips", { tag: "@desktop-only" }, async ({ page }) => {
   const month = "2071-03";
   const names = ["G", "H"].map((letter) => `${letter} zamknięta ${run}`);
   await addEntries(page, month, "fixed", names);

@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import { violations } from "./axe";
 import { expect, type Page } from "@playwright/test";
 import { test } from "./own-server";
 
@@ -62,7 +62,7 @@ test("rows show their kcal as typed or why they don't count, and swap by search 
   await row(page, 0).getByLabel("Amount", { exact: true }).fill("250");
   await row(page, 0).getByRole("button", { name: "Oats is per 100 g and has no portion called ml, so this ingredient isn't counted." }).click();
   await swap(page, "oats").getByLabel("Search foods").fill("mleko");
-  expect((await new AxeBuilder({ page }).include("[role=dialog]").analyze()).violations).toEqual([]);
+  expect(await violations(page, "[role=dialog]")).toEqual([]);
   await swap(page, "oats").getByRole("list", { name: "Catalog products" }).getByRole("button", { name: /Mleko łaciate/ }).click();
   await expect(swap(page, "oats")).toBeHidden();
 

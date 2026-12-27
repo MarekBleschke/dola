@@ -86,8 +86,9 @@ function GoalForm({ versions, day, today, offlineReason, onClose }: SheetProps &
     },
     onMutate: () => setProblems({}),
     onSuccess: async () => {
-      // A regular goal changes every day from today on, so every day read is stale.
-      await client.invalidateQueries({ queryKey: intakeDaysKey });
+      // A regular goal changes every day from today on, so every day read is stale. The
+      // goals are read again too, or this sheet opened again at once would start from the old ones.
+      await Promise.all([client.invalidateQueries({ queryKey: intakeDaysKey }), client.invalidateQueries({ queryKey: dailyGoalsKey })]);
       onClose();
     },
     onError: (error) => setProblems(Object.fromEntries((error.errors ?? []).map(({ location, message }) => [location ?? "", message ?? ""]))),

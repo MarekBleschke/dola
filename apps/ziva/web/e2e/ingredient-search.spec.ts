@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import { violations } from "./axe";
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { test } from "./own-server";
 
@@ -58,7 +58,7 @@ test("search and scan add rows named after a Food or a Catalog product, ready fo
   // A Food per 100 ml, by search.
   await sheet.getByRole("button", { name: "Add ingredient" }).click();
   await search(page).getByLabel("Search foods").fill("mleko");
-  expect((await new AxeBuilder({ page }).include("[role=dialog]").analyze()).violations).toEqual([]);
+  expect(await violations(page, "[role=dialog]")).toEqual([]);
   await search(page).getByRole("list", { name: "Foods" }).getByRole("button", { name: /^Mleko 2%/ }).click();
   await expect(search(page)).toBeHidden();
   await expect(sheet.getByLabel("Ingredient name")).toHaveValue("Mleko 2%");
@@ -124,7 +124,7 @@ test("a basic food's portions count in a recipe", async ({ page, request }) => {
   await expect(portions).toHaveText(["szt", "duża szt"]);
   await portions.filter({ hasText: "duża" }).click();
   await expect(sheet.getByLabel("Unit")).toHaveValue("duża szt");
-  expect((await new AxeBuilder({ page }).include("[role=dialog]").analyze()).violations).toEqual([]);
+  expect(await violations(page, "[role=dialog]")).toEqual([]);
   await sheet.getByRole("button", { name: "Save", exact: true }).click();
   await expect(sheet).toBeHidden();
   await expect(page.getByText("1 of 1 ingredients counted")).toBeVisible();

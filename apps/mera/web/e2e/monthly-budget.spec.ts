@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { fieldOf, rowOf, valueOf } from "./budget-page";
 
-test("records a PLN amount and keeps it through reload and month changes", async ({ page }, testInfo) => {
+test("records a PLN amount and keeps it through reload and month changes", { tag: "@desktop" }, async ({ page }, testInfo) => {
   const year = testInfo.project.name === "phone" ? "2032" : "2031";
   await page.goto("/");
   const trigger = page.getByRole("button", { name: /^Wybierz miesiąc,/ });

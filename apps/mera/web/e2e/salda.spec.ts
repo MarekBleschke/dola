@@ -5,6 +5,8 @@ import type { Snapshot } from "../src/snapshot/api";
 // Salda on answers of the tests' own, for what is hard to reach in a real Mera: late
 // answers, refused saves and rare states of a month.
 test.use({ serviceWorkers: "block" });
+// Every answer is a test's own, so the tests can run side by side.
+test.describe.configure({ mode: "parallel" });
 
 type Entry = NonNullable<Snapshot["entries"]>[number];
 type Transaction = Entry["transactions"][number];

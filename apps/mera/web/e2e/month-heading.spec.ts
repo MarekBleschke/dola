@@ -4,6 +4,8 @@ import type { Page, Route } from "@playwright/test";
 // The month picker, the lock and the messages above Budżet and Salda. Mera's answers are
 // the tests' own, so no month is really finished.
 test.use({ serviceWorkers: "block" });
+// Every answer is a test's own, so the tests can run side by side.
+test.describe.configure({ mode: "parallel" });
 
 const trigger = (page: Page) => page.getByRole("button", { name: /^Wybierz miesiąc,/ });
 const calendar = (page: Page) => page.getByRole("dialog", { name: "Wybierz miesiąc" });
@@ -33,7 +35,7 @@ async function open(page: Page, address: string, change?: (route: Route, body: {
   return { state, reads };
 }
 
-test("the picker opens another month of a typed year, and returns the focus", async ({ page }) => {
+test("the picker opens another month of a typed year, and returns the focus", { tag: "@desktop" }, async ({ page }) => {
   const { reads } = await open(page, salda);
   await expect(trigger(page)).toHaveText(/Maj 2045$/);
   await trigger(page).click();

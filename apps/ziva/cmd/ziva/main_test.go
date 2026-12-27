@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -18,16 +19,38 @@ import (
 
 const versionVar = "github.com/MarekBleschke/dola/apps/ziva/internal/command.version"
 
-// build compiles the real binary, because signals, exit codes and the injected
-// version only exist there. It builds without cgo, as ziva must.
-func build(t *testing.T) string {
-	t.Helper()
-	binary := filepath.Join(t.TempDir(), "ziva")
+// buildFolder holds the binary, once a test has asked for it.
+var buildFolder string
+
+func TestMain(m *testing.M) {
+	code := m.Run()
+	_ = os.RemoveAll(buildFolder)
+	os.Exit(code)
+}
+
+// compiled is the real binary, because signals, exit codes and the injected version only
+// exist there. Every test runs the same one. It is built without cgo, as ziva must.
+var compiled = sync.OnceValues(func() (string, error) {
+	folder, err := os.MkdirTemp("", "ziva-test-")
+	if err != nil {
+		return "", err
+	}
+	buildFolder = folder
+	binary := filepath.Join(folder, "ziva")
 	ldflags := fmt.Sprintf("-X %s=1.2.3-test", versionVar)
 	compile := exec.Command("go", "build", "-ldflags", ldflags, "-o", binary, ".")
 	compile.Env = append(os.Environ(), "CGO_ENABLED=0")
 	if out, err := compile.CombinedOutput(); err != nil {
-		t.Fatalf("building ziva: %v\n%s", err, out)
+		return "", fmt.Errorf("building ziva: %w\n%s", err, out)
+	}
+	return binary, nil
+})
+
+func build(t *testing.T) string {
+	t.Helper()
+	binary, err := compiled()
+	if err != nil {
+		t.Fatal(err)
 	}
 	return binary
 }

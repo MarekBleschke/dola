@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import { violations } from "./axe";
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { createPlan, savePlan } from "./plans";
 import { test } from "./own-server";
@@ -65,7 +65,7 @@ test("one plan day is copied onto a chosen date, as entries that show the plan's
   await page.getByRole("option", { name: "Day 2 · Tue" }).click();
   await expect(sheet.getByLabel("Onto date")).toHaveValue("2026-12-05");
   await sheet.getByLabel("Onto date").fill("2026-12-06");
-  expect((await new AxeBuilder({ page }).include("[role=dialog]").analyze()).violations).toEqual([]);
+  expect(await violations(page, "[role=dialog]")).toEqual([]);
   await sheet.getByRole("button", { name: "Add day" }).click();
   await expect(sheet).toBeHidden();
 

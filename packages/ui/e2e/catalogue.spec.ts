@@ -1,5 +1,5 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { looks, violations } from "./axe";
 
 // The approved values.
 const shared = {
@@ -39,23 +39,22 @@ async function screenAddresses(page: Page) {
   return addresses;
 }
 
-for (const app of ["ziva", "mera"] as const) {
-  for (const theme of ["light", "dark"] as const) {
-    test(`${app} in ${theme} has the approved colours and is accessible`, async ({ page }) => {
-      // The system asks for the opposite, so the switch has to win.
-      await page.emulateMedia({ colorScheme: theme === "light" ? "dark" : "light" });
-      await page.goto(`/?app=${app}&theme=${theme}`);
-      expect(await shownColours(page)).toEqual({ ...shared[theme], ...main[app][theme] });
-      // A screen in a frame is a page of its own, so it is checked as one.
-      expect((await new AxeBuilder({ page }).exclude("iframe").analyze()).violations).toEqual([]);
-      for (const address of await screenAddresses(page)) {
-        await page.goto(address);
-        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-        await expect(page.getByRole("main")).toBeVisible();
-        expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-      }
-    });
-  }
+for (const look of looks) {
+  const { app, theme } = look;
+  test(`${app} in ${theme} has the approved colours and is accessible`, async ({ page }) => {
+    // The system asks for the opposite, so the switch has to win.
+    await page.emulateMedia({ colorScheme: theme === "light" ? "dark" : "light" });
+    await page.goto(`/?app=${app}&theme=${theme}`);
+    expect(await shownColours(page)).toEqual({ ...shared[theme], ...main[app][theme] });
+    // A screen in a frame is a page of its own, so it is checked as one.
+    expect(await violations(page, look)).toEqual([]);
+    for (const address of await screenAddresses(page)) {
+      await page.goto(address);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await expect(page.getByRole("main")).toBeVisible();
+      expect(await violations(page, look)).toEqual([]);
+    }
+  });
 }
 
 test("the system theme follows the device", async ({ page }) => {

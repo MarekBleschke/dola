@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import { violations } from "./axe";
 import { expect, type Page } from "@playwright/test";
 import { test } from "./own-server";
 
@@ -27,7 +27,7 @@ test("the Food library creates, edits, searches and deletes Foods on the device"
   await create.getByRole("button", { name: "Add portion" }).click();
   await create.getByLabel("Portion 1 name").fill("łyżka");
   await create.getByLabel("Portion 1 amount (g)").fill("10");
-  expect((await new AxeBuilder({ page }).include("[role=dialog]").analyze()).violations).toEqual([]);
+  expect(await violations(page, "[role=dialog]")).toEqual([]);
   await create.getByRole("button", { name: "Create food" }).click();
   await expect(create).toBeHidden();
   const list = page.getByRole("list", { name: "Foods" });
@@ -105,7 +105,7 @@ test.describe("with a Catalog", () => {
     await expect(page.getByRole("list", { name: "Catalog products" })).toHaveCount(0);
     await expect(page.getByText("From the Catalog")).toHaveCount(0);
     await expect(page.getByText("No Catalog is installed", { exact: false })).toHaveCount(0);
-    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    expect(await violations(page)).toEqual([]);
   });
 
   test("the Food library says which Foods came from the Catalog", async ({ page, request }) => {

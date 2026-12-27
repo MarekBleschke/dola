@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -28,7 +29,54 @@ type Recipe struct {
 	Revision int64 `json:"revision"`
 }
 
-// StartZiva builds Ziva, migrates a temporary database and starts the server
+// binaries are the two programs the tests run. Every test uses the same ones, as
+// building them takes longer than the tests themselves.
+type binaries struct {
+	ziva, cli string
+	err       error
+}
+
+// buildFolder holds the binaries, once a test has asked for them.
+var buildFolder string
+
+var buildOnce = sync.OnceValue(func() binaries {
+	folder, err := os.MkdirTemp("", "ziva-cli-test-")
+	if err != nil {
+		return binaries{err: err}
+	}
+	buildFolder = folder
+	result := binaries{ziva: filepath.Join(folder, "ziva"), cli: filepath.Join(folder, "ziva-cli")}
+	for _, program := range []struct{ module, command, binary string }{
+		{filepath.Join("apps", "ziva"), "./cmd/ziva", result.ziva},
+		{filepath.Join("tools", "cli"), "./cmd/ziva-cli", result.cli},
+	} {
+		build := exec.Command("go", "build", "-o", program.binary, program.command)
+		build.Dir = filepath.Join(repositoryRoot(), program.module)
+		if output, err := build.CombinedOutput(); err != nil {
+			result.err = fmt.Errorf("building %s: %w\n%s", program.command, err, output)
+			break
+		}
+	}
+	return result
+})
+
+func built(t *testing.T) binaries {
+	t.Helper()
+	result := buildOnce()
+	if result.err != nil {
+		t.Fatal(result.err)
+	}
+	return result
+}
+
+// Main runs a package's tests and then deletes the binaries they shared.
+func Main(m *testing.M) {
+	code := m.Run()
+	_ = os.RemoveAll(buildFolder)
+	os.Exit(code)
+}
+
+// StartZiva migrates a temporary database and starts the server
 // on a loopback port allocated by the operating system. Cleanup interrupts
 // the server and removes its temporary database with the test directory.
 func StartZiva(t *testing.T) *Ziva {
@@ -47,14 +95,8 @@ func StartZivaWithCatalog(t *testing.T, catalogPath string) *Ziva {
 
 func startZiva(t *testing.T, catalogPath string) *Ziva {
 	t.Helper()
-	appDir := filepath.Join(repositoryRoot(), "apps", "ziva")
 	temporary := t.TempDir()
-	binary := filepath.Join(temporary, "ziva")
-	build := exec.Command("go", "build", "-o", binary, "./cmd/ziva")
-	build.Dir = appDir
-	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("building disposable Ziva server: %v\n%s", err, output)
-	}
+	binary := built(t).ziva
 
 	database := filepath.Join(temporary, "ziva.db")
 	catalog := filepath.Join(temporary, "catalog.sqlite")
@@ -120,7 +162,7 @@ func startZiva(t *testing.T, catalogPath string) *Ziva {
 }
 
 // CatalogFixture creates the small Catalog used by Ziva's adapter tests from
-// the committed SQL fixture. The sqlite3 executable is needed to load it.
+// the committed SQL fixture. Python loads it, as this module has no SQLite driver.
 func CatalogFixture(t *testing.T) string {
 	t.Helper()
 	schema, err := os.ReadFile(filepath.Join(repositoryRoot(), "apps", "ziva", "internal", "mealprep", "catalog", "testdata", "catalog.sql"))
@@ -128,26 +170,19 @@ func CatalogFixture(t *testing.T) string {
 		t.Fatalf("reading Catalog fixture: %v", err)
 	}
 	path := filepath.Join(t.TempDir(), "catalog.sqlite")
-	load := exec.Command("sqlite3", path)
+	load := exec.Command("python3", "-c", "import sqlite3, sys; sqlite3.connect(sys.argv[1]).executescript(sys.stdin.read())", path)
 	load.Stdin = bytes.NewReader(schema)
 	if output, err := load.CombinedOutput(); err != nil {
-		t.Fatalf("loading Catalog fixture with sqlite3: %v\n%s", err, output)
+		t.Fatalf("loading Catalog fixture: %v\n%s", err, output)
 	}
 	return path
 }
 
-// BuildCLI builds the normal ziva-cli executable entry point for integration
-// tests to invoke as an agent would.
+// BuildCLI returns the normal ziva-cli executable for integration tests to invoke
+// as an agent would.
 func BuildCLI(t *testing.T) string {
 	t.Helper()
-	moduleDir := filepath.Join(repositoryRoot(), "tools", "cli")
-	binary := filepath.Join(t.TempDir(), "ziva-cli")
-	build := exec.Command("go", "build", "-o", binary, "./cmd/ziva-cli")
-	build.Dir = moduleDir
-	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("building ziva-cli: %v\n%s", err, output)
-	}
-	return binary
+	return built(t).cli
 }
 
 // RunCLI invokes the built command with ZIVA_BASE_URL set to a disposable

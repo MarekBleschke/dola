@@ -11,7 +11,6 @@ import (
 
 	"github.com/MarekBleschke/dola/apps/ziva/internal/mealprep/app"
 	"github.com/MarekBleschke/dola/apps/ziva/internal/mealprep/domain"
-	"github.com/MarekBleschke/dola/packages/database"
 )
 
 // timeLayout matches the default of mealprep_plans.updated_at.
@@ -30,7 +29,7 @@ func NewPlans(db *sql.DB) *Plans {
 // ListPlans returns every plan document, never nil.
 func (s *Plans) ListPlans(ctx context.Context) ([]app.Plan, error) {
 	plans := []app.Plan{}
-	err := s.inTx(ctx, func(tx *sql.Tx) error {
+	err := inReadTransaction(ctx, s.db, func(tx *sql.Tx) error {
 		ids, err := planIDs(ctx, tx)
 		if err != nil {
 			return err
@@ -53,7 +52,7 @@ func (s *Plans) ListPlans(ctx context.Context) ([]app.Plan, error) {
 // GetPlan returns one plan document, or app.ErrPlanNotFound.
 func (s *Plans) GetPlan(ctx context.Context, id int64) (app.Plan, error) {
 	var plan app.Plan
-	err := s.inTx(ctx, func(tx *sql.Tx) (err error) {
+	err := inReadTransaction(ctx, s.db, func(tx *sql.Tx) (err error) {
 		plan, err = readPlan(ctx, tx, id)
 		return err
 	})
@@ -66,7 +65,7 @@ func (s *Plans) GetPlan(ctx context.Context, id int64) (app.Plan, error) {
 // CreatePlan stores a plan with no days, at revision 1.
 func (s *Plans) CreatePlan(ctx context.Context, name string, at time.Time) (app.Plan, error) {
 	var plan app.Plan
-	err := s.inTx(ctx, func(tx *sql.Tx) error {
+	err := inTransaction(ctx, s.db, func(tx *sql.Tx) error {
 		result, err := tx.ExecContext(ctx,
 			`INSERT INTO mealprep_plans (name, updated_at) VALUES (?, ?)`, name, formatTime(at))
 		if err != nil {
@@ -90,7 +89,7 @@ func (s *Plans) CreatePlan(ctx context.Context, name string, at time.Time) (app.
 // half-filled plan behind.
 func (s *Plans) AddPlan(ctx context.Context, plan app.Plan) (app.Plan, error) {
 	var added app.Plan
-	err := s.inTx(ctx, func(tx *sql.Tx) error {
+	err := inTransaction(ctx, s.db, func(tx *sql.Tx) error {
 		result, err := tx.ExecContext(ctx,
 			`INSERT INTO mealprep_plans (name, updated_at) VALUES (?, ?)`, plan.Name, formatTime(plan.UpdatedAt))
 		if err != nil {
@@ -116,7 +115,7 @@ func (s *Plans) AddPlan(ctx context.Context, plan app.Plan) (app.Plan, error) {
 // plan.Revision. Checking that in the same write leaves no gap for another save.
 func (s *Plans) SavePlan(ctx context.Context, plan app.Plan) (app.Plan, error) {
 	var saved app.Plan
-	err := s.inTx(ctx, func(tx *sql.Tx) error {
+	err := inTransaction(ctx, s.db, func(tx *sql.Tx) error {
 		if err := bumpRevision(ctx, tx, &plan); err != nil {
 			return err
 		}
@@ -166,7 +165,7 @@ func (s *Plans) CurrentPlan(ctx context.Context) (*int64, error) {
 // is nil. The old mark goes first, because the unique index allows only one, and
 // comes back with the rollback when id is unknown.
 func (s *Plans) SetCurrentPlan(ctx context.Context, id *int64) error {
-	err := s.inTx(ctx, func(tx *sql.Tx) error {
+	err := inTransaction(ctx, s.db, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `UPDATE mealprep_plans SET is_current = 0 WHERE is_current = 1`); err != nil {
 			return err
 		}
@@ -196,7 +195,7 @@ func (s *Plans) SetCurrentPlan(ctx context.Context, id *int64) error {
 // which no plan needs. It is never nil.
 func (s *Plans) RecipesByID(ctx context.Context, ids []domain.RecipeID) ([]domain.Recipe, error) {
 	recipes := []domain.Recipe{}
-	err := s.inTx(ctx, func(tx *sql.Tx) error {
+	err := inReadTransaction(ctx, s.db, func(tx *sql.Tx) error {
 		list, err := json.Marshal(ids)
 		if err != nil {
 			return err
@@ -210,23 +209,6 @@ func (s *Plans) RecipesByID(ctx context.Context, ids []domain.RecipeID) ([]domai
 		return nil, fmt.Errorf("reading recipes: %w", err)
 	}
 	return recipes, nil
-}
-
-// inTx runs work in one transaction, so that it sees a single version of a plan:
-// the one ctx carries, such as a request key's, or one of its own.
-func (s *Plans) inTx(ctx context.Context, work func(tx *sql.Tx) error) error {
-	if tx, joined := database.TxFrom(ctx); joined {
-		return work(tx)
-	}
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }()
-	if err := work(tx); err != nil {
-		return err
-	}
-	return tx.Commit()
 }
 
 func bumpRevision(ctx context.Context, tx *sql.Tx, plan *app.Plan) error {

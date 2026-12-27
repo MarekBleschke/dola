@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"time"
 
+	platform "github.com/MarekBleschke/dola/apps/ziva/internal/platform/database"
 	"github.com/MarekBleschke/dola/apps/ziva/internal/platform/requestkeys"
 	"github.com/MarekBleschke/dola/packages/database"
 )
@@ -25,26 +26,10 @@ func New(db *sql.DB) *Store {
 	return &Store{db: db}
 }
 
-// InTransaction runs work in a transaction that its context carries as
-// database.WithTx does, or joins the one ctx carries already.
+// InTransaction runs work in a transaction as the platform's InTransaction does. A
+// request with the same key waits there until this one has saved its key.
 func (s *Store) InTransaction(ctx context.Context, work func(ctx context.Context) error) error {
-	if _, joined := database.TxFrom(ctx); joined {
-		return work(ctx)
-	}
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }()
-	// A write that changes nothing takes the write lock before the first read. A
-	// request with the same key then waits here until this one has saved its key.
-	if _, err := tx.ExecContext(ctx, `DELETE FROM platform_request_keys WHERE 0`); err != nil {
-		return err
-	}
-	if err := work(database.WithTx(ctx, tx)); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return platform.InTransaction(ctx, s.db, work)
 }
 
 // DeleteBefore forgets the keys saved before the time.

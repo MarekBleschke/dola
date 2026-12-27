@@ -18,9 +18,11 @@ var permanent = []Exception{
 	{"move-grocery-items", "items.addKey", "names an item that a device added offline, before it has an ID"},
 	{"move-grocery-items", "items.id", "goes with items.addKey; ids does the same for items that have one"},
 	{"remove-grocery-item", "addKey", "names an item that a device added offline, before it has an ID"},
+	{"undo-grocery-removal", "removal", "names a removal that a device sent before it saw the answer; an agent repeats the removal with --request-key and gets its token"},
 
 	{"add-grocery-items", "checked", "is for an item that a device added and checked offline"},
 	{"add-grocery-items", "checkedAt", "is the time of a check that a device made offline"},
+	{"set-grocery-checks", "checks.checkedAt", "is the time of a check that a device made offline; without it, Ziva takes its own"},
 }
 
 // notYet lists what later tickets of issue #22 add. Each ticket has a file of

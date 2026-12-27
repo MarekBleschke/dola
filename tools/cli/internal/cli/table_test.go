@@ -40,6 +40,9 @@ func TestTheCommandTableIsComplete(t *testing.T) {
 			}
 		}
 		for _, use := range command.Uses {
+			if ownKeys[use.Operation] != 0 && !use.takesRequestKey() {
+				t.Errorf("%s uses %s without listing its key, so a lost answer wouldn't be repeated", command.Name, use.Operation.ID)
+			}
 			if use.takesRequestKey() && !params[requestKeyOption.Name] {
 				t.Errorf("%s sends a request key for %s but lacks requestKeyOption", command.Name, use.Operation.ID)
 			}

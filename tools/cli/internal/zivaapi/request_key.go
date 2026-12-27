@@ -24,7 +24,17 @@ const retryDelay = 500 * time.Millisecond
 // the answer is lost, it sends the change once more under the same key. If the
 // outcome is still unknown, the *UnknownOutcomeError has the key.
 func (c *Client) RequestOnce(ctx context.Context, method, apiPath, key string, body any) (json.RawMessage, error) {
-	result, err := c.send(ctx, method, apiPath, key, body)
+	return c.retryOnce(ctx, method, apiPath, key, key, body)
+}
+
+// RetryOnce is RequestOnce for a change with a key of its own, which apiPath or
+// body already holds, so no header is sent.
+func (c *Client) RetryOnce(ctx context.Context, method, apiPath, key string, body any) (json.RawMessage, error) {
+	return c.retryOnce(ctx, method, apiPath, "", key, body)
+}
+
+func (c *Client) retryOnce(ctx context.Context, method, apiPath, header, key string, body any) (json.RawMessage, error) {
+	result, err := c.send(ctx, method, apiPath, header, body)
 	var unknown *UnknownOutcomeError
 	if !errors.As(err, &unknown) {
 		return result, err
@@ -32,7 +42,7 @@ func (c *Client) RequestOnce(ctx context.Context, method, apiPath, key string, b
 	select {
 	case <-ctx.Done():
 	case <-time.After(retryDelay):
-		result, err = c.send(ctx, method, apiPath, key, body)
+		result, err = c.send(ctx, method, apiPath, header, body)
 		// Only Ziva's own answer settles it. Failing to reach Ziva now doesn't
 		// mean that the first request changed nothing.
 		var response *ResponseError

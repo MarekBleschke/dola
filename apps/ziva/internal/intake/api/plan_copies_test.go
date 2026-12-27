@@ -54,7 +54,7 @@ func serveDaysWithPlans(t *testing.T) (humatest.TestAPI, *fakePlans) {
 		{ID: 8, Name: "Empty"},
 	}}
 	_, testAPI := humatest.New(t)
-	days := app.NewDays(store.NewMealTypes(db), store.NewEntries(db), store.NewGoals(db), store.NewFoods(db), fakeFoodResolver{}, &fakeRecipes{})
+	days := app.NewDays(store.NewMealTypes(db), store.NewEntries(db), store.NewGoals(db), store.NewFoods(db), fakeFoodResolver{}, &fakeRecipes{}, noKeys)
 	api.Register(testAPI, days, app.NewGoals(store.NewGoals(db)))
 	api.RegisterPlanCopies(testAPI, app.NewPlanCopies(days, plans))
 	return testAPI, plans

@@ -9,6 +9,7 @@ import (
 
 	"github.com/MarekBleschke/dola/apps/ziva/internal/intake/app"
 	"github.com/MarekBleschke/dola/apps/ziva/internal/intake/domain"
+	"github.com/MarekBleschke/dola/apps/ziva/internal/platform/requestkeys"
 )
 
 func kcal(value float64) *float64 { return &value }
@@ -42,10 +43,13 @@ type fakeEntries struct {
 	entries []domain.Entry
 }
 
-func (f *fakeEntries) AddEntry(_ context.Context, entry domain.Entry) (domain.Entry, error) {
-	entry.ID = domain.EntryID(len(f.entries) + 1)
-	f.entries = append(f.entries, entry)
-	return entry, nil
+func (f *fakeEntries) AddEntries(_ context.Context, entries []domain.Entry) ([]domain.Entry, error) {
+	added := slices.Clone(entries)
+	for i := range added {
+		added[i].ID = domain.EntryID(len(f.entries) + 1)
+		f.entries = append(f.entries, added[i])
+	}
+	return added, nil
 }
 
 func (f *fakeEntries) EntriesOn(_ context.Context, date domain.Date) ([]domain.Entry, error) {
@@ -118,7 +122,7 @@ func newWorld() world {
 		foods:   fakeFoods{oats.ID: oats},
 		recipes: fakeRecipes{recipes: map[domain.RecipeID]domain.Recipe{chili.ID: chili}},
 	}
-	w.days = app.NewDays(mealTypes, w.entries, noGoals{}, w.foods, nil, w.recipes)
+	w.days = app.NewDays(mealTypes, w.entries, noGoals{}, w.foods, nil, w.recipes, requestkeys.New(nil, nil))
 	return w
 }
 
@@ -126,18 +130,18 @@ func newWorld() world {
 func (w world) eaten(t *testing.T, entry domain.Entry) domain.EntryID {
 	t.Helper()
 	entry.Date, entry.MealTypeID = "2026-12-01", 1
-	added, err := w.entries.AddEntry(context.Background(), entry)
+	added, err := w.entries.AddEntries(context.Background(), []domain.Entry{entry})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return added.ID
+	return added[0].ID
 }
 
 // addAgain re-adds the entry with id to lunch on 2026-12-05 and returns the
 // entry it added.
 func (w world) addAgain(t *testing.T, id domain.EntryID) domain.Entry {
 	t.Helper()
-	day, err := w.days.AddRecentAgain(context.Background(), "2026-12-05", 2, id)
+	day, err := w.days.AddRecentAgain(context.Background(), "", "2026-12-05", 2, id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -221,15 +225,15 @@ func TestAddingARecentEntryAgainNeedsTheEntryAndAMealType(t *testing.T) {
 	w := newWorld()
 	id := w.eaten(t, domain.Entry{Calorie: domain.CalorieEntry{Name: "Coffee", Calories: kcal(30)}})
 
-	if _, err := w.days.AddRecentAgain(context.Background(), "2026-12-05", 1, 99); !errors.Is(err, app.ErrEntryNotFound) {
+	if _, err := w.days.AddRecentAgain(context.Background(), "", "2026-12-05", 1, 99); !errors.Is(err, app.ErrEntryNotFound) {
 		t.Errorf("missing entry: err = %v, want ErrEntryNotFound", err)
 	}
-	_, err := w.days.AddRecentAgain(context.Background(), "2026-12-05", 9, id)
+	_, err := w.days.AddRecentAgain(context.Background(), "", "2026-12-05", 9, id)
 	var invalid *app.InvalidEntryError
 	if !errors.As(err, &invalid) || invalid.Problems[0].Location != "mealTypeId" {
 		t.Errorf("unknown meal type: err = %v, want a problem at mealTypeId", err)
 	}
-	if _, err := w.days.AddRecentAgain(context.Background(), "5 Dec", 1, id); !errors.Is(err, app.ErrInvalidDate) {
+	if _, err := w.days.AddRecentAgain(context.Background(), "", "5 Dec", 1, id); !errors.Is(err, app.ErrInvalidDate) {
 		t.Errorf("wrong date: err = %v, want ErrInvalidDate", err)
 	}
 	if len(w.entries.entries) != 1 {
@@ -244,7 +248,7 @@ func TestRecentlyUsedIsTheLatestOfEachSourceInTheMealType(t *testing.T) {
 	w.eaten(t, domain.Entry{Calorie: domain.CalorieEntry{Name: "Coffee", Calories: kcal(30)}})
 	again := domain.NewFoodEntry(oats, 1, "szklanka")
 	w.eaten(t, domain.Entry{Food: &again})
-	if _, err := w.entries.AddEntry(context.Background(), domain.Entry{Date: "2026-12-02", MealTypeID: 2, Calorie: domain.CalorieEntry{Name: "Toast", Calories: kcal(200)}}); err != nil {
+	if _, err := w.entries.AddEntries(context.Background(), []domain.Entry{{Date: "2026-12-02", MealTypeID: 2, Calorie: domain.CalorieEntry{Name: "Toast", Calories: kcal(200)}}}); err != nil {
 		t.Fatal(err)
 	}
 

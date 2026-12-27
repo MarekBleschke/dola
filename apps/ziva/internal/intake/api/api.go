@@ -13,6 +13,7 @@ import (
 
 	"github.com/MarekBleschke/dola/apps/ziva/internal/intake/app"
 	"github.com/MarekBleschke/dola/apps/ziva/internal/intake/domain"
+	"github.com/MarekBleschke/dola/apps/ziva/internal/platform/requestkeyapi"
 )
 
 const tag = "intake"
@@ -228,6 +229,9 @@ type entryInput struct {
 
 // dayResult maps what a use case returned onto the API's answer.
 func dayResult(day domain.Day, err error) (*dayOutput, error) {
+	if problem := requestkeyapi.Problem(err); problem != nil {
+		return nil, problem
+	}
 	var invalid *app.InvalidEntryError
 	var invalidGoal *app.InvalidGoalError
 	switch {
@@ -266,12 +270,13 @@ func Register(api huma.API, days *app.Days, goals *app.Goals) {
 	huma.Register(api, huma.Operation{
 		OperationID: "add-intake-entry", Method: http.MethodPost, Path: "/intake-days/{date}/entries",
 		Summary: "Add a calorie entry to a meal type of an intake day", Tags: []string{tag},
-		DefaultStatus: http.StatusCreated, Errors: []int{http.StatusUnprocessableEntity},
+		DefaultStatus: http.StatusCreated, Errors: []int{http.StatusConflict, http.StatusGone, http.StatusUnprocessableEntity},
 	}, func(ctx context.Context, input *struct {
+		requestkeyapi.Input
 		Date string `path:"date" doc:"A calendar date, YYYY-MM-DD"`
 		Body newCalorieEntry
 	}) (*dayOutput, error) {
-		return dayResult(days.AddCalorieEntry(ctx, input.Date, domain.MealTypeID(input.Body.MealTypeID), input.Body.toDomain()))
+		return dayResult(days.AddCalorieEntry(ctx, input.Key(), input.Date, domain.MealTypeID(input.Body.MealTypeID), input.Body.toDomain()))
 	})
 
 	huma.Register(api, huma.Operation{
@@ -289,13 +294,14 @@ func Register(api huma.API, days *app.Days, goals *app.Goals) {
 	huma.Register(api, huma.Operation{
 		OperationID: "add-intake-food-entry", Method: http.MethodPost, Path: "/intake-days/{date}/food-entries",
 		Summary: "Add a food entry, copying the food, to a meal type of an intake day; a Catalog product or a new food becomes a food then", Tags: []string{tag},
-		DefaultStatus: http.StatusCreated, Errors: []int{http.StatusUnprocessableEntity},
+		DefaultStatus: http.StatusCreated, Errors: []int{http.StatusConflict, http.StatusGone, http.StatusUnprocessableEntity},
 	}, func(ctx context.Context, input *struct {
+		requestkeyapi.Input
 		Date string `path:"date" doc:"A calendar date, YYYY-MM-DD"`
 		Body newFoodEntry
 	}) (*dayOutput, error) {
 		body := input.Body
-		return dayResult(days.AddFoodEntry(ctx, input.Date, domain.MealTypeID(body.MealTypeID), body.reference(), body.amount(), body.Unit))
+		return dayResult(days.AddFoodEntry(ctx, input.Key(), input.Date, domain.MealTypeID(body.MealTypeID), body.reference(), body.amount(), body.Unit))
 	})
 
 	huma.Register(api, huma.Operation{

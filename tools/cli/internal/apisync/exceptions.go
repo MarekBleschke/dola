@@ -25,6 +25,8 @@ var permanent = []Exception{
 	{"add-grocery-items", "checked", "is for an item that a device added and checked offline"},
 	{"add-grocery-items", "checkedAt", "is the time of a check that a device made offline"},
 	{"set-grocery-checks", "checks.checkedAt", "is the time of a check that a device made offline; without it, Ziva takes its own"},
+
+	{"find-intake-recipes", "", "is the app's recipe search while adding an entry; recipes list finds the same recipes, with the same macros"},
 }
 
 // notYet lists what later tickets of issue #22 add. Each ticket has a file of

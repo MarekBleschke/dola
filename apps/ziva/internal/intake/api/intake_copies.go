@@ -8,6 +8,7 @@ import (
 
 	"github.com/MarekBleschke/dola/apps/ziva/internal/intake/app"
 	"github.com/MarekBleschke/dola/apps/ziva/internal/intake/domain"
+	"github.com/MarekBleschke/dola/apps/ziva/internal/platform/requestkeyapi"
 )
 
 // IntakeDayCopy names the intake day to copy, as submitted.
@@ -31,24 +32,26 @@ func registerIntakeCopies(api huma.API, days *app.Days) {
 		OperationID: "copy-intake-day", Method: http.MethodPost, Path: "/intake-days/{date}/day-copies",
 		Summary: "Copy another intake day's entries onto this one, after what is there, and return this day", Tags: []string{tag},
 		Description:   description,
-		DefaultStatus: http.StatusCreated, Errors: []int{http.StatusUnprocessableEntity},
+		DefaultStatus: http.StatusCreated, Errors: []int{http.StatusConflict, http.StatusGone, http.StatusUnprocessableEntity},
 	}, func(ctx context.Context, input *struct {
+		requestkeyapi.Input
 		Date string `path:"date" doc:"The date to copy onto, YYYY-MM-DD"`
 		Body IntakeDayCopy
 	}) (*dayOutput, error) {
-		return dayResult(days.CopyDay(ctx, input.Date, input.Body.FromDate))
+		return dayResult(days.CopyDay(ctx, input.Key(), input.Date, input.Body.FromDate))
 	})
 
 	huma.Register(api, huma.Operation{
 		OperationID: "copy-intake-meal", Method: http.MethodPost, Path: "/intake-days/{date}/meal-copies",
 		Summary: "Copy one meal type's entries from an intake day into a meal type of this one, after what is there, and return this day", Tags: []string{tag},
 		Description:   description + " The dates or the meal types may be the same, but not both.",
-		DefaultStatus: http.StatusCreated, Errors: []int{http.StatusUnprocessableEntity},
+		DefaultStatus: http.StatusCreated, Errors: []int{http.StatusConflict, http.StatusGone, http.StatusUnprocessableEntity},
 	}, func(ctx context.Context, input *struct {
+		requestkeyapi.Input
 		Date string `path:"date" doc:"The date to copy onto, YYYY-MM-DD"`
 		Body IntakeMealCopy
 	}) (*dayOutput, error) {
 		body := input.Body
-		return dayResult(days.CopyMeal(ctx, input.Date, domain.MealTypeID(body.MealTypeID), body.FromDate, domain.MealTypeID(body.FromMealTypeID)))
+		return dayResult(days.CopyMeal(ctx, input.Key(), input.Date, domain.MealTypeID(body.MealTypeID), body.FromDate, domain.MealTypeID(body.FromMealTypeID)))
 	})
 }

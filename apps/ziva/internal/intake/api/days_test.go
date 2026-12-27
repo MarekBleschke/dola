@@ -14,7 +14,12 @@ import (
 	"github.com/MarekBleschke/dola/apps/ziva/internal/intake/app"
 	"github.com/MarekBleschke/dola/apps/ziva/internal/intake/store"
 	"github.com/MarekBleschke/dola/apps/ziva/internal/platform/database"
+	"github.com/MarekBleschke/dola/apps/ziva/internal/platform/requestkeys"
 )
+
+// noKeys goes for requests without a request key, which never reach the store.
+// internal/command tests the keys with every module's real stores.
+var noKeys = requestkeys.New(nil, nil)
 
 // serveDays serves intake over a fresh database, which holds the seeded meal
 // types Breakfast (1), Lunch (2), Dinner (3) and Snack (4).
@@ -34,7 +39,7 @@ func serveDaysOver(t *testing.T) (humatest.TestAPI, *sql.DB) {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	_, testAPI := humatest.New(t)
-	days := app.NewDays(store.NewMealTypes(db), store.NewEntries(db), store.NewGoals(db), store.NewFoods(db), fakeFoodResolver{}, &fakeRecipes{})
+	days := app.NewDays(store.NewMealTypes(db), store.NewEntries(db), store.NewGoals(db), store.NewFoods(db), fakeFoodResolver{}, &fakeRecipes{}, noKeys)
 	api.Register(testAPI, days, app.NewGoals(store.NewGoals(db)))
 	return testAPI, db
 }

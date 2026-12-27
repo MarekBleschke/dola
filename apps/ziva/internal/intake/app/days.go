@@ -11,6 +11,7 @@ import (
 
 	"github.com/MarekBleschke/dola/apps/ziva/internal/intake/domain"
 	"github.com/MarekBleschke/dola/apps/ziva/internal/platform/diagnostics"
+	"github.com/MarekBleschke/dola/apps/ziva/internal/platform/requestkeys"
 )
 
 var (
@@ -89,12 +90,10 @@ type EntryStore interface {
 	// EntriesBetween returns the entries of every date from from to to, both
 	// included, in the order they were added, never nil.
 	EntriesBetween(ctx context.Context, from, to domain.Date) ([]domain.Entry, error)
-	// AddEntry stores a new entry under a new id. It returns ErrMealTypeNotFound
-	// if the storage refuses the meal type.
-	AddEntry(ctx context.Context, entry domain.Entry) (domain.Entry, error)
-	// AddEntries stores new entries under new ids in order, all or none. It
-	// returns ErrMealTypeNotFound if the storage refuses a meal type.
-	AddEntries(ctx context.Context, entries []domain.Entry) error
+	// AddEntries stores new entries under new ids in order, all or none, and
+	// returns them with their ids. It returns ErrMealTypeNotFound if the storage
+	// refuses a meal type.
+	AddEntries(ctx context.Context, entries []domain.Entry) ([]domain.Entry, error)
 	// Entry returns the entry with id on date, or ErrEntryNotFound.
 	Entry(ctx context.Context, date domain.Date, id domain.EntryID) (domain.Entry, error)
 	// LatestEntries returns the latest entries of a meal type on any date, newest
@@ -126,7 +125,8 @@ type EntryStore interface {
 }
 
 // Days holds the use cases for intake days. Every change returns the whole
-// day as it now stands.
+// day as it now stands. One that adds entries takes a request key: repeated
+// under the same key, it adds nothing.
 type Days struct {
 	mealTypes MealTypeReader
 	entries   EntryStore
@@ -134,12 +134,13 @@ type Days struct {
 	foods     FoodReader
 	resolver  FoodResolver
 	recipes   RecipeReader
+	keys      *requestkeys.Keys
 }
 
 // NewDays returns the intake-day use cases. resolver creates the Foods that
-// new food entries name by Catalog key or describe.
-func NewDays(mealTypes MealTypeReader, entries EntryStore, goals GoalStore, foods FoodReader, resolver FoodResolver, recipes RecipeReader) *Days {
-	return &Days{mealTypes: mealTypes, entries: entries, goals: goals, foods: foods, resolver: resolver, recipes: recipes}
+// new food entries name by Catalog key or describe. Adds are remembered in keys.
+func NewDays(mealTypes MealTypeReader, entries EntryStore, goals GoalStore, foods FoodReader, resolver FoodResolver, recipes RecipeReader, keys *requestkeys.Keys) *Days {
+	return &Days{mealTypes: mealTypes, entries: entries, goals: goals, foods: foods, resolver: resolver, recipes: recipes, keys: keys}
 }
 
 // FindRecipes returns the recipes whose own or variant groups' names match
@@ -151,31 +152,30 @@ func (d *Days) FindRecipes(ctx context.Context, query string) ([]FoundRecipe, er
 // AddRecipeEntry copies the recipe with recipeID, its name and its macros per
 // serving as they are now, into a new entry of servings on date in mealType.
 // A recipe with unknown macros is added too: it counts nothing and warns.
-func (d *Days) AddRecipeEntry(ctx context.Context, date string, mealType domain.MealTypeID, recipeID domain.RecipeID, servings float64) (domain.Day, error) {
-	day, err := domain.ParseDate(date)
-	if err != nil {
-		return domain.Day{}, ErrInvalidDate
-	}
-	recipe, err := d.recipes.Recipe(ctx, recipeID)
-	if err != nil && !errors.Is(err, ErrRecipeNotFound) {
-		return domain.Day{}, err
-	}
-	entry := domain.NewRecipeEntry(recipe, servings)
-	report := entry.Validate()
-	if err != nil {
-		report.Fail("recipeId", "Choose a recipe.")
-	}
-	if err := d.checkMealType(ctx, mealType, report); err != nil {
-		return domain.Day{}, err
-	}
-	if report.HasErrors() {
-		return domain.Day{}, &InvalidEntryError{Problems: report.Errors()}
-	}
-	_, err = d.entries.AddEntry(ctx, domain.Entry{Date: day, MealTypeID: mealType, Recipe: &entry})
-	if err != nil {
-		return domain.Day{}, mealTypeGone(err)
-	}
-	return d.assemble(ctx, day)
+func (d *Days) AddRecipeEntry(ctx context.Context, key requestkeys.Key, date string, mealType domain.MealTypeID, recipeID domain.RecipeID, servings float64) (domain.Day, error) {
+	asked := struct {
+		MealType domain.MealTypeID
+		Recipe   domain.RecipeID
+		Servings *float64
+	}{mealType, recipeID, sentNumber(servings)}
+	return d.addOnce(ctx, key, "add-intake-recipe-entry", date, asked, func(ctx context.Context, day domain.Date) ([]domain.Entry, error) {
+		recipe, err := d.recipes.Recipe(ctx, recipeID)
+		if err != nil && !errors.Is(err, ErrRecipeNotFound) {
+			return nil, err
+		}
+		entry := domain.NewRecipeEntry(recipe, servings)
+		report := entry.Validate()
+		if err != nil {
+			report.Fail("recipeId", "Choose a recipe.")
+		}
+		if err := d.checkMealType(ctx, mealType, report); err != nil {
+			return nil, err
+		}
+		if report.HasErrors() {
+			return nil, &InvalidEntryError{Problems: report.Errors()}
+		}
+		return d.addOne(ctx, domain.Entry{Date: day, MealTypeID: mealType, Recipe: &entry})
+	})
 }
 
 // ChangeRecipeServings gives the recipe entry with id on date other servings,
@@ -237,24 +237,22 @@ func (d *Days) Day(ctx context.Context, date string) (domain.Day, error) {
 }
 
 // AddCalorieEntry checks a calorie entry and puts it on date in mealType.
-func (d *Days) AddCalorieEntry(ctx context.Context, date string, mealType domain.MealTypeID, draft domain.CalorieEntry) (domain.Day, error) {
-	day, err := domain.ParseDate(date)
-	if err != nil {
-		return domain.Day{}, ErrInvalidDate
-	}
-	entry := draft.Tidied()
-	report := entry.Validate()
-	if err := d.checkMealType(ctx, mealType, report); err != nil {
-		return domain.Day{}, err
-	}
-	if report.HasErrors() {
-		return domain.Day{}, &InvalidEntryError{Problems: report.Errors()}
-	}
-	_, err = d.entries.AddEntry(ctx, domain.Entry{Date: day, MealTypeID: mealType, Calorie: entry})
-	if err != nil {
-		return domain.Day{}, mealTypeGone(err)
-	}
-	return d.assemble(ctx, day)
+func (d *Days) AddCalorieEntry(ctx context.Context, key requestkeys.Key, date string, mealType domain.MealTypeID, draft domain.CalorieEntry) (domain.Day, error) {
+	asked := struct {
+		MealType domain.MealTypeID
+		Entry    domain.CalorieEntry
+	}{mealType, draft}
+	return d.addOnce(ctx, key, "add-intake-entry", date, asked, func(ctx context.Context, day domain.Date) ([]domain.Entry, error) {
+		entry := draft.Tidied()
+		report := entry.Validate()
+		if err := d.checkMealType(ctx, mealType, report); err != nil {
+			return nil, err
+		}
+		if report.HasErrors() {
+			return nil, &InvalidEntryError{Problems: report.Errors()}
+		}
+		return d.addOne(ctx, domain.Entry{Date: day, MealTypeID: mealType, Calorie: entry})
+	})
 }
 
 // UpdateCalorieEntry checks a calorie entry and replaces what was typed for
@@ -278,11 +276,21 @@ func (d *Days) UpdateCalorieEntry(ctx context.Context, date string, id domain.En
 // on date in mealType. The unit is the Food's basis unit or one of its
 // portions. A Catalog product or a new Food becomes a Food only when the entry
 // is saved, together with it: a refused entry leaves no Food behind.
-func (d *Days) AddFoodEntry(ctx context.Context, date string, mealType domain.MealTypeID, ref FoodReference, amount float64, unit string) (domain.Day, error) {
-	day, err := domain.ParseDate(date)
-	if err != nil {
-		return domain.Day{}, ErrInvalidDate
-	}
+func (d *Days) AddFoodEntry(ctx context.Context, key requestkeys.Key, date string, mealType domain.MealTypeID, ref FoodReference, amount float64, unit string) (domain.Day, error) {
+	asked := struct {
+		MealType domain.MealTypeID
+		Food     FoodReference
+		Amount   *float64
+		Unit     string
+	}{mealType, ref, sentNumber(amount), unit}
+	return d.addOnce(ctx, key, "add-intake-food-entry", date, asked, func(ctx context.Context, day domain.Date) ([]domain.Entry, error) {
+		return d.addReferredFood(ctx, day, mealType, ref, amount, unit)
+	})
+}
+
+// addReferredFood adds an entry of the Food ref names, creating the Food first
+// where ref asks for it.
+func (d *Days) addReferredFood(ctx context.Context, day domain.Date, mealType domain.MealTypeID, ref FoodReference, amount float64, unit string) (added []domain.Entry, err error) {
 	if named := ref.named(); named != 1 {
 		report := &diagnostics.Report[string]{}
 		if named == 0 {
@@ -290,10 +298,11 @@ func (d *Days) AddFoodEntry(ctx context.Context, date string, mealType domain.Me
 		} else {
 			report.Fail("foodId", "Choose one food: a food id, a Catalog key or a new food.")
 		}
-		return domain.Day{}, d.refused(ctx, mealType, report)
+		return nil, d.refused(ctx, mealType, report)
 	}
-	add := func(ctx context.Context, food domain.Food) error {
-		return d.addFoodEntry(ctx, day, mealType, food, amount, unit)
+	add := func(ctx context.Context, food domain.Food) (err error) {
+		added, err = d.addFoodEntry(ctx, day, mealType, food, amount, unit)
+		return err
 	}
 	if ref.ID != 0 {
 		var food domain.Food
@@ -304,12 +313,12 @@ func (d *Days) AddFoodEntry(ctx context.Context, date string, mealType domain.Me
 		err = d.resolver.WithFood(ctx, ref, add)
 	}
 	if report, aboutFood := foodProblems(err); aboutFood {
-		return domain.Day{}, d.refused(ctx, mealType, report)
+		return nil, d.refused(ctx, mealType, report)
 	}
 	if err != nil {
-		return domain.Day{}, err
+		return nil, err
 	}
-	return d.assemble(ctx, day)
+	return added, nil
 }
 
 // refused refuses an entry for the problems with its Food, and with its meal
@@ -322,17 +331,16 @@ func (d *Days) refused(ctx context.Context, mealType domain.MealTypeID, report *
 }
 
 // addFoodEntry copies food into a new entry, or refuses the entry.
-func (d *Days) addFoodEntry(ctx context.Context, day domain.Date, mealType domain.MealTypeID, food domain.Food, amount float64, unit string) error {
+func (d *Days) addFoodEntry(ctx context.Context, day domain.Date, mealType domain.MealTypeID, food domain.Food, amount float64, unit string) ([]domain.Entry, error) {
 	entry := domain.NewFoodEntry(food, amount, unit)
 	report := entry.Validate()
 	if err := d.checkMealType(ctx, mealType, report); err != nil {
-		return err
+		return nil, err
 	}
 	if report.HasErrors() {
-		return &InvalidEntryError{Problems: report.Errors()}
+		return nil, &InvalidEntryError{Problems: report.Errors()}
 	}
-	_, err := d.entries.AddEntry(ctx, domain.Entry{Date: day, MealTypeID: mealType, Food: &entry})
-	return mealTypeGone(err)
+	return d.addOne(ctx, domain.Entry{Date: day, MealTypeID: mealType, Food: &entry})
 }
 
 // ChangeFoodAmount gives the food entry with id on date another amount and

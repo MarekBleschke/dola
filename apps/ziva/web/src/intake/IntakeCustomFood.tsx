@@ -8,6 +8,7 @@ import { parseAmount } from "./foodEntryForm";
 import { addFoodEntry, type IntakeDay } from "./intakeData";
 import { newFoodOf, type IngredientRow } from "../recipes/recipeDraft";
 import { useReloadHold } from "../useReloadHold";
+import { useRequestKey } from "../useRequestKey";
 import { useOfflineStatus } from "../offline/offline";
 
 type ApiProblem = components["schemas"]["ErrorModel"];
@@ -47,6 +48,7 @@ export function CustomFoodForm({ date, mealTypeId, offlineReason, secondaryActio
 }) {
   const { offline } = useOfflineStatus();
   const [problems, setProblems] = useState<Partial<Record<CustomField, string>>>({});
+  const sendOnce = useRequestKey();
   const save = useMutation<IntakeDay, ApiProblem, IngredientRow>({
     networkMode: "always",
     mutationFn: async (row) => {
@@ -57,7 +59,7 @@ export function CustomFoodForm({ date, mealTypeId, offlineReason, secondaryActio
       }
       const { portion, ...rest } = described;
       const newFood = { ...rest, portion: portion?.name && portion.amount !== undefined ? { name: portion.name, amount: portion.amount } : undefined };
-      return addFoodEntry(date, mealTypeId, { newFood }, { amount, unit: row.unit || newFood.basis });
+      return addFoodEntry(date, mealTypeId, { newFood }, { amount, unit: row.unit || newFood.basis }, sendOnce);
     },
     onMutate: () => setProblems({}),
     onSuccess: onSaved,

@@ -9,6 +9,7 @@ import { dayPath, isCalendarDate, longDateLabel } from "./intakeDates";
 import { lastCopiedDate, planDayChoices } from "./planCopy";
 import { fetchPlan } from "../plans/planData";
 import { useReloadHold } from "../useReloadHold";
+import { useRequestKey } from "../useRequestKey";
 import { useOfflineStatus } from "../offline/offline";
 import { PlanPicker } from "../plans/PlanPicker";
 
@@ -24,11 +25,12 @@ function CopyForm({ planId, date, offlineReason, onCopied, onBack }: { planId: n
   const plan = useQuery({ queryKey: ["intake-plan", planId], queryFn: () => fetchPlan(planId), staleTime: 0, gcTime: 0, networkMode: "always", retry: offline ? false : 1 });
   const [copy, setCopy] = useState<Copy>({ whole: true, date });
   const [problems, setProblems] = useState<Record<string, string>>({});
+  const sendOnce = useRequestKey();
   const run = useMutation<IntakeDay, ApiProblem, Copy & { dayId: number }>({
     networkMode: "always",
     mutationFn: (submitted) => {
       if (!isCalendarDate(submitted.date)) throw { type: "about:blank", status: 422, detail: "Choose a date.", errors: [{ location: "date", message: "Choose a date." }] } satisfies ApiProblem;
-      return submitted.whole ? copyPlan(submitted.date, planId) : copyPlanDay(submitted.date, planId, submitted.dayId);
+      return submitted.whole ? copyPlan(submitted.date, planId, sendOnce) : copyPlanDay(submitted.date, planId, submitted.dayId, sendOnce);
     },
     onMutate: () => setProblems({}),
     onSuccess: onCopied,

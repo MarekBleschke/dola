@@ -20,7 +20,7 @@ func NewMealTypes(db *sql.DB) *MealTypes {
 
 // ListMealTypes returns every meal type in list order.
 func (s *MealTypes) ListMealTypes(ctx context.Context) ([]domain.MealType, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, name FROM mealprep_meal_types ORDER BY position`)
+	rows, err := connection(ctx, s.db).QueryContext(ctx, `SELECT id, name FROM mealprep_meal_types ORDER BY position`)
 	if err != nil {
 		return nil, fmt.Errorf("listing meal types: %w", err)
 	}

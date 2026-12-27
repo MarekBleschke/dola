@@ -62,7 +62,7 @@ To add an operation:
 2. **Wrap the use case** in `requestkeys.Do`, as [`Recipes.createOnce`](../internal/mealprep/app/recipes.go) does. The use case takes the key as an argument and gets the `*requestkeys.Keys` that [`command.go`](../internal/command/command.go) makes for all modules.
    - `Operation` is the operation's ID in the API, and `Content` is everything asked for, IDs in the path included. Only exported fields count.
    - `Make` does everything the operation does, checks included, so that a repeat skips them. Its stores must join the transaction in the context, those of another module too.
-   - `Make` returns the IDs of what it made, one or several, and `Read` finds them again. `Read` decides what to answer when only some are left, and returns `ErrResultDeleted` when the result is gone.
+   - `Make` returns the IDs of what it made, one or several, and `Read` finds them again. `Read` decides what to answer when only some are left, and returns `ErrResultDeleted` when the result is gone. [`Days.addOnce`](../internal/intake/app/request_keys.go) does this for the operations that add intake entries, one or many.
 3. **Embed `requestkeyapi.Input`** in the operation's input, pass `input.Key()` on, and give errors to `requestkeyapi.Problem` first. Add 409 and 410 to its `Errors`, and run `mise run gen:api`.
 4. **Send the form through `useRequestKey`.** Its content is what the request holds, so that a change starts a new key.
 5. **Add the key to its command**, as [the CLI's README](../../../tools/cli/README.md#send-a-request-key) says. The sync check fails until then.

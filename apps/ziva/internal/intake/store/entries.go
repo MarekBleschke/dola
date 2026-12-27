@@ -2,8 +2,9 @@
 // Foods read ports query meal prep's tables directly, which is how intake reads
 // them without importing meal prep's code. Recipes and plans are read, and
 // Foods created, through meal prep's use cases in internal/command instead
-// (ADR 0008). The entry store joins the transaction its context carries
-// (database.WithTx), so an entry and the Food it creates are stored together.
+// (ADR 0008). Adding entries, and every read it needs, joins the transaction its
+// context carries (database.WithTx), so the entries, the Food they create and the
+// request key are stored together.
 package store
 
 import (
@@ -57,7 +58,7 @@ func (s *Entries) Entry(ctx context.Context, date domain.Date, id domain.EntryID
 // read returns the entries that match where, in the order of tail, with the
 // copies of their foods. what names them for errors.
 func (s *Entries) read(ctx context.Context, what, where, tail string, args ...any) ([]domain.Entry, error) {
-	rows, err := s.db.QueryContext(ctx, `
+	rows, err := connection(ctx, s.db).QueryContext(ctx, `
 		SELECT e.id, e.date, e.meal_type_id, e.kind, e.name, e.calories, e.protein, e.carbs, e.fat, e.plan_name,
 		       f.food_id, f.basis, f.calories, f.protein, f.carbs, f.fat, f.amount, f.unit,
 		       r.recipe_id, r.calories, r.protein, r.carbs, r.fat, r.servings
@@ -135,7 +136,7 @@ func (s *Entries) readPortions(ctx context.Context, what string, foods map[domai
 		ids = append(ids, id)
 		marks = append(marks, "?")
 	}
-	rows, err := s.db.QueryContext(ctx, `
+	rows, err := connection(ctx, s.db).QueryContext(ctx, `
 		SELECT entry_id, name, amount FROM intake_food_entry_portions
 		WHERE entry_id IN (`+strings.Join(marks, ",")+`) ORDER BY entry_id, position`, ids...)
 	if err != nil {
@@ -181,29 +182,24 @@ func (s *Entries) EntryByID(ctx context.Context, id domain.EntryID) (domain.Entr
 	return entries[0], nil
 }
 
-// AddEntry stores a new entry under a new id, with its food's copy for a food
-// entry.
-func (s *Entries) AddEntry(ctx context.Context, entry domain.Entry) (added domain.Entry, err error) {
-	err = s.inTx(ctx, func(tx *sql.Tx) error {
-		added, err = insert(ctx, tx, entry)
-		return err
-	})
-	if err != nil {
-		return domain.Entry{}, err
-	}
-	return added, nil
-}
-
-// AddEntries stores new entries in order, all or none.
-func (s *Entries) AddEntries(ctx context.Context, entries []domain.Entry) error {
-	return s.inTx(ctx, func(tx *sql.Tx) error {
+// AddEntries stores new entries in order, all or none, each with the copy of
+// its food or recipe.
+func (s *Entries) AddEntries(ctx context.Context, entries []domain.Entry) ([]domain.Entry, error) {
+	added := make([]domain.Entry, 0, len(entries))
+	err := s.inTx(ctx, func(tx *sql.Tx) error {
 		for _, entry := range entries {
-			if _, err := insert(ctx, tx, entry); err != nil {
+			stored, err := insert(ctx, tx, entry)
+			if err != nil {
 				return err
 			}
+			added = append(added, stored)
 		}
 		return nil
 	})
+	if err != nil {
+		return nil, err
+	}
+	return added, nil
 }
 
 // inTx runs write in one transaction, committed when it returns no error. In
@@ -290,7 +286,7 @@ func insert(ctx context.Context, tx *sql.Tx, entry domain.Entry) (domain.Entry, 
 
 // UpdateCalorieEntry replaces what was typed for an entry.
 func (s *Entries) UpdateCalorieEntry(ctx context.Context, date domain.Date, id domain.EntryID, entry domain.CalorieEntry) error {
-	result, err := s.db.ExecContext(ctx, `
+	result, err := connection(ctx, s.db).ExecContext(ctx, `
 		UPDATE intake_entries SET name = ?, calories = ?, protein = ?, carbs = ?, fat = ?
 		WHERE id = ? AND date = ? AND kind = 'calorie'`,
 		entry.Name, toNull(entry.Calories), toNull(entry.Protein), toNull(entry.Carbs), toNull(entry.Fat), id, date)
@@ -299,7 +295,7 @@ func (s *Entries) UpdateCalorieEntry(ctx context.Context, date domain.Date, id d
 
 // UpdateFoodAmount sets a food entry's amount and unit.
 func (s *Entries) UpdateFoodAmount(ctx context.Context, date domain.Date, id domain.EntryID, amount float64, unit string) error {
-	result, err := s.db.ExecContext(ctx, `
+	result, err := connection(ctx, s.db).ExecContext(ctx, `
 		UPDATE intake_food_entries SET amount = ?, unit = ?
 		WHERE entry_id = (SELECT id FROM intake_entries WHERE id = ? AND date = ? AND kind = 'food')`,
 		amount, unit, id, date)
@@ -308,7 +304,7 @@ func (s *Entries) UpdateFoodAmount(ctx context.Context, date domain.Date, id dom
 
 // UpdateRecipeServings sets a recipe entry's servings.
 func (s *Entries) UpdateRecipeServings(ctx context.Context, date domain.Date, id domain.EntryID, servings float64) error {
-	result, err := s.db.ExecContext(ctx, `
+	result, err := connection(ctx, s.db).ExecContext(ctx, `
 		UPDATE intake_recipe_entries SET servings = ?
 		WHERE entry_id = (SELECT id FROM intake_entries WHERE id = ? AND date = ? AND kind = 'recipe')`,
 		servings, id, date)
@@ -348,7 +344,7 @@ func (s *Entries) ReplaceRecipeEntry(ctx context.Context, date domain.Date, id d
 
 // MoveEntry gives an entry another meal type.
 func (s *Entries) MoveEntry(ctx context.Context, date domain.Date, id domain.EntryID, mealType domain.MealTypeID) error {
-	result, err := s.db.ExecContext(ctx, `
+	result, err := connection(ctx, s.db).ExecContext(ctx, `
 		UPDATE intake_entries SET meal_type_id = ? WHERE id = ? AND date = ?`, mealType, id, date)
 	if isForeignKeyViolation(err) {
 		return app.ErrMealTypeNotFound
@@ -358,13 +354,13 @@ func (s *Entries) MoveEntry(ctx context.Context, date domain.Date, id domain.Ent
 
 // RemoveEntry deletes an entry.
 func (s *Entries) RemoveEntry(ctx context.Context, date domain.Date, id domain.EntryID) error {
-	result, err := s.db.ExecContext(ctx, `DELETE FROM intake_entries WHERE id = ? AND date = ?`, id, date)
+	result, err := connection(ctx, s.db).ExecContext(ctx, `DELETE FROM intake_entries WHERE id = ? AND date = ?`, id, date)
 	return changedOne(result, err, "removing entry %d on %s", id, date)
 }
 
 // ClearDay deletes every entry on date.
 func (s *Entries) ClearDay(ctx context.Context, date domain.Date) error {
-	if _, err := s.db.ExecContext(ctx, `DELETE FROM intake_entries WHERE date = ?`, date); err != nil {
+	if _, err := connection(ctx, s.db).ExecContext(ctx, `DELETE FROM intake_entries WHERE date = ?`, date); err != nil {
 		return fmt.Errorf("clearing %s: %w", date, err)
 	}
 	return nil

@@ -31,7 +31,7 @@ test("a pasted ingredient whose name counted before counts with the same food, a
   await page.getByRole("button", { name: "Edit ingredients" }).click();
   const oatsRow = sheet.getByRole("listitem").nth(1);
   await expect(oatsRow.getByLabel("Ingredient name")).toHaveValue("OATS");
-  await oatsRow.getByRole("button", { name: /^≈ 760 kcal/ }).click();
+  await oatsRow.getByRole("button", { name: /^760 kcal/ }).click();
   await page.getByRole("dialog", { name: "Swap the food for OATS" }).getByRole("button", { name: "Don't count" }).click();
   await expect(oatsRow.getByText("kcal")).toHaveCount(0);
   await saveIngredients(page);
@@ -55,7 +55,7 @@ test("Don't count sticks on a row picked in this edit, though its name counted b
   await search.getByRole("list", { name: "Foods" }).getByRole("button", { name: /^Oats/ }).click();
   await expect(search).toBeHidden();
   await page.keyboard.type("60");
-  await sheet.getByRole("button", { name: /^≈ 228 kcal/ }).click();
+  await sheet.getByRole("button", { name: /^228 kcal/ }).click();
   await page.getByRole("dialog", { name: "Swap the food for Oats" }).getByRole("button", { name: "Don't count" }).click();
   await expect(sheet.getByText("kcal")).toHaveCount(0);
   await saveIngredients(page);

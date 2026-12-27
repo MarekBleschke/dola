@@ -1,7 +1,8 @@
 import type { CatalogProduct } from "../foods/foods";
 import { asksPerUnit, customBasis, type IngredientRow } from "./recipeDraft";
 
-export type IngredientCount = { kcal: number } | { warning: string };
+type Macros = { calories: number; protein: number; fat: number; carbs: number };
+export type IngredientCount = { macros: Macros } | { warning: string };
 
 // The only unit conversions there are, matched exactly: kg to g, and L or l to ml.
 const baseUnits: Record<string, { unit: string; factor: number }> = {
@@ -24,12 +25,18 @@ export function ingredientCount(row: Pick<IngredientRow, "amount" | "unit" | "na
   const unit = row.unit.trim();
   const base = baseUnits[unit];
   if ((base?.unit ?? unit) === food.basis) {
-    return { kcal: (food.macros.calories * amount * (base?.factor ?? 1)) / 100 };
+    return { macros: macrosOf(food.macros, amount * (base?.factor ?? 1)) };
   }
   const portion = unit === "" ? undefined : food.portions.find(({ name }) => sameText(name, unit));
-  if (portion) return { kcal: (food.macros.calories * amount * portion.amount) / 100 };
+  if (portion) return { macros: macrosOf(food.macros, amount * portion.amount) };
   if (unit === "") return { warning: `Give a unit of ${food.basis} or a portion of ${food.name} to count this ingredient.` };
   return { warning: `${food.name} is per 100 ${food.basis} and has no portion called ${unit}, so this ingredient isn't counted.` };
+}
+
+// The macros of an amount in the basis unit, from those per 100.
+function macrosOf({ calories, protein, fat, carbs }: Macros, amount: number): Macros {
+  const of = (per100: number) => (per100 * amount) / 100;
+  return { calories: of(calories), protein: of(protein), fat: of(fat), carbs: of(carbs) };
 }
 
 function fromProduct(product: CatalogProduct) {

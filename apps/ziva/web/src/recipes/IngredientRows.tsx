@@ -1,12 +1,12 @@
 import { Button, CloseIcon, IconButton, ListSection, Message, SortableList, SortableRow, TextField } from "@marekbleschke/ui";
 import { useLayoutEffect, useRef, useState } from "react";
-import { formatMacroWhole } from "../numbers";
 import { DraftNumberField } from "./DraftNumberField";
 import { IngredientFields } from "./IngredientFields";
-import { ingredientCount } from "./ingredientKcal";
+import { ingredientCount } from "./ingredientCount";
 import { IngredientQuickAdd } from "./IngredientQuickAdd";
 import { PasteIngredients } from "./PasteIngredients";
 import { rowField, type FieldProblems, type IngredientRow } from "./recipeDraft";
+import { variantMacros } from "./VariantGroups";
 
 type IngredientEditorProps = {
   row: IngredientRow;
@@ -20,7 +20,7 @@ type IngredientEditorProps = {
 function IngredientEditor({ row, problems, focused, onChange, onRemove, onSwap }: IngredientEditorProps) {
   const count = ingredientCount(row);
   const portions = row.food?.portions ?? row.product?.portions ?? [];
-  const countText = count && ("kcal" in count ? `≈ ${formatMacroWhole(count.kcal)} kcal` : count.warning);
+  const countText = count && ("macros" in count ? variantMacros(count) : count.warning);
   const foodProblem = problems[rowField(row, "foodId")] ?? problems[rowField(row, "catalogKey")] ?? problems[rowField(row, "newFood")];
   const amount = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => {
@@ -42,7 +42,7 @@ function IngredientEditor({ row, problems, focused, onChange, onRemove, onSwap }
       {row.warnings?.map((warning) => <p key={warning} className="text-ui-caution">{warning}</p>)}
       {countText && (onSwap
         ? <div className={count && "warning" in count ? "text-ui-caution" : undefined}>
-            <Button kind="text" onClick={onSwap}>{countText}<span className="sr-only">, swap the food for {row.name.trim() || "the ingredient"}</span></Button>
+            <Button kind="text" onClick={onSwap}><span>{countText}</span><span className="sr-only">, swap the food for {row.name.trim() || "the ingredient"}</span></Button>
           </div>
         : <p>{countText}</p>)}
       {focused && portions.length > 0 && <div role="group" aria-label="Portions" className="flex flex-wrap gap-1">
@@ -57,7 +57,7 @@ type IngredientRowsProps = {
   problems: FieldProblems;
   onChange: (rows: IngredientRow[]) => void;
   onAdd: (row: IngredientRow) => void;
-  // Offers searching for another food for a row that has one, from its kcal
+  // Offers searching for another food for a row that has one, from its macros
   // line or warning; left out, those only show.
   onSwap?: (row: IngredientRow) => void;
   // Offers Add ingredient: a search over Foods and the Catalog, which the

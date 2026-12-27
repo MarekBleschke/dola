@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { ingredientCount } from "./ingredientKcal";
+import { ingredientCount } from "./ingredientCount";
 import type { CatalogProduct } from "../foods/foods";
 import type { CustomFood, LinkedFood } from "./recipeDraft";
 
@@ -46,7 +46,14 @@ test.each([
   ["a unit with space around it", row("50", " g ", { food: oats }), 190],
   ["an amount still blank", row("", "g", { food: oats }), 0],
 ])("counts %s", (_name, ingredient, kcal) => {
-  expect(ingredientCount(ingredient)).toEqual({ kcal: expect.closeTo(kcal, 6) as number });
+  expect(ingredientCount(ingredient)).toMatchObject({ macros: { calories: expect.closeTo(kcal, 6) as number } });
+});
+
+test.each([
+  ["a basis unit", row("0.05", "kg", { food: oats })],
+  ["a portion", row("5", "łyżka", { food: oats })],
+])("counts protein, fat and carbs along with kcal, in %s", (_name, ingredient) => {
+  expect(ingredientCount(ingredient)).toEqual({ macros: { calories: 190, protein: 6.5, fat: 3.5, carbs: 30 } });
 });
 
 test("a unit in another case doesn't convert, as on the server", () => {
@@ -78,7 +85,7 @@ test.each([
   ["litres, per 100 ml", row("0.5", "L", { custom: egg }, "Sok"), 700],
   ["another unit, through a portion named after it", row("2", " szt ", { custom: egg }, "Jajko"), 140],
 ])("counts an unsaved custom row in %s, as the food saving creates", (_name, ingredient, kcal) => {
-  expect(ingredientCount(ingredient)).toEqual({ kcal: expect.closeTo(kcal, 6) as number });
+  expect(ingredientCount(ingredient)).toMatchObject({ macros: { calories: expect.closeTo(kcal, 6) as number } });
 });
 
 test("an unsaved custom row in another unit without its grams per unit isn't counted", () => {

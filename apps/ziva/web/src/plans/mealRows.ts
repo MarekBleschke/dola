@@ -42,7 +42,7 @@ export function inPlanLabel(days: { meals: Meal[] }[], recipe: { id: number; ser
   return `in plan ${formatServings(total)}/${formatServings(recipe.servings)}`;
 }
 
-type Macros = { calories: number; protein: number; carbs: number; fat: number };
+export type Macros = { calories: number; protein: number; carbs: number; fat: number };
 type RecipeMacros = { id: number; macros: Macros | null };
 
 // Per serving. Nothing for a placeholder or a recipe with unknown macros, which is
@@ -68,12 +68,11 @@ export function dayMacros(meals: Meal[], recipes: RecipeMacros[]): Macros {
   return total;
 }
 
-// A meal's kcal for all its servings, or why there is no figure to show: it has no
+// A meal's macros for all its servings, or why there are none to show: it has no
 // recipe, or its recipe's macros aren't known.
-export function mealKcal(meal: Meal, recipes: RecipeMacros[]): number | "placeholder" | "unknown" {
+export function mealMacros(meal: Meal, recipes: RecipeMacros[]): Macros | "placeholder" | "unknown" {
   if (meal.recipeId === null) return "placeholder";
-  const macros = macrosOf(meal, recipes);
-  return macros ? macros.calories * meal.servings : "unknown";
+  return macrosOf(meal, recipes) ? dayMacros([meal], recipes) : "unknown";
 }
 
 // An incomplete day has meals that dayMacros can only count as 0, so its totals are

@@ -2,11 +2,15 @@ package cli
 
 import (
 	"fmt"
+	"math"
+	"regexp"
 	"strconv"
 	"strings"
 )
 
 const baseURLOption = "base-url"
+
+var datePattern = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 
 // globalOptions work on every command. -h and --help do too, and are found first.
 var globalOptions = []Param{
@@ -164,11 +168,21 @@ func findOption(command *Command, flag string) *Param {
 }
 
 func (p Param) check(label, value string, refuse func(string, ...any) error) error {
-	if p.Kind != Positive {
-		return nil
-	}
-	if number, err := strconv.ParseInt(value, 10, 64); err != nil || number <= 0 {
-		return refuse("%s must be a whole number from 1, not %q", label, value)
+	switch p.Kind {
+	case Positive:
+		if number, err := strconv.ParseInt(value, 10, 64); err != nil || number <= 0 {
+			return refuse("%s must be a whole number from 1, not %q", label, value)
+		}
+	case Date:
+		// Only the form is checked here: a date such as 30 February is Ziva's to
+		// refuse, and relative ones such as "today" depend on a time zone.
+		if !datePattern.MatchString(value) {
+			return refuse("%s must be a date written as YYYY-MM-DD, not %q", label, value)
+		}
+	case Decimal:
+		if number, err := strconv.ParseFloat(value, 64); err != nil || math.IsNaN(number) || math.IsInf(number, 0) {
+			return refuse("%s must be a number, not %q", label, value)
+		}
 	}
 	return nil
 }

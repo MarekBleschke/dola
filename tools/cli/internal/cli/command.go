@@ -50,6 +50,8 @@ const (
 	Text     Kind = iota
 	Positive      // a whole number from 1, such as an ID or a revision
 	Switch        // an option without a value
+	Date          // a calendar date written as YYYY-MM-DD; Ziva says whether it exists
+	Decimal       // a finite number, with or without decimals; Ziva says whether it fits
 )
 
 // Operation is one operation of Ziva's API, as its OpenAPI document names it.
@@ -87,6 +89,12 @@ func (c *Call) Text(name string) string { return c.values[name] }
 // Number returns the value of a Positive argument or option, 0 when it wasn't given.
 func (c *Call) Number(name string) int64 {
 	number, _ := strconv.ParseInt(c.values[name], 10, 64)
+	return number
+}
+
+// Decimal returns the value of a Decimal argument or option, 0 when it wasn't given.
+func (c *Call) Decimal(name string) float64 {
+	number, _ := strconv.ParseFloat(c.values[name], 64)
 	return number
 }
 

@@ -10,6 +10,7 @@ import (
 
 	"github.com/MarekBleschke/dola/apps/ziva/internal/mealprep/app"
 	"github.com/MarekBleschke/dola/apps/ziva/internal/mealprep/domain"
+	"github.com/MarekBleschke/dola/apps/ziva/internal/platform/requestkeyapi"
 )
 
 type planRow struct {
@@ -63,6 +64,7 @@ type planPath struct {
 }
 
 type createPlanInput struct {
+	requestkeyapi.Input
 	Body struct {
 		Name string `json:"name"`
 	}
@@ -76,6 +78,7 @@ type savePlanInput struct {
 // duplicatePlanInput has an optional body, because the copy's name is all it
 // could say.
 type duplicatePlanInput struct {
+	requestkeyapi.Input
 	ID   int64 `path:"id"`
 	Body *struct {
 		Name *string `json:"name,omitempty"`
@@ -121,9 +124,9 @@ func registerPlans(api huma.API, plans *app.Plans) {
 		Summary:       "Create an empty plan",
 		Tags:          []string{tag},
 		DefaultStatus: http.StatusCreated,
-		Errors:        []int{http.StatusUnprocessableEntity},
+		Errors:        []int{http.StatusConflict, http.StatusGone, http.StatusUnprocessableEntity},
 	}, func(ctx context.Context, input *createPlanInput) (*planOutput, error) {
-		return planResult(plans.Create(ctx, input.Body.Name))
+		return planResult(plans.Create(ctx, input.Key(), input.Body.Name))
 	})
 
 	huma.Register(api, huma.Operation{
@@ -169,13 +172,13 @@ func registerPlans(api huma.API, plans *app.Plans) {
 		Summary:       "Copy a plan into a new plan that isn't current",
 		Tags:          []string{tag},
 		DefaultStatus: http.StatusCreated,
-		Errors:        []int{http.StatusNotFound, http.StatusUnprocessableEntity},
+		Errors:        []int{http.StatusNotFound, http.StatusConflict, http.StatusGone, http.StatusUnprocessableEntity},
 	}, func(ctx context.Context, input *duplicatePlanInput) (*planOutput, error) {
 		var name *string
 		if input.Body != nil {
 			name = input.Body.Name
 		}
-		return planResult(plans.Duplicate(ctx, input.ID, name))
+		return planResult(plans.Duplicate(ctx, input.Key(), input.ID, name))
 	})
 
 	huma.Register(api, huma.Operation{
@@ -216,6 +219,9 @@ func planResult(plan app.Plan, err error) (*planOutput, error) {
 
 // planError gives a use case's error its HTTP status. Anything else is a 500.
 func planError(err error) error {
+	if refused := requestkeyapi.Problem(err); refused != nil {
+		return refused
+	}
 	var invalid *app.InvalidPlanError
 	switch {
 	case errors.Is(err, app.ErrPlanNotFound):

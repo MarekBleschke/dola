@@ -12,6 +12,8 @@ var permanent = []Exception{
 	{"add-plan-items-to-grocery-list", "", "sends the items a device showed for a plan it added offline"},
 	{"list-recipe-groceries", "", "fills a device's offline copy of every recipe's groceries"},
 
+	{"get-current-plan-view", "", "is covered by `plans view current`, which reads which plan is current and then its view"},
+
 	// An agent knows an item by its ID. A device may not have one yet.
 	{"change-grocery-item", "addKey", "names an item that a device added offline, before it has an ID"},
 	{"move-grocery-items", "afterAddKey", "names an item that a device added offline, before it has an ID"},

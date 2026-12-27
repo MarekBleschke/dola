@@ -562,7 +562,7 @@ func TestDeletedRecipeMealsBecomeNamedPlaceholdersWithWarnings(t *testing.T) {
 	if err := recipes.Delete(ctx, recipe.ID); err != nil {
 		t.Fatal(err)
 	}
-	plans := app.NewPlans(storage.plans, &fakeMealTypeStore{mealTypes: []app.MealType{{ID: 1, Name: "Lunch"}}}, strings.Compare, func() time.Time { return noon })
+	plans := app.NewPlans(storage.plans, &fakeMealTypeStore{mealTypes: []app.MealType{{ID: 1, Name: "Lunch"}}}, nil, strings.Compare, func() time.Time { return noon })
 	view, err := plans.View(ctx, 9)
 	if err != nil {
 		t.Fatal(err)

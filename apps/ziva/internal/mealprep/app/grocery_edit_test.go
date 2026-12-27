@@ -88,7 +88,7 @@ func TestAddingAPlanAgainRestoresItsRemovedItemAsAFreshCopy(t *testing.T) {
 	rid := domain.RecipeID(1)
 	source := newFakePlanStore(app.Plan{ID: 7, Name: "Week", Days: []app.PlanDay{{Meals: []app.PlanMeal{{RecipeID: &rid, Servings: 1}}}}})
 	source.recipes = []domain.Recipe{{ID: rid, Name: "Soup", Servings: 1, Ingredients: []domain.Ingredient{{Name: "Carrots", Amount: 300, Unit: "g"}}}}
-	plans := app.NewPlans(source, &fakeMealTypeStore{}, strings.Compare, func() time.Time { return noon })
+	plans := app.NewPlans(source, &fakeMealTypeStore{}, nil, strings.Compare, func() time.Time { return noon })
 	lists := app.NewGroceryLists(&fakeGroceryStore{lists: map[int64]app.SavedGroceryList{}}, plans, nil, func() time.Time { return noon })
 	pid := int64(7)
 	created, err := lists.Create(ctx, "", &pid)

@@ -19,7 +19,9 @@ var getCurrentPlan = Operation{"get-current-plan", "GET", "/current-plan"}
 var currentPlanUse = Use{getCurrentPlan, nil}
 
 // Plan returns the ID that a PlanID argument or option names. For `current` it
-// asks Ziva, and fails with no_current_plan when no plan is.
+// asks Ziva, and fails with no_current_plan when no plan is. The ID then takes
+// current's place, so that Text and Number give it too and a command that reads
+// the plan twice gets the same one.
 func (c *Call) Plan(ctx context.Context, name string) (int64, error) {
 	if c.Text(name) != currentPlan {
 		return c.Number(name), nil
@@ -41,17 +43,19 @@ func (c *Call) Plan(ctx context.Context, name string) (int64, error) {
 		}
 	}
 	c.currentPlanID = *answer.PlanID
+	c.values[name] = strconv.FormatInt(*answer.PlanID, 10)
 	return *answer.PlanID, nil
 }
 
-// namingCurrentPlan adds the plan that `current` meant to an unknown outcome.
-// Another plan may be current when the command is repeated.
+// namingCurrentPlan adds the plan that `current` meant to the errors after which
+// the command is run again: an unknown outcome and a deletion to confirm.
+// Another plan may be current by then.
 func (c *Call) namingCurrentPlan(err error) error {
 	if c.currentPlanID == 0 {
 		return err
 	}
 	problem := toError(err)
-	if problem.Code != codeOutcomeUnknown {
+	if problem.Code != codeOutcomeUnknown && problem.Code != codeConfirmationRequired {
 		return err
 	}
 	problem.Details["planId"] = c.currentPlanID

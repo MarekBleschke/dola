@@ -5,6 +5,7 @@ import { useNavigate } from "react-router";
 import { useState } from "react";
 import { GenerateGroceryListSheet } from "../groceries/GenerateGroceryListSheet";
 import { useOfflineStatus } from "../offline/offline";
+import { useRequestKey } from "../useRequestKey";
 import { comparePlans, createPlan, planKey, fetchPlans, fetchPlanView, plansKey, planViewKey, type PlanView } from "./planData";
 import { formatSummaryNumber } from "../numbers";
 import { ZivaPage } from "../ZivaPage";
@@ -23,7 +24,8 @@ export function Plans() {
   const navigate = useNavigate();
   const { offline } = useOfflineStatus();
   const [creating, setCreating] = useState(false);
-  const create = useMutation({ networkMode: "always", mutationFn: createPlan, onSuccess: async plan => {
+  const sendOnce = useRequestKey();
+  const create = useMutation({ networkMode: "always", mutationFn: (name: string) => createPlan(name, sendOnce), onSuccess: async plan => {
     client.setQueryData(planKey(plan.id), plan);
     await client.invalidateQueries({ queryKey: plansKey });
     navigate(`/plans/${plan.id}`);

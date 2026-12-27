@@ -1,6 +1,7 @@
 import { ApiError } from "../api/errors";
 import { api } from "../api/client";
 import type { components } from "../api/schema";
+import type { SendOnce } from "../useRequestKey";
 
 export type Plan = components["schemas"]["PlanDocument"];
 export type PlanView = components["schemas"]["PlanView"];
@@ -42,8 +43,8 @@ export async function fetchPlanView(id: number) {
   return data;
 }
 
-export async function createPlan(name: string) {
-  const { data, error, response } = await api.POST("/plans", { body: { name } });
+export async function createPlan(name: string, sendOnce: SendOnce) {
+  const { data, error, response } = await sendOnce({ name }, (header) => api.POST("/plans", { params: { header }, body: { name } }));
   if (error) throw new ApiError(response.status, error);
   return data;
 }
@@ -54,8 +55,8 @@ export async function savePlan(plan: Plan) {
   return data;
 }
 
-export async function duplicatePlan(id: number) {
-  const { data, error, response } = await api.POST("/plans/{id}/duplicate", { params: { path: { id } } });
+export async function duplicatePlan(id: number, sendOnce: SendOnce) {
+  const { data, error, response } = await sendOnce({ id }, (header) => api.POST("/plans/{id}/duplicate", { params: { header, path: { id } } }));
   if (error) throw new ApiError(response.status, error);
   return data;
 }

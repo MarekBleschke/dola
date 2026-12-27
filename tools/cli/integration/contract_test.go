@@ -149,6 +149,13 @@ func TestWrongUsageIsAJSONErrorAndNeverReachesTheServer(t *testing.T) {
 		{args: []string{"groceries", "move-items", "1", "--items", "2"}, message: "--after"},
 		{args: []string{"groceries", "move-items", "1", "--items", "2", "--top", "--bottom"}, message: "--bottom"},
 		{args: []string{"groceries", "undo-removal", "1"}, message: "--token"},
+		{args: []string{"plans", "get", "week"}, message: "or current"},
+		{args: []string{"plans", "view", "1", "--only", "macros"}, message: "macros"},
+		{args: []string{"plans", "create"}, message: "--name"},
+		{args: []string{"plans", "rename", "1"}, message: "--name"},
+		{args: []string{"plans", "edit", "1"}, input: `{"name":"Week"}`, message: "--revision"},
+		{args: []string{"plans", "edit", "current", "--revision", "1"}, input: `{"current":true}`, message: `"current"`},
+		{args: []string{"plans", "clear-current", "1"}, message: `"1"`},
 		{args: []string{"--base-url", "ziva", "recipes", "list"}, message: "ziva"},
 	} {
 		t.Run(strings.Join(test.args, " ")+test.input, func(t *testing.T) {

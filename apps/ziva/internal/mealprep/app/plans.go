@@ -11,6 +11,7 @@ import (
 
 	"github.com/MarekBleschke/dola/apps/ziva/internal/mealprep/domain"
 	"github.com/MarekBleschke/dola/apps/ziva/internal/platform/diagnostics"
+	"github.com/MarekBleschke/dola/apps/ziva/internal/platform/requestkeys"
 )
 
 // ErrPlanNotFound means no plan has the id asked for.
@@ -121,14 +122,15 @@ type PlanStore interface {
 type Plans struct {
 	store     PlanStore
 	mealTypes MealTypeStore
+	keys      *requestkeys.Keys
 	compare   domain.CompareNames
 	now       func() time.Time
 }
 
-// NewPlans returns the plan use cases over store. Names sort by compare, and
-// changes are stamped with now.
-func NewPlans(store PlanStore, mealTypes MealTypeStore, compare domain.CompareNames, now func() time.Time) *Plans {
-	return &Plans{store: store, mealTypes: mealTypes, compare: compare, now: now}
+// NewPlans returns the plan use cases over store. Creates are remembered in
+// keys, names sort by compare, and changes are stamped with now.
+func NewPlans(store PlanStore, mealTypes MealTypeStore, keys *requestkeys.Keys, compare domain.CompareNames, now func() time.Time) *Plans {
+	return &Plans{store: store, mealTypes: mealTypes, keys: keys, compare: compare, now: now}
 }
 
 // List returns every plan, most recently changed first. Plans changed at the same
@@ -153,8 +155,36 @@ func (p *Plans) List(ctx context.Context) ([]PlanSummary, error) {
 	return summaries, nil
 }
 
-// Create stores a new, empty plan under name.
-func (p *Plans) Create(ctx context.Context, name string) (Plan, error) {
+// Create stores a new, empty plan under name. Repeated under the same key, it
+// returns the plan made the first time.
+func (p *Plans) Create(ctx context.Context, key requestkeys.Key, name string) (Plan, error) {
+	content := struct{ Name string }{name}
+	return p.createOnce(ctx, key, "create-plan", content, func(ctx context.Context) (Plan, error) {
+		return p.create(ctx, name)
+	})
+}
+
+// createOnce runs create, which makes one plan, unless operation already made it
+// from the same content under key.
+func (p *Plans) createOnce(ctx context.Context, key requestkeys.Key, operation string, content any, create func(context.Context) (Plan, error)) (Plan, error) {
+	return requestkeys.Do(ctx, p.keys, key, requestkeys.Change[Plan]{
+		Operation: operation,
+		Content:   content,
+		Make: func(ctx context.Context) (Plan, []int64, error) {
+			plan, err := create(ctx)
+			return plan, []int64{plan.ID}, err
+		},
+		Read: func(ctx context.Context, made []int64) (Plan, error) {
+			plan, err := p.Get(ctx, made[0])
+			if errors.Is(err, ErrPlanNotFound) {
+				return Plan{}, requestkeys.ErrResultDeleted
+			}
+			return plan, err
+		},
+	})
+}
+
+func (p *Plans) create(ctx context.Context, name string) (Plan, error) {
 	name = strings.TrimSpace(name)
 	var report diagnostics.Report[string]
 	checkName(name, &report)
@@ -238,8 +268,19 @@ func (p *Plans) Save(ctx context.Context, plan Plan) (Plan, error) {
 }
 
 // Duplicate stores a copy of a plan's days, meals and cook order as a new plan,
-// which is not current. A nil name calls it "<name> (copy)".
-func (p *Plans) Duplicate(ctx context.Context, id int64, name *string) (Plan, error) {
+// which is not current. A nil name calls it "<name> (copy)". Repeated under the
+// same key, it returns the copy made the first time.
+func (p *Plans) Duplicate(ctx context.Context, key requestkeys.Key, id int64, name *string) (Plan, error) {
+	content := struct {
+		ID   int64
+		Name *string
+	}{id, name}
+	return p.createOnce(ctx, key, "duplicate-plan", content, func(ctx context.Context) (Plan, error) {
+		return p.duplicate(ctx, id, name)
+	})
+}
+
+func (p *Plans) duplicate(ctx context.Context, id int64, name *string) (Plan, error) {
 	source, err := p.Get(ctx, id)
 	if err != nil {
 		return Plan{}, err

@@ -43,7 +43,7 @@ func serveKeyedLibrary(t *testing.T) *keyedLibrary {
 	api.Register(testAPI,
 		app.NewMealTypes(mealTypes),
 		app.NewRecipes(store.NewRecipes(db), foods, store.NewIngredientLinks(db), store.NewTransactions(db), keys, strings.Compare),
-		app.NewPlans(store.NewPlans(db), mealTypes, strings.Compare, time.Now))
+		app.NewPlans(store.NewPlans(db), mealTypes, keys, strings.Compare, time.Now))
 	api.RegisterFoods(testAPI, foods)
 	api.RegisterVariantGroups(testAPI, app.NewVariantGroups(store.NewVariantGroups(db), strings.Compare))
 	return library
@@ -211,4 +211,41 @@ func TestARepeatedCreateReturnsTheFoodAsItIsNow(t *testing.T) {
 	if got := library.count("/foods"); got != 0 {
 		t.Errorf("the library has %d foods, want none", got)
 	}
+}
+
+func TestARepeatedPlanCreateMakesOnePlan(t *testing.T) {
+	library := serveKeyedLibrary(t)
+	body := map[string]any{"name": "Sample week"}
+	first := library.send("a", "/plans", body, http.StatusCreated)
+
+	repeated := library.send("a", "/plans", body, http.StatusCreated)
+
+	if repeated["id"] != first["id"] || library.count("/plans") != 1 {
+		t.Errorf("the repeat returned %v and left %d plans, want plan %v alone", repeated, library.count("/plans"), first["id"])
+	}
+	library.send("a", "/plans", map[string]any{"name": "Other week"}, http.StatusConflict)
+	if response := library.Delete(fmt.Sprintf("/plans/%v", first["id"])); response.Code != http.StatusNoContent {
+		t.Fatalf("deleting: %s", response.Body)
+	}
+	library.send("a", "/plans", body, http.StatusGone)
+	if got := library.count("/plans"); got != 0 {
+		t.Errorf("%d plans after the refusals, want none", got)
+	}
+}
+
+func TestARepeatedPlanDuplicateMakesOneCopy(t *testing.T) {
+	library := serveKeyedLibrary(t)
+	source := library.send("", "/plans", map[string]any{"name": "Sample week"}, http.StatusCreated)
+	other := library.send("", "/plans", map[string]any{"name": "Other week"}, http.StatusCreated)
+	path := fmt.Sprintf("/plans/%v/duplicate", source["id"])
+	first := library.send("a", path, map[string]any{}, http.StatusCreated)
+
+	repeated := library.send("a", path, map[string]any{}, http.StatusCreated)
+
+	if repeated["id"] != first["id"] || library.count("/plans") != 3 {
+		t.Errorf("the repeat returned %v and left %d plans, want copy %v", repeated, library.count("/plans"), first["id"])
+	}
+	library.send("a", path, map[string]any{"name": "Spare week"}, http.StatusConflict)
+	library.send("a", fmt.Sprintf("/plans/%v/duplicate", other["id"]), map[string]any{}, http.StatusConflict)
+	library.send("a", "/plans", map[string]any{"name": "Sample week"}, http.StatusConflict)
 }

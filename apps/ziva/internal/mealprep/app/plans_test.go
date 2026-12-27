@@ -116,7 +116,7 @@ var seededMealTypes = &fakeMealTypeStore{mealTypes: []app.MealType{
 }}
 
 func plansOver(store app.PlanStore) *app.Plans {
-	return app.NewPlans(store, seededMealTypes, strings.Compare, func() time.Time { return noon })
+	return app.NewPlans(store, seededMealTypes, nil, strings.Compare, func() time.Time { return noon })
 }
 
 func planProblems(t *testing.T, err error) map[string]string {
@@ -155,7 +155,7 @@ func named(name string) *string {
 func TestDuplicatingAPlanCopiesItsDaysMealsAndCookOrder(t *testing.T) {
 	source := aFullPlan()
 
-	got, err := plansOver(newFakePlanStore(source)).Duplicate(context.Background(), source.ID, nil)
+	got, err := plansOver(newFakePlanStore(source)).Duplicate(context.Background(), "", source.ID, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +174,7 @@ func TestDuplicatingAPlanCopiesItsDaysMealsAndCookOrder(t *testing.T) {
 func TestADuplicateIsANewPlanThatIsNotCurrent(t *testing.T) {
 	source := aFullPlan()
 
-	got, err := plansOver(newFakePlanStore(source)).Duplicate(context.Background(), source.ID, nil)
+	got, err := plansOver(newFakePlanStore(source)).Duplicate(context.Background(), "", source.ID, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +194,7 @@ func TestDuplicatingLeavesTheSourceAlone(t *testing.T) {
 	source := aFullPlan()
 	store := newFakePlanStore(source)
 
-	if _, err := plansOver(store).Duplicate(context.Background(), source.ID, nil); err != nil {
+	if _, err := plansOver(store).Duplicate(context.Background(), "", source.ID, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -206,7 +206,7 @@ func TestDuplicatingLeavesTheSourceAlone(t *testing.T) {
 func TestADuplicateIsCalledACopyByDefault(t *testing.T) {
 	source := aFullPlan()
 
-	got, err := plansOver(newFakePlanStore(source)).Duplicate(context.Background(), source.ID, nil)
+	got, err := plansOver(newFakePlanStore(source)).Duplicate(context.Background(), "", source.ID, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,7 +219,7 @@ func TestADuplicateIsCalledACopyByDefault(t *testing.T) {
 func TestADuplicateTakesTheNameGiven(t *testing.T) {
 	source := aFullPlan()
 
-	got, err := plansOver(newFakePlanStore(source)).Duplicate(context.Background(), source.ID, named("  Week 46 "))
+	got, err := plansOver(newFakePlanStore(source)).Duplicate(context.Background(), "", source.ID, named("  Week 46 "))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -233,7 +233,7 @@ func TestADuplicateGivenABlankNameIsRefused(t *testing.T) {
 	source := aFullPlan()
 	store := newFakePlanStore(source)
 
-	_, err := plansOver(store).Duplicate(context.Background(), source.ID, named("   "))
+	_, err := plansOver(store).Duplicate(context.Background(), "", source.ID, named("   "))
 
 	if got := planProblems(t, err); got["name"] == "" {
 		t.Errorf("problems = %v, want one at name", got)
@@ -244,7 +244,7 @@ func TestADuplicateGivenABlankNameIsRefused(t *testing.T) {
 }
 
 func TestDuplicatingAMissingPlanIsNotFound(t *testing.T) {
-	_, err := plansOver(newFakePlanStore()).Duplicate(context.Background(), 1, nil)
+	_, err := plansOver(newFakePlanStore()).Duplicate(context.Background(), "", 1, nil)
 
 	if !errors.Is(err, app.ErrPlanNotFound) {
 		t.Errorf("error = %v, want ErrPlanNotFound", err)
@@ -255,7 +255,7 @@ func TestADuplicateFollowsTheMealTypeOrder(t *testing.T) {
 	source := aFullPlan()
 	slices.Reverse(source.Days[0].Meals)
 
-	got, err := plansOver(newFakePlanStore(source)).Duplicate(context.Background(), source.ID, nil)
+	got, err := plansOver(newFakePlanStore(source)).Duplicate(context.Background(), "", source.ID, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -266,7 +266,7 @@ func TestADuplicateFollowsTheMealTypeOrder(t *testing.T) {
 }
 
 func TestCreatingAPlanGivesItTheNameAndNoDays(t *testing.T) {
-	got, err := plansOver(newFakePlanStore()).Create(context.Background(), "  Week 45 ")
+	got, err := plansOver(newFakePlanStore()).Create(context.Background(), "", "  Week 45 ")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -285,7 +285,7 @@ func TestCreatingAPlanGivesItTheNameAndNoDays(t *testing.T) {
 func TestAPlanNeedsAName(t *testing.T) {
 	store := newFakePlanStore()
 
-	_, err := plansOver(store).Create(context.Background(), "   ")
+	_, err := plansOver(store).Create(context.Background(), "", "   ")
 
 	if got := planProblems(t, err); got["name"] == "" {
 		t.Errorf("problems = %v, want one at name", got)
@@ -555,7 +555,7 @@ func TestReadingAPlanFollowsALaterReorderOfMealTypes(t *testing.T) {
 	reordered := &fakeMealTypeStore{mealTypes: []app.MealType{
 		{ID: 3, Name: "Dinner"}, {ID: 1, Name: "Breakfast"}, {ID: 2, Name: "Lunch"},
 	}}
-	plans := app.NewPlans(store, reordered, strings.Compare, func() time.Time { return noon })
+	plans := app.NewPlans(store, reordered, nil, strings.Compare, func() time.Time { return noon })
 
 	got, err := plans.Get(context.Background(), 1)
 	if err != nil {

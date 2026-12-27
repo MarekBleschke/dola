@@ -11,6 +11,7 @@ import (
 
 	"github.com/MarekBleschke/dola/apps/ziva/internal/mealprep/app"
 	"github.com/MarekBleschke/dola/apps/ziva/internal/mealprep/domain"
+	"github.com/MarekBleschke/dola/packages/database"
 )
 
 // timeLayout matches the default of mealprep_plans.updated_at.
@@ -211,8 +212,12 @@ func (s *Plans) RecipesByID(ctx context.Context, ids []domain.RecipeID) ([]domai
 	return recipes, nil
 }
 
-// inTx runs work in one transaction, so that it sees a single version of a plan.
+// inTx runs work in one transaction, so that it sees a single version of a plan:
+// the one ctx carries, such as a request key's, or one of its own.
 func (s *Plans) inTx(ctx context.Context, work func(tx *sql.Tx) error) error {
+	if tx, joined := database.TxFrom(ctx); joined {
+		return work(tx)
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err

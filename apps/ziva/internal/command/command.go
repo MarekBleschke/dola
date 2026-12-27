@@ -49,7 +49,7 @@ func NewServer(frontend fs.FS, db *sql.DB, catalog *mealprepcatalog.Catalog, com
 	})
 	keys := requestkeys.New(requestkeystore.New(db), time.Now)
 	mealTypes := mealprepstore.NewMealTypes(db)
-	plans := mealprepapp.NewPlans(mealprepstore.NewPlans(db), mealTypes, compare, time.Now)
+	plans := mealprepapp.NewPlans(mealprepstore.NewPlans(db), mealTypes, keys, compare, time.Now)
 	foods := mealprepapp.NewFoods(mealprepstore.NewFoods(db), catalog, keys, compare)
 	transactions := mealprepstore.NewTransactions(db)
 	recipes := mealprepapp.NewRecipes(mealprepstore.NewRecipes(db), foods, mealprepstore.NewIngredientLinks(db), transactions, keys, compare)

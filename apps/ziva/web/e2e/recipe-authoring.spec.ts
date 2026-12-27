@@ -396,7 +396,7 @@ test("a deleted recipe's meals become placeholders in every plan opened earlier,
   await warning.getByRole("button", { name: "Delete recipe", exact: true }).click();
   await expect(page.getByText("No recipes yet.")).toBeVisible();
   for (const [plan, count] of [[first, 2], [second, 1]] as const) {
-    await expect(await openPlan(page, plan.name)).toHaveText(Array(count).fill(/Soup.*1\.5 servings · placeholder$/));
+    await expect(await openPlan(page, plan.name)).toHaveText(Array(count).fill(/Soup.*placeholder1\.5 servings$/));
     await page.getByRole("button", { name: "Add day", exact: true }).click();
     await expect.poll(async () => (await (await request.get(`/api/plans/${plan.id}`)).json()).days.length).toBe(2);
     await expect(page.getByRole("alert")).toHaveCount(0);

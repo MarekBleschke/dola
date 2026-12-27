@@ -20,6 +20,7 @@ var nouns = []Noun{
 	{"foods", "Search the food library and the Catalog."},
 	{"books", "Keep recipe books, and file recipes and variant groups in them."},
 	{"variant-groups", "Keep the groups of recipes that are versions of one dish."},
+	{"groceries", "Read and keep grocery lists and their items."},
 	{"meal-types", "Keep the ordered list of meal types that plans and intake use."},
 	{"intake", "Read what was eaten on a date or in a range of dates."},
 	{"goals", "Read and set the daily goals and their tolerances."},
@@ -30,7 +31,7 @@ var nouns = []Noun{
 var commands []Command
 
 func init() {
-	commands = slices.Concat(recipeCommands, foodCommands, bookCommands, variantGroupCommands,
+	commands = slices.Concat(recipeCommands, foodCommands, groceryCommands, bookCommands, variantGroupCommands,
 		mealTypeCommands, intakeCommands, goalCommands, []Command{versionCommand})
 }
 

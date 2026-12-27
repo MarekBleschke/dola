@@ -32,6 +32,28 @@ Load the `designing-cli-apps` skill first. Then:
 
 An option must take a value in every command that has it, or in none, because options are read before the command is known.
 
+## Delete a record
+
+A command that deletes a record or clears an intake day uses what [`delete.go`](internal/cli/delete.go) shares, so that they all behave the same:
+
+- It needs `--yes`. Without it, nothing changes and it fails with `confirmation_required` and exit code 1; `details` holds the `record` and `effects` that the result would.
+- `--dry-run` only reads, and wins over `--yes`.
+- The result, and the dry run's, is one shape. `status` is `deleted` or `dry_run`:
+
+  ```json
+  {
+    "status": "dry_run",
+    "record": {"type": "recipe", "id": 12, "name": "Lentil soup"},
+    "effects": {"plans": [{"planId": 3, "planName": "Sample week", "mealCount": 2}], "placeholderMeals": 2}
+  }
+  ```
+
+  `record` identifies what goes: its `type`, the IDs or date that name it, and its `name` when it has one. `effects` is what else goes or changes, under names of the command's own, and `{}` when nothing does. A deleted record's effects are those read just before.
+
+To add one, give the command `Options: withDeleteOptions()`, which takes any options of its own, and `Run: runDelete(read, remove)`. `read` returns a `Deletion` and changes nothing; `remove` makes the change. A deletion that needs no confirmation in some case, such as a plan day without meals, sets `Unconfirmed`. Removing one intake entry, plan meal or grocery item needs none at all, so those commands don't use this.
+
+Test that without `--yes` and with `--dry-run` nothing changes.
+
 ## Stay in step with the API
 
 The sync check in [`internal/apisync`](internal/apisync) compares the committed OpenAPI document with the command table. It fails for an operation, parameter or body field that no command lists in its `Uses`, and says what to do:

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/http/httputil"
@@ -23,15 +24,20 @@ func TestRecipesListFindsEveryRecipeWithTheName(t *testing.T) {
 	third := ziva.CreateRecipe(t, "Soup with red lentils")
 	risotto := ziva.CreateRecipe(t, "Mushroom risotto")
 	accented := ziva.CreateRecipe(t, "Płatki owsiane")
+	// Found by its variant group's name, not its own.
+	group := decodeObject(t, ziva.Request(t, http.MethodPost, "/variant-groups", map[string]any{"name": "Breakfast"}))
+	grouped := decodeObject(t, ziva.Request(t, http.MethodPost, "/recipes", map[string]any{"name": "Toast", "variantGroupId": group["id"]}))
+	toast := int64(grouped["id"].(float64))
 
 	for _, test := range []struct {
 		args []string
 		want []int64
 	}{
-		{nil, []int64{first.ID, second.ID, third.ID, risotto.ID, accented.ID}},
-		{[]string{"--name", "soup lent"}, []int64{first.ID, second.ID, third.ID}},
-		{[]string{"--name", "plat ows"}, []int64{accented.ID}},
-		{[]string{"--name", "pancakes"}, []int64{}},
+		{nil, []int64{first.ID, second.ID, third.ID, risotto.ID, accented.ID, toast}},
+		{[]string{"--query", "break"}, []int64{toast}},
+		{[]string{"--query", "soup lent"}, []int64{first.ID, second.ID, third.ID}},
+		{[]string{"--query", "plat ows"}, []int64{accented.ID}},
+		{[]string{"--query", "pancakes"}, []int64{}},
 	} {
 		var rows []struct{ ID int64 }
 		result := testsupport.Run(t, ziva.BaseURL, append([]string{"recipes", "list"}, test.args...)...)
@@ -44,6 +50,110 @@ func TestRecipesListFindsEveryRecipeWithTheName(t *testing.T) {
 		if rows == nil || !slices.Equal(got, test.want) {
 			t.Errorf("recipes list %q returned IDs %v, want %v: %s", test.args, got, test.want, result.Stdout)
 		}
+	}
+}
+
+func TestRecipesListReturnsShortRows(t *testing.T) {
+	ziva := testsupport.StartZiva(t)
+	ziva.Request(t, http.MethodPost, "/recipes", json.RawMessage(`{
+		"name":"Porridge","description":"Simmer.","ingredients":[{"amount":60,"unit":"g","name":"Oats"}]
+	}`))
+	var rows []map[string]any
+	testsupport.Run(t, ziva.BaseURL, "recipes", "list").Decode(t, &rows)
+	want := []string{"id", "ingredientCount", "macros", "name", "servings", "tags", "usedByPlanCount", "variantGroup"}
+	if len(rows) != 1 || !slices.Equal(slices.Sorted(maps.Keys(rows[0])), want) {
+		t.Errorf("rows = %v, want one with only %q", rows, want)
+	}
+}
+
+func TestRecipesDeleteNeedsYesAndChangesNothingWithoutIt(t *testing.T) {
+	ziva := testsupport.StartZiva(t)
+	recipe := ziva.CreateRecipe(t, "Lentil soup")
+	id := fmt.Sprint(recipe.ID)
+	record := map[string]any{"type": "recipe", "id": float64(recipe.ID), "name": "Lentil soup"}
+
+	problem := testsupport.Run(t, ziva.BaseURL, "recipes", "delete", id).Fails(t, 1, "confirmation_required")
+	if !reflect.DeepEqual(problem.Details["record"], record) || problem.Details["effects"] == nil {
+		t.Errorf("details = %v, want the recipe and what deleting it affects", problem.Details)
+	}
+	testsupport.Run(t, ziva.BaseURL, "recipes", "get", id).Object(t)
+
+	deleted := testsupport.Run(t, ziva.BaseURL, "recipes", "delete", id, "--yes").Object(t)
+	if deleted["status"] != "deleted" || !reflect.DeepEqual(deleted["record"], record) {
+		t.Errorf("result = %v, want the deleted recipe", deleted)
+	}
+	testsupport.Run(t, ziva.BaseURL, "recipes", "get", id).Fails(t, 1, "not_found")
+	testsupport.Run(t, ziva.BaseURL, "recipes", "delete", id, "--yes").Fails(t, 1, "not_found")
+}
+
+func TestRecipesDeleteDryRunNamesThePlansAndMealsItAffects(t *testing.T) {
+	ziva := testsupport.StartZiva(t)
+	recipe := ziva.CreateRecipe(t, "Lentil soup")
+	id := fmt.Sprint(recipe.ID)
+	var mealTypes []struct{ ID int64 }
+	if err := json.Unmarshal(ziva.Request(t, http.MethodGet, "/meal-types", nil), &mealTypes); err != nil || len(mealTypes) == 0 {
+		t.Fatalf("meal types %v: %v", mealTypes, err)
+	}
+	plan := decodeObject(t, ziva.Request(t, http.MethodPost, "/plans", map[string]any{"name": "Sample week"}))
+	meal := map[string]any{"mealTypeId": mealTypes[0].ID, "recipeId": recipe.ID, "servings": 1}
+	planPath := fmt.Sprintf("/plans/%v", plan["id"])
+	ziva.Request(t, http.MethodPut, planPath, map[string]any{
+		"revision": plan["revision"], "name": "Sample week", "cookOrder": []int64{},
+		"days": []any{
+			map[string]any{"label": "Day 1", "meals": []any{meal}},
+			map[string]any{"label": "Day 2", "meals": []any{meal}},
+		},
+	})
+	before := string(ziva.Request(t, http.MethodGet, planPath, nil))
+
+	// --dry-run wins over --yes.
+	for _, options := range [][]string{{"--dry-run"}, {"--dry-run", "--yes"}} {
+		got := testsupport.Run(t, ziva.BaseURL, append([]string{"recipes", "delete", id}, options...)...).Object(t)
+		want := map[string]any{
+			"status": "dry_run",
+			"record": map[string]any{"type": "recipe", "id": float64(recipe.ID), "name": "Lentil soup"},
+			"effects": map[string]any{
+				"plans":            []any{map[string]any{"planId": plan["id"], "planName": "Sample week", "mealCount": float64(2)}},
+				"placeholderMeals": float64(2),
+			},
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%q = %v, want %v", options, got, want)
+		}
+	}
+	testsupport.Run(t, ziva.BaseURL, "recipes", "get", id).Object(t)
+	if after := string(ziva.Request(t, http.MethodGet, planPath, nil)); after != before {
+		t.Errorf("the dry run changed the plan: %s", after)
+	}
+}
+
+func TestRecipesParseIngredientReadsALineWithItsWarnings(t *testing.T) {
+	ziva := testsupport.StartZiva(t)
+	read := testsupport.Run(t, ziva.BaseURL, "recipes", "parse-ingredient", "60g oats").Object(t)
+	want := map[string]any{"amount": float64(60), "unit": "g", "name": "oats"}
+	if !reflect.DeepEqual(read["ingredient"], want) || !reflect.DeepEqual(read["warnings"], []any{}) {
+		t.Errorf("read %v, want %v without warnings", read, want)
+	}
+	doubtful := testsupport.Run(t, ziva.BaseURL, "recipes", "parse-ingredient", "60 g oats").Object(t)
+	if warnings, _ := doubtful["warnings"].([]any); len(warnings) == 0 {
+		t.Errorf("read %v, want a warning for a unit apart from its amount", doubtful)
+	}
+}
+
+func TestRecipesParseIngredientListReadsEachLine(t *testing.T) {
+	ziva := testsupport.StartZiva(t)
+	var rows []struct {
+		Ingredient struct{ Name string }
+		Warnings   []struct{ Code, Message, Location string }
+	}
+	testsupport.RunJSON(t, ziva.BaseURL, `{"text":"- 60g oats\n- 200 ml milk\n"}`, "recipes", "parse-ingredient-list").Decode(t, &rows)
+	if len(rows) != 2 || rows[0].Ingredient.Name != "oats" || rows[1].Ingredient.Name != "ml milk" || len(rows[1].Warnings) == 0 {
+		t.Errorf("rows = %+v, want oats without markers, and a warning on the second", rows)
+	}
+
+	problem := testsupport.RunJSON(t, ziva.BaseURL, `{"text":"  "}`, "recipes", "parse-ingredient-list").Fails(t, 1, "validation_failed")
+	if !strings.Contains(problem.Message, "at least one ingredient") {
+		t.Errorf("message = %q", problem.Message)
 	}
 }
 

@@ -7428,6 +7428,18 @@
     "/recipes": {
       "get": {
         "operationId": "list-recipes",
+        "parameters": [
+          {
+            "description": "Only recipes whose own name or variant group's name has a word starting with each word of this, in any order, ignoring case and diacritics; left out or blank for every recipe",
+            "explode": false,
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "description": "Only recipes whose own name or variant group's name has a word starting with each word of this, in any order, ignoring case and diacritics; left out or blank for every recipe",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {

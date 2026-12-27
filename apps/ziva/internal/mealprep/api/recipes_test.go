@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"maps"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -353,6 +354,29 @@ func TestTheRecipeListAnswersWithTheContractsShape(t *testing.T) {
 		`"macros":null,"ingredientCount":0,"usedByPlanCount":0,"variantGroup":{"id":3,"name":"Breakfast toast"}}]` + "\n"
 	if got := response.Body.String(); got != want {
 		t.Errorf("body = %s, want %s", got, want)
+	}
+}
+
+// The query follows the recipe search's rule, which the use case's tests cover.
+func TestTheRecipeListTakesAQueryThatCountsVariantGroupNames(t *testing.T) {
+	testAPI := newLibraryAPI(t, []app.RecipeSummary{
+		{ID: 7, Name: "Lentil soup", Servings: 1, Tags: []string{}},
+		{ID: 8, Name: "Toast", Servings: 1, Tags: []string{}, VariantGroup: &domain.VariantGroup{ID: 3, Name: "Breakfast"}},
+	})
+
+	for query, want := range map[string][]int64{"sou%20len": {7}, "break": {8}, "pancake": {}, "": {7, 8}} {
+		response := testAPI.Get("/recipes?q=" + query)
+		var rows []struct{ ID int64 }
+		if err := json.Unmarshal(response.Body.Bytes(), &rows); err != nil || rows == nil {
+			t.Fatalf("q=%s: status %d, body %s", query, response.Code, response.Body)
+		}
+		got := []int64{}
+		for _, row := range rows {
+			got = append(got, row.ID)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("q=%s returned IDs %v, want %v", query, got, want)
+		}
 	}
 }
 

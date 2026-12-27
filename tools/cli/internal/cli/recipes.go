@@ -15,6 +15,10 @@ var (
 	getRecipe    = Operation{"get-recipe", "GET", "/recipes/{id}"}
 	createRecipe = Operation{"create-recipe", "POST", "/recipes"}
 	saveRecipe   = Operation{"save-recipe", "PUT", "/recipes/{id}"}
+	deleteRecipe = Operation{"delete-recipe", "DELETE", "/recipes/{id}"}
+
+	parseIngredient     = Operation{"parse-ingredient", "POST", "/ingredients/parse"}
+	parseIngredientList = Operation{"parse-ingredient-list", "POST", "/ingredients/parse-list"}
 )
 
 // recipeFields are the writable fields of a recipe, as JSON input names them.
@@ -54,14 +58,16 @@ var recipeID = Param{Name: "id", Kind: Positive, Help: "The recipe's ID, from re
 var recipeCommands = []Command{
 	{
 		Name:    "recipes list",
-		Summary: "List recipes, sorted by name.",
-		Options: []Param{{Name: "name", Help: "Only recipes whose name has words starting with each of these"}},
+		Summary: "List or search recipes, sorted by name.",
+		Options: []Param{{Name: "query", Help: "Only recipes whose name, or variant group's name, has words starting with each of these"}},
 		Examples: []string{
-			`ziva-cli recipes list --name "lentil soup"`,
+			`ziva-cli recipes list --query "lentil soup"`,
 			"ziva-cli recipes list",
 		},
-		Uses: []Use{{Operation: listRecipes}},
-		Run:  runRecipesList,
+		Uses: []Use{{listRecipes, []string{"q"}}},
+		Run: func(ctx context.Context, call *Call) (any, error) {
+			return call.Send(ctx, listRecipes, map[string]string{"q": call.Text("query")}, nil)
+		},
 	},
 	{
 		Name:     "recipes get",
@@ -108,18 +114,51 @@ var recipeCommands = []Command{
 		},
 		Run: runRecipesEdit,
 	},
-}
-
-func runRecipesList(ctx context.Context, call *Call) (any, error) {
-	data, err := call.Send(ctx, listRecipes, nil, nil)
-	if err != nil {
-		return nil, err
-	}
-	recipes := []json.RawMessage{}
-	if err := json.Unmarshal(data, &recipes); err != nil {
-		return nil, fmt.Errorf("reading Ziva's recipe list: %w", err)
-	}
-	return filterRecipes(recipes, call.Text("name"))
+	{
+		Name:    "recipes delete",
+		Summary: "Delete a recipe; its meals in plans become placeholders. Needs --yes.",
+		Args:    []Param{recipeID},
+		Options: withDeleteOptions(),
+		Examples: []string{
+			"ziva-cli recipes delete 42 --dry-run",
+			"ziva-cli recipes delete 42 --yes",
+		},
+		Uses: []Use{{getRecipe, []string{"id"}}, {deleteRecipe, []string{"id"}}},
+		Run: runDelete(readRecipeDeletion, func(ctx context.Context, call *Call) error {
+			_, err := call.Send(ctx, deleteRecipe, map[string]string{"id": call.Text("id")}, nil)
+			return err
+		}),
+	},
+	{
+		Name:    "recipes parse-ingredient",
+		Summary: "Have Ziva read one line as an ingredient, with its warnings. Saves nothing.",
+		Args:    []Param{{Name: "line", Help: "Such as \"60g oats\", the unit against its amount; write -- before a line that starts with a dash"}},
+		Examples: []string{
+			`ziva-cli recipes parse-ingredient "60g oats"`,
+		},
+		Uses: []Use{{parseIngredient, []string{"line"}}},
+		Run: func(ctx context.Context, call *Call) (any, error) {
+			return call.Send(ctx, parseIngredient, nil, map[string]string{"line": call.Text("line")})
+		},
+	},
+	{
+		Name:    "recipes parse-ingredient-list",
+		Summary: "Have Ziva read a pasted ingredient list, one row per line, with warnings. Saves nothing.",
+		Input: "Fields:\n" +
+			"  text  the pasted list, one ingredient per line; Ziva removes list markers",
+		Examples: []string{
+			`printf '%s' '{"text":"60g oats\n200ml milk"}' | ziva-cli recipes parse-ingredient-list`,
+			"ziva-cli recipes parse-ingredient-list < list.json",
+		},
+		Uses: []Use{{parseIngredientList, []string{"text"}}},
+		Run: func(ctx context.Context, call *Call) (any, error) {
+			input, err := call.ReadObject()
+			if err != nil {
+				return nil, err
+			}
+			return call.Send(ctx, parseIngredientList, nil, input)
+		},
+	},
 }
 
 func runRecipesEdit(ctx context.Context, call *Call) (any, error) {
@@ -179,6 +218,34 @@ func recipeConflict(call *Call, current int64) *Error {
 		Message: fmt.Sprintf("recipe %d is no longer at revision %d; nothing was saved", call.Number("id"), call.Number("revision")),
 		Fix:     fmt.Sprintf("Read it again with `ziva-cli recipes get %d` and check that the change still fits before you save it with the new revision.", call.Number("id")),
 	}
+}
+
+// readRecipeDeletion reads what deleting the recipe affects: the plans that use
+// it, whose meals with it become placeholders.
+func readRecipeDeletion(ctx context.Context, call *Call) (Deletion, error) {
+	data, err := call.Send(ctx, getRecipe, map[string]string{"id": call.Text("id")}, nil)
+	if err != nil {
+		return Deletion{}, err
+	}
+	var recipe struct {
+		Name   string
+		UsedBy []struct {
+			PlanID    int64  `json:"planId"`
+			PlanName  string `json:"planName"`
+			MealCount int    `json:"mealCount"`
+		}
+	}
+	if err := json.Unmarshal(data, &recipe); err != nil {
+		return Deletion{}, fmt.Errorf("reading the recipe to delete: %w", err)
+	}
+	meals := 0
+	for _, use := range recipe.UsedBy {
+		meals += use.MealCount
+	}
+	return Deletion{
+		Record:  map[string]any{"type": "recipe", "id": call.Number("id"), "name": recipe.Name},
+		Effects: map[string]any{"plans": recipe.UsedBy, "placeholderMeals": meals},
+	}, nil
 }
 
 // recipeForSave translates the read-only recipe document to the API's writable

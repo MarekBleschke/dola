@@ -5517,7 +5517,10 @@ export interface operations {
     };
     "list-recipes": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Only recipes whose own name or variant group's name has a word starting with each word of this, in any order, ignoring case and diacritics; left out or blank for every recipe */
+                q?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;

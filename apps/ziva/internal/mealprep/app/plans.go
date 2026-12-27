@@ -36,6 +36,9 @@ type Plan struct {
 
 // PlanDay is one day of a plan document.
 type PlanDay struct {
+	// ID names the day for as long as the plan has it, and no other day ever. It
+	// is 0 for a day that isn't stored yet.
+	ID    int64
 	Label string
 	Meals []PlanMeal
 }
@@ -43,6 +46,9 @@ type PlanDay struct {
 // PlanMeal is one meal of a plan document: a recipe, or a placeholder when
 // RecipeID is nil.
 type PlanMeal struct {
+	// ID names the meal as a day's ID does, also when the meal moves to another
+	// day of its plan.
+	ID              int64
 	MealTypeID      int64
 	RecipeID        *domain.RecipeID
 	PlaceholderName string
@@ -87,11 +93,14 @@ type PlanStore interface {
 	GetPlan(ctx context.Context, id int64) (Plan, error)
 	// CreatePlan stores a new plan with no days, at revision 1.
 	CreatePlan(ctx context.Context, name string, at time.Time) (Plan, error)
-	// AddPlan stores plan's document as a new plan, under an id of its own, at
-	// revision 1 and not current, whatever plan says of these.
+	// AddPlan stores plan's document as a new plan at revision 1 and not current,
+	// whatever plan says of these. The plan, its days and its meals get ids of
+	// their own.
 	AddPlan(ctx context.Context, plan Plan) (Plan, error)
 	// SavePlan replaces the document of plan.ID and returns it at its next
-	// revision. Only plan.Current is left as it was. It returns ErrStalePlan
+	// revision. Only plan.Current is left as it was. Days and meals with an id
+	// keep it, and must be the stored plan's; the others are new and get one that
+	// was never used. It returns ErrStalePlan
 	// unless the stored revision is still plan.Revision, and ErrPlanNotFound when
 	// the plan is gone.
 	SavePlan(ctx context.Context, plan Plan) (Plan, error)
@@ -193,7 +202,8 @@ func (p *Plans) sorted(ctx context.Context, id int64) (Plan, []MealType, error) 
 // Save replaces a plan's document with plan, which must carry the revision it was
 // read at: ErrStalePlan otherwise, whatever else is wrong with it. Each day's
 // meals end up in meal-type order, and the cook order keeps only recipes the plan
-// still has. Current is not saved here.
+// still has. Days and meals with an ID stay the ones they were, and those without
+// are new. Current is not saved here.
 func (p *Plans) Save(ctx context.Context, plan Plan) (Plan, error) {
 	stored, err := p.store.GetPlan(ctx, plan.ID)
 	if err != nil {
@@ -215,6 +225,7 @@ func (p *Plans) Save(ctx context.Context, plan Plan) (Plan, error) {
 	plan.Name = strings.TrimSpace(plan.Name)
 	var report diagnostics.Report[string]
 	checkName(plan.Name, &report)
+	checkIDs(&plan, &stored, &report)
 	checkMeals(&plan, mealTypes, recipes, &report)
 	if report.HasErrors() {
 		return Plan{}, &InvalidPlanError{Problems: report.Errors()}
@@ -271,6 +282,37 @@ func (p *Plans) SetCurrent(ctx context.Context, id *int64) error {
 		return &InvalidPlanError{Problems: report.Errors()}
 	}
 	return err
+}
+
+// checkIDs reports each day and meal whose ID isn't one of the stored plan's, or
+// names a second one. A meal may have moved to another day.
+func checkIDs(plan, stored *Plan, report *diagnostics.Report[string]) {
+	days, meals := map[int64]bool{}, map[int64]bool{}
+	for _, day := range stored.Days {
+		days[day.ID] = true
+		for _, meal := range day.Meals {
+			meals[meal.ID] = true
+		}
+	}
+
+	seenDays, seenMeals := map[int64]bool{}, map[int64]bool{}
+	check := func(id int64, noun, at string, known, seen map[int64]bool) {
+		switch {
+		case id == 0:
+			return
+		case !known[id]:
+			report.Fail(at, "this plan has no "+noun+" with this ID; leave the ID out to add a new "+noun)
+		case seen[id]:
+			report.Fail(at, "another "+noun+" has this ID too; leave the ID out to add a new "+noun)
+		}
+		seen[id] = true
+	}
+	for d, day := range plan.Days {
+		check(day.ID, "day", fmt.Sprintf("days[%d].id", d), days, seenDays)
+		for m, meal := range day.Meals {
+			check(meal.ID, "meal", fmt.Sprintf("days[%d].meals[%d].id", d, m), meals, seenMeals)
+		}
+	}
 }
 
 // checkMeals reports what's wrong with every meal, trimming placeholder names as
@@ -354,13 +396,14 @@ func (p *Plan) domain(mealTypes []MealType) *domain.Plan {
 		meals := make([]domain.Meal, 0, len(day.Meals))
 		for _, meal := range day.Meals {
 			meals = append(meals, domain.Meal{
+				ID:              meal.ID,
 				MealType:        names[meal.MealTypeID],
 				RecipeID:        meal.RecipeID,
 				PlaceholderName: meal.PlaceholderName,
 				Servings:        meal.Servings,
 			})
 		}
-		days = append(days, domain.Day{Label: day.Label, Meals: meals})
+		days = append(days, domain.Day{ID: day.ID, Label: day.Label, Meals: meals})
 	}
 	return &domain.Plan{Name: p.Name, Days: days, CookOrder: p.CookOrder}
 }

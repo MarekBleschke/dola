@@ -34,12 +34,16 @@ type planDocument struct {
 	CookOrder []domain.RecipeID `json:"cookOrder" nullable:"false"`
 }
 
+// planDay and planMeal have an ID in every answer. It is optional because a new
+// one is sent without.
 type planDay struct {
+	ID    int64      `json:"id,omitempty" minimum:"1" doc:"Names the day for good. Send it back to keep the day; a day without one is new"`
 	Label string     `json:"label"`
 	Meals []planMeal `json:"meals" nullable:"false"`
 }
 
 type planMeal struct {
+	ID              int64            `json:"id,omitempty" minimum:"1" doc:"Names the meal for good, on whichever day of the plan. Send it back to keep the meal; a meal without one is new"`
 	MealTypeID      int64            `json:"mealTypeId"`
 	RecipeID        *domain.RecipeID `json:"recipeId" nullable:"true"`
 	PlaceholderName string           `json:"placeholderName,omitempty"`
@@ -138,8 +142,10 @@ func registerPlans(api huma.API, plans *app.Plans) {
 		Method:      http.MethodPut,
 		Path:        "/plans/{id}",
 		Summary:     "Replace a whole plan",
-		Tags:        []string{tag},
-		Errors:      []int{http.StatusNotFound, http.StatusConflict, http.StatusUnprocessableEntity},
+		Description: "Days and meals sent with their ID stay the same ones, wherever they are now. Those without an ID are new, and those left out are deleted. " +
+			"An ID that is unknown, repeated or from another plan is refused.",
+		Tags:   []string{tag},
+		Errors: []int{http.StatusNotFound, http.StatusConflict, http.StatusUnprocessableEntity},
 	}, func(ctx context.Context, input *savePlanInput) (*planOutput, error) {
 		return planResult(plans.Save(ctx, input.Body.plan(input.ID)))
 	})
@@ -234,7 +240,7 @@ func documentOf(plan app.Plan) planDocument {
 		for _, meal := range day.Meals {
 			meals = append(meals, planMeal(meal))
 		}
-		days = append(days, planDay{Label: day.Label, Meals: meals})
+		days = append(days, planDay{ID: day.ID, Label: day.Label, Meals: meals})
 	}
 	return planDocument{
 		ID:        plan.ID,
@@ -254,7 +260,7 @@ func (d *planDocument) plan(id int64) app.Plan {
 		for _, meal := range day.Meals {
 			meals = append(meals, app.PlanMeal(meal))
 		}
-		days = append(days, app.PlanDay{Label: day.Label, Meals: meals})
+		days = append(days, app.PlanDay{ID: day.ID, Label: day.Label, Meals: meals})
 	}
 	return app.Plan{ID: id, Revision: d.Revision, Name: d.Name, Days: days, CookOrder: d.CookOrder}
 }

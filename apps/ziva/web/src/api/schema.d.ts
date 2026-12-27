@@ -807,7 +807,10 @@ export interface paths {
         };
         /** Read a whole plan */
         get: operations["get-plan"];
-        /** Replace a whole plan */
+        /**
+         * Replace a whole plan
+         * @description Days and meals sent with their ID stay the same ones, wherever they are now. Those without an ID are new, and those left out are deleted. An ID that is unknown, repeated or from another plan is refused.
+         */
         put: operations["save-plan"];
         post?: never;
         /** Delete a plan */
@@ -1258,6 +1261,11 @@ export interface components {
             versions: components["schemas"]["DailyGoalVersion"][];
         };
         DaySummary: {
+            /**
+             * Format: int64
+             * @description The plan day's ID, as in the plan
+             */
+            id: number;
             label: string;
             macros: components["schemas"]["Macros"];
             meals: components["schemas"]["MealSummary"][];
@@ -1911,6 +1919,11 @@ export interface components {
             protein: number;
         };
         MealSummary: {
+            /**
+             * Format: int64
+             * @description The meal's ID, as in the plan
+             */
+            id: number;
             /** @description Scaled to the servings; zero for a placeholder, null when the recipe's macros are unknown */
             macros: components["schemas"]["Macros"] | null;
             mealType: string;
@@ -2084,6 +2097,11 @@ export interface components {
             planId?: number;
         };
         PlanDay: {
+            /**
+             * Format: int64
+             * @description Names the day for good. Send it back to keep the day; a day without one is new
+             */
+            id?: number;
             label: string;
             meals: components["schemas"]["PlanMeal"][];
         };
@@ -2110,6 +2128,11 @@ export interface components {
             revision: number;
         };
         PlanMeal: {
+            /**
+             * Format: int64
+             * @description Names the meal for good, on whichever day of the plan. Send it back to keep the meal; a meal without one is new
+             */
+            id?: number;
             /** Format: int64 */
             mealTypeId: number;
             placeholderName?: string;

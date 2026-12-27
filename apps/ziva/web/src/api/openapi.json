@@ -345,6 +345,11 @@
       "DaySummary": {
         "additionalProperties": false,
         "properties": {
+          "id": {
+            "description": "The plan day's ID, as in the plan",
+            "format": "int64",
+            "type": "integer"
+          },
           "label": {
             "type": "string"
           },
@@ -359,6 +364,7 @@
           }
         },
         "required": [
+          "id",
           "label",
           "macros",
           "meals"
@@ -1964,6 +1970,11 @@
       "MealSummary": {
         "additionalProperties": false,
         "properties": {
+          "id": {
+            "description": "The meal's ID, as in the plan",
+            "format": "int64",
+            "type": "integer"
+          },
           "macros": {
             "description": "Scaled to the servings; zero for a placeholder, null when the recipe's macros are unknown",
             "oneOf": [
@@ -1997,6 +2008,7 @@
           }
         },
         "required": [
+          "id",
           "mealType",
           "recipeId",
           "name",
@@ -2335,6 +2347,12 @@
       "PlanDay": {
         "additionalProperties": false,
         "properties": {
+          "id": {
+            "description": "Names the day for good. Send it back to keep the day; a day without one is new",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
           "label": {
             "type": "string"
           },
@@ -2413,6 +2431,12 @@
       "PlanMeal": {
         "additionalProperties": false,
         "properties": {
+          "id": {
+            "description": "Names the meal for good, on whichever day of the plan. Send it back to keep the meal; a meal without one is new",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
           "mealTypeId": {
             "format": "int64",
             "type": "integer"
@@ -7054,6 +7078,7 @@
         ]
       },
       "put": {
+        "description": "Days and meals sent with their ID stay the same ones, wherever they are now. Those without an ID are new, and those left out are deleted. An ID that is unknown, repeated or from another plan is refused.",
         "operationId": "save-plan",
         "parameters": [
           {

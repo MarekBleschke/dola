@@ -7,6 +7,7 @@ package domain
 func buildSummary(plan *Plan, resolved []resolvedMeal) Summary {
 	days := make([]DaySummary, len(plan.Days))
 	for i, day := range plan.Days {
+		days[i].ID = day.ID
 		days[i].Label = day.Label
 	}
 
@@ -28,6 +29,7 @@ func buildSummary(plan *Plan, resolved []resolvedMeal) Summary {
 // summary is the meal as the plan's summary shows it.
 func (rm resolvedMeal) summary() MealSummary {
 	meal := MealSummary{
+		ID:            rm.MealID,
 		MealType:      rm.MealType,
 		Name:          rm.PlaceholderName,
 		Servings:      rm.Servings,

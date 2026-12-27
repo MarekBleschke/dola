@@ -113,18 +113,18 @@ func storedPlan() *app.Plan {
 	soup := domain.RecipeID(5)
 	return &app.Plan{
 		ID: 1, Revision: 3, Name: "Week", Current: true, UpdatedAt: changed,
-		Days: []app.PlanDay{{Label: "Mon", Meals: []app.PlanMeal{
-			{MealTypeID: 2, RecipeID: &soup, Servings: 1.5},
-			{MealTypeID: 2, PlaceholderName: "Toast", Servings: 1},
+		Days: []app.PlanDay{{ID: 11, Label: "Mon", Meals: []app.PlanMeal{
+			{ID: 21, MealTypeID: 2, RecipeID: &soup, Servings: 1.5},
+			{ID: 22, MealTypeID: 2, PlaceholderName: "Toast", Servings: 1},
 		}}},
 		CookOrder: []domain.RecipeID{5},
 	}
 }
 
 const storedDocument = `{"id":1,"revision":3,"name":"Week","current":true,` +
-	`"days":[{"label":"Mon","meals":[` +
-	`{"mealTypeId":2,"recipeId":5,"servings":1.5},` +
-	`{"mealTypeId":2,"recipeId":null,"placeholderName":"Toast","servings":1}]}],` +
+	`"days":[{"id":11,"label":"Mon","meals":[` +
+	`{"id":21,"mealTypeId":2,"recipeId":5,"servings":1.5},` +
+	`{"id":22,"mealTypeId":2,"recipeId":null,"placeholderName":"Toast","servings":1}]}],` +
 	`"cookOrder":[5]}` + "\n"
 
 func TestDuplicatingAPlanAnswersWithTheCopy(t *testing.T) {
@@ -134,9 +134,9 @@ func TestDuplicatingAPlanAnswersWithTheCopy(t *testing.T) {
 		t.Fatalf("status = %d, want 201: %s", response.Code, response.Body)
 	}
 	want := `{"id":2,"revision":1,"name":"Week 46","current":false,` +
-		`"days":[{"label":"Mon","meals":[` +
-		`{"mealTypeId":2,"recipeId":5,"servings":1.5},` +
-		`{"mealTypeId":2,"recipeId":null,"placeholderName":"Toast","servings":1}]}],` +
+		`"days":[{"id":11,"label":"Mon","meals":[` +
+		`{"id":21,"mealTypeId":2,"recipeId":5,"servings":1.5},` +
+		`{"id":22,"mealTypeId":2,"recipeId":null,"placeholderName":"Toast","servings":1}]}],` +
 		`"cookOrder":[5]}` + "\n"
 	if got := response.Body.String(); got != want {
 		t.Errorf("body = %s, want %s", got, want)
@@ -226,7 +226,7 @@ func TestGettingAPlanAnswersWithTheWholeDocument(t *testing.T) {
 
 func TestViewingAPlanAnswersWithItsSummary(t *testing.T) {
 	plan := storedPlan()
-	plan.Days = append(plan.Days, app.PlanDay{Label: "Tue", Meals: []app.PlanMeal{}})
+	plan.Days = append(plan.Days, app.PlanDay{ID: 12, Label: "Tue", Meals: []app.PlanMeal{}})
 
 	response := planAPI(t, plan).Get("/plans/1/view")
 
@@ -235,12 +235,12 @@ func TestViewingAPlanAnswersWithItsSummary(t *testing.T) {
 	}
 	want := `{"plan":{"id":1,"name":"Week","current":true,"updatedAt":"2026-11-06T12:00:00Z"},` +
 		`"groceries":{"items":[]},"summary":{"days":[` +
-		`{"label":"Mon","macros":{"calories":300,"protein":15,"carbs":45,"fat":6},"meals":[` +
-		`{"mealType":"Lunch","recipeId":5,"name":"Soup","placeholder":false,"servings":1.5,` +
+		`{"id":11,"label":"Mon","macros":{"calories":300,"protein":15,"carbs":45,"fat":6},"meals":[` +
+		`{"id":21,"mealType":"Lunch","recipeId":5,"name":"Soup","placeholder":false,"servings":1.5,` +
 		`"macros":{"calories":300,"protein":15,"carbs":45,"fat":6}},` +
-		`{"mealType":"Lunch","recipeId":null,"name":"Toast","placeholder":true,"servings":1,` +
+		`{"id":22,"mealType":"Lunch","recipeId":null,"name":"Toast","placeholder":true,"servings":1,` +
 		`"macros":{"calories":0,"protein":0,"carbs":0,"fat":0}}]},` +
-		`{"label":"Tue","macros":{"calories":0,"protein":0,"carbs":0,"fat":0},"meals":[]}],` +
+		`{"id":12,"label":"Tue","macros":{"calories":0,"protein":0,"carbs":0,"fat":0},"meals":[]}],` +
 		`"averagePerDay":{"calories":150,"protein":7.5,"carbs":22.5,"fat":3}},` +
 		`"warnings":[` +
 		`{"code":"placeholder_meal","message":"placeholder meal \"Toast\" has no recipe","location":{"day":0,"meal":1}},` +
@@ -308,8 +308,8 @@ func TestAMealWithUnknownMacrosAnswersNullMacrosAndAWarning(t *testing.T) {
 		t.Fatalf("status = %d, want 200: %s", response.Code, response.Body)
 	}
 	for _, want := range []string{
-		`{"label":"Mon","macros":{"calories":0,"protein":0,"carbs":0,"fat":0},"meals":[` +
-			`{"mealType":"Lunch","recipeId":5,"name":"Soup","placeholder":false,"servings":1,"macros":null}]}`,
+		`{"id":11,"label":"Mon","macros":{"calories":0,"protein":0,"carbs":0,"fat":0},"meals":[` +
+			`{"id":21,"mealType":"Lunch","recipeId":5,"name":"Soup","placeholder":false,"servings":1,"macros":null}]}`,
 		`"warnings":[{"code":"unknown_macros","message":"Soup has unknown macros, so it adds nothing to the totals",` +
 			`"location":{"recipeId":5,"day":0,"meal":0}}]`,
 	} {
@@ -355,6 +355,32 @@ func TestAPlanReadCanBeSentStraightBack(t *testing.T) {
 	// changes what's current.
 	if got.ID != 1 || got.Revision != 4 || got.Name != "Renamed" || !got.Current {
 		t.Errorf("body = %+v, want plan 1 at revision 4, renamed and still current", got)
+	}
+}
+
+func TestASaveKeepsTheDaysAndMealsItNamesByID(t *testing.T) {
+	response := planAPI(t, storedPlan()).Put("/plans/1", map[string]any{
+		"revision": 3, "name": "Week", "cookOrder": []any{},
+		"days": []any{map[string]any{"id": 11, "label": "Monday", "meals": []any{
+			map[string]any{"id": 22, "mealTypeId": 2, "recipeId": nil, "placeholderName": "Rice", "servings": 2},
+		}}},
+	})
+
+	want := `"days":[{"id":11,"label":"Monday","meals":[{"id":22,"mealTypeId":2,"recipeId":null,"placeholderName":"Rice","servings":2}]}]`
+	if got := response.Body.String(); response.Code != http.StatusOK || !strings.Contains(got, want) {
+		t.Errorf("response = %d %s, want 200 with %s", response.Code, got, want)
+	}
+}
+
+func TestAnIDThatIsNotOneAnswers422AtItsPath(t *testing.T) {
+	for _, id := range []any{99, 0, -11, "11"} {
+		response := planAPI(t, storedPlan()).Put("/plans/1", map[string]any{
+			"revision": 3, "name": "Week", "cookOrder": []any{},
+			"days": []any{map[string]any{"id": id, "label": "Mon", "meals": []any{}}},
+		})
+		if response.Code != http.StatusUnprocessableEntity || !strings.Contains(response.Body.String(), `days[0].id"`) {
+			t.Errorf("id %v answers %d %s, want 422 at days[0].id", id, response.Code, response.Body)
+		}
 	}
 }
 

@@ -16,6 +16,9 @@ type Plan struct {
 
 // Day is one day of a plan.
 type Day struct {
+	// ID names the day, whatever its label and place.
+	ID int64
+
 	// Label is the free-text label of the day.
 	Label string
 
@@ -26,6 +29,9 @@ type Day struct {
 // Meal is an entry in a day of a plan: a recipe, or a placeholder when RecipeID
 // is nil.
 type Meal struct {
+	// ID names the meal, whatever its place and content.
+	ID int64
+
 	// MealType is the slot the meal takes in the day.
 	MealType string
 

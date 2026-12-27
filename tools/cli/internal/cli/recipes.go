@@ -147,7 +147,7 @@ var recipeCommands = []Command{
 		Input: "Fields:\n" +
 			"  text  the pasted list, one ingredient per line; Ziva removes list markers",
 		Examples: []string{
-			`echo '{"text":"60g oats\\n200ml milk"}' | ziva-cli recipes parse-ingredient-list`,
+			`printf '%s' '{"text":"60g oats\n200ml milk"}' | ziva-cli recipes parse-ingredient-list`,
 			"ziva-cli recipes parse-ingredient-list < list.json",
 		},
 		Uses: []Use{{parseIngredientList, []string{"text"}}},

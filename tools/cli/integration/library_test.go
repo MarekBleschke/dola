@@ -108,7 +108,7 @@ func TestBooksDeleteNeedsYesAndKeepsTheRecipes(t *testing.T) {
 	recipe := ziva.CreateRecipe(t, "Lentil soup")
 	run(t, ziva, "books", "add-recipe", id, "--recipe", fmt.Sprint(recipe.ID))
 	record := map[string]any{"type": "recipe-book", "id": book["id"], "name": "Soups"}
-	effects := map[string]any{"unfiledRecipeIds": []any{float64(recipe.ID)}}
+	effects := map[string]any{"unfiledRecipeIds": []any{float64(recipe.ID)}, "unfiledVariantGroupIds": []any{}}
 
 	problem := testsupport.Run(t, ziva.BaseURL, "books", "delete", id).Fails(t, 1, "confirmation_required")
 	expect(t, problem.Details, map[string]any{"record": record, "effects": effects})
@@ -217,6 +217,7 @@ func TestVariantGroupsDeleteKeepsOrDeletesTheRecipesAsChosen(t *testing.T) {
 
 	// A group without recipes needs no choice.
 	empty := run(t, ziva, "variant-groups", "create", "--name", "Stew")
-	expect(t, run(t, ziva, "variant-groups", "delete", idOf(empty), "--yes")["effects"], map[string]any{})
+	expect(t, run(t, ziva, "variant-groups", "delete", idOf(empty), "--yes")["effects"],
+		map[string]any{"recipes": []any{}, "plans": []any{}, "recipeChoice": nil, "placeholderMeals": 0.0})
 	testsupport.Run(t, ziva.BaseURL, "variant-groups", "delete", idOf(empty), "--yes").Fails(t, 1, "not_found")
 }

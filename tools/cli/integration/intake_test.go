@@ -38,12 +38,10 @@ func TestARangeOfIntakeDaysIsRead(t *testing.T) {
 	ziva.Request(t, http.MethodPut, "/daily-goals/2026-12-01", map[string]any{"sameEveryDay": map[string]any{"calories": 2000, "protein": 100, "carbs": 200, "fat": 60}})
 	ziva.Request(t, http.MethodPost, "/intake-days/2026-12-05/entries", map[string]any{"mealTypeId": 1, "name": "Feast", "calories": 2600})
 
-	var found struct {
-		Days []dayRow `json:"days"`
-	}
-	testsupport.Run(t, ziva.BaseURL, "intake", "list", "--from", "2026-12-04", "--to", "2026-12-05").Decode(t, &found)
-	if len(found.Days) != 2 || found.Days[0].Date != "2026-12-04" || found.Days[1].Totals["calories"] != 2600 || found.Days[1].GoalStatus["calories"] != "above" {
-		t.Errorf("days = %+v", found.Days)
+	var days []dayRow
+	testsupport.Run(t, ziva.BaseURL, "intake", "list", "--from", "2026-12-04", "--to", "2026-12-05").Decode(t, &days)
+	if len(days) != 2 || days[0].Date != "2026-12-04" || days[1].Totals["calories"] != 2600 || days[1].GoalStatus["calories"] != "above" {
+		t.Errorf("days = %+v", days)
 	}
 
 	problem := testsupport.Run(t, ziva.BaseURL, "intake", "list", "--from", "2026-01-01", "--to", "2026-12-31").Fails(t, 1, "validation_failed")

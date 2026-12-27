@@ -8,9 +8,11 @@ import (
 	"io"
 	"net/url"
 	"os"
+	"os/signal"
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 
 	"github.com/MarekBleschke/dola/tools/cli/internal/zivaapi"
 )
@@ -137,10 +139,43 @@ func (c *Call) Send(ctx context.Context, operation Operation, params map[string]
 	if len(query) > 0 {
 		path += "?" + query.Encode()
 	}
+	// An interrupt from here on may leave the change saved. Ending the request
+	// instead of the program lets the command still say so, with the request key.
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+	defer stop()
 	if c.command.Uses[index].takesRequestKey() {
 		return c.sendOnce(ctx, operation, path, body)
 	}
 	return c.client.Request(ctx, operation.Method, path, body)
+}
+
+// Read is Send for a request that saves nothing although it isn't a GET, such as
+// a preview. Losing its answer leaves no doubt about what was saved.
+func (c *Call) Read(ctx context.Context, operation Operation, params map[string]string, body any) (json.RawMessage, error) {
+	data, err := c.Send(ctx, operation, params, body)
+	var lost *zivaapi.UnknownOutcomeError
+	if errors.As(err, &lost) {
+		return nil, &zivaapi.UnreachableError{Address: lost.Address, Reason: lost.Reason}
+	}
+	return data, err
+}
+
+// ReadList is Send for an operation that wraps its list in an object, under the
+// given field. Every command that returns a list prints it as an array.
+func (c *Call) ReadList(ctx context.Context, operation Operation, params map[string]string, body any, field string) (any, error) {
+	data, err := c.Send(ctx, operation, params, body)
+	if err != nil {
+		return nil, err
+	}
+	var answer map[string]json.RawMessage
+	if err := json.Unmarshal(data, &answer); err != nil {
+		return nil, fmt.Errorf("reading the answer of %s: %w", operation.ID, err)
+	}
+	list, given := answer[field]
+	if !given {
+		return nil, fmt.Errorf("the answer of %s has no %s", operation.ID, field)
+	}
+	return list, nil
 }
 
 // ReadObject reads the one JSON object the command takes on standard input. It

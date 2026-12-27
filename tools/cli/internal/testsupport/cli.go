@@ -47,12 +47,32 @@ func RunJSON(t *testing.T, baseURL, input string, args ...string) Result {
 // RunWithInput runs the built CLI with any reader as standard input.
 func RunWithInput(t *testing.T, baseURL string, stdin io.Reader, args ...string) Result {
 	t.Helper()
+	return run(t, baseURL, stdin, func(*os.Process) {}, args...)
+}
+
+// RunAndSignal runs the built CLI and sends it a signal once ready returns.
+func RunAndSignal(t *testing.T, baseURL string, signal os.Signal, ready func(), args ...string) Result {
+	t.Helper()
+	return run(t, baseURL, nil, func(process *os.Process) {
+		ready()
+		if err := process.Signal(signal); err != nil {
+			t.Errorf("sending %s: %v", signal, err)
+		}
+	}, args...)
+}
+
+func run(t *testing.T, baseURL string, stdin io.Reader, started func(*os.Process), args ...string) Result {
+	t.Helper()
 	command := exec.Command(built(t).cli, args...)
 	command.Env = append(os.Environ(), "ZIVA_BASE_URL="+baseURL)
 	command.Stdin = stdin
 	var stdout, stderr bytes.Buffer
 	command.Stdout, command.Stderr = &stdout, &stderr
-	err := command.Run()
+	err := command.Start()
+	if err == nil {
+		started(command.Process)
+		err = command.Wait()
+	}
 	var exit *exec.ExitError
 	if err != nil && !errors.As(err, &exit) {
 		t.Fatalf("running ziva-cli %s: %v", strings.Join(args, " "), err)

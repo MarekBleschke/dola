@@ -3,11 +3,8 @@ package cli
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strings"
-
-	"github.com/MarekBleschke/dola/tools/cli/internal/zivaapi"
 )
 
 var (
@@ -154,13 +151,7 @@ func readFoodDeletion(ctx context.Context, call *Call) (Deletion, error) {
 	if err := json.Unmarshal(data, &food); err != nil {
 		return Deletion{}, fmt.Errorf("reading the food to delete: %w", err)
 	}
-	data, err = call.Send(ctx, deleteFood, map[string]string{"id": call.Text("id"), "dryRun": "true"}, nil)
-	// A dry run is sent as a DELETE but changes nothing, so losing its answer
-	// leaves no doubt.
-	var lost *zivaapi.UnknownOutcomeError
-	if errors.As(err, &lost) {
-		return Deletion{}, &zivaapi.UnreachableError{Address: lost.Address, Reason: lost.Reason}
-	}
+	data, err = call.Read(ctx, deleteFood, map[string]string{"id": call.Text("id"), "dryRun": "true"}, nil)
 	if err != nil {
 		return Deletion{}, err
 	}

@@ -131,7 +131,7 @@ func TestPlansRemoveDayNeedsYesOnlyForADayWithMeals(t *testing.T) {
 	}
 
 	empty := testsupport.Run(t, ziva.BaseURL, "plans", "remove-day", id, "--day", tue).Object(t)
-	if empty["status"] != "deleted" || !reflect.DeepEqual(empty["effects"], map[string]any{}) {
+	if empty["status"] != "deleted" || !reflect.DeepEqual(empty["effects"], map[string]any{"meals": float64(0)}) {
 		t.Errorf("removing a day without meals = %v", empty)
 	}
 	removed := testsupport.Run(t, ziva.BaseURL, "plans", "remove-day", "current", "--day", mon, "--yes").Object(t)

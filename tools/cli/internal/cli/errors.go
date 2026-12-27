@@ -76,11 +76,11 @@ func (e *Error) Error() string { return e.Message }
 
 // wrongUsage refuses a command line. A nil command means that none was recognised.
 func wrongUsage(command *Command, message, fix string) *Error {
-	usage := programUsage
+	details := map[string]any{"usage": programUsage}
 	if command != nil {
-		usage = command.usage()
+		details = map[string]any{"usage": command.usage(), "example": command.Examples[0]}
 	}
-	return &Error{Code: codeWrongUsage, Message: message, Fix: fix, Details: map[string]any{"usage": usage}}
+	return &Error{Code: codeWrongUsage, Message: message, Fix: fix, Details: details}
 }
 
 // isStatus reports whether Ziva refused a request with this HTTP status, for
@@ -135,10 +135,13 @@ func responseError(response *zivaapi.ResponseError) *Error {
 		result.Details = map[string]any{"address": response.Address}
 	case status == http.StatusNotFound:
 		result.Code = codeNotFound
-		result.Fix = "Check the ID with the noun's list command. If it is right, compare the versions with `ziva-cli version`."
+		result.Fix = checkIDFix
 	case status == http.StatusUnprocessableEntity || status == http.StatusBadRequest:
 		result.Code = codeValidationFailed
-		result.Fix = "Correct the values named in errors and run the command again."
+		result.Fix = "Correct what the message says and run the command again."
+		if response.Errors != nil {
+			result.Fix = "Correct the values named in errors and run the command again. An ID there may be one that Ziva doesn't have."
+		}
 	case status == http.StatusConflict && refusesName(response.Errors):
 		result.Code = codeNameTaken
 		result.Fix = "Choose another name, or use the record that has this one: find it with the noun's list command."
@@ -165,11 +168,14 @@ func refusesName(problems json.RawMessage) bool {
 	return slices.ContainsFunc(list, func(problem struct{ Location string }) bool { return problem.Location == "name" })
 }
 
+// checkIDFix goes with a message that says which kind of record is missing.
+const checkIDFix = "Check the ID of the record that the message names with the list command of its noun. If it is right, compare the versions with `ziva-cli version`."
+
 // notFound is for a record that a command looks up in a list, so that Ziva
 // doesn't get to answer 404 itself.
 func notFound(kind string, id int64) *Error {
 	return &Error{
 		Code: codeNotFound, Message: fmt.Sprintf("there is no %s %d", kind, id),
-		Fix: "Check the ID with the noun's list command.",
+		Fix: checkIDFix,
 	}
 }

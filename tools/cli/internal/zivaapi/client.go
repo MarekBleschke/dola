@@ -41,6 +41,9 @@ func New(baseURL string) (*Client, error) {
 	}
 	parsed.Path = strings.TrimRight(parsed.Path, "/")
 	parsed.RawPath = ""
+	if strings.HasSuffix(parsed.Path, "/api") {
+		return nil, errors.New("Ziva's address must be given without /api")
+	}
 	return &Client{
 		baseURL: parsed,
 		httpClient: &http.Client{
@@ -136,6 +139,9 @@ func reasonOf(err error) string {
 			return fmt.Sprintf("no answer within %s", timeout)
 		}
 		err = failed.Err
+	}
+	if errors.Is(err, context.Canceled) {
+		return "the command was interrupted"
 	}
 	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
 		return "the connection was closed before the answer was complete"

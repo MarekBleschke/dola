@@ -37,7 +37,7 @@ var recipeBody = []string{
 }
 
 const recipeInput = `Fields:
-  name            text
+  name            text, required
   servings        number above 0, default 1
   tags            list of texts
   description     text
@@ -153,7 +153,7 @@ var recipeCommands = []Command{
 		},
 		Uses: []Use{{parseIngredient, []string{"line"}}},
 		Run: func(ctx context.Context, call *Call) (any, error) {
-			return call.Send(ctx, parseIngredient, nil, map[string]string{"line": call.Text("line")})
+			return call.Read(ctx, parseIngredient, nil, map[string]string{"line": call.Text("line")})
 		},
 	},
 	{
@@ -171,7 +171,7 @@ var recipeCommands = []Command{
 			if err != nil {
 				return nil, err
 			}
-			return call.Send(ctx, parseIngredientList, nil, input)
+			return call.Read(ctx, parseIngredientList, nil, input)
 		},
 	},
 }

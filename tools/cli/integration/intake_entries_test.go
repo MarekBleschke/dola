@@ -161,10 +161,10 @@ func TestIntakeRecentEntriesAreListedAndAddedAgain(t *testing.T) {
 	eat(t, ziva, "2026-12-01", 1, "Toast", 200)
 	coffee := eat(t, ziva, "2026-12-02", 1, "Coffee", 30)
 
-	var recent struct{ Entries []intakeEntry }
+	var recent []intakeEntry
 	testsupport.Run(t, ziva.BaseURL, "intake", "list-recent", "--meal-type", breakfast).Decode(t, &recent)
-	if len(recent.Entries) != 2 || fmt.Sprint(recent.Entries[0].ID) != coffee || recent.Entries[1].Name != "Toast" {
-		t.Fatalf("recent = %+v, want Coffee and Toast", recent.Entries)
+	if len(recent) != 2 || fmt.Sprint(recent[0].ID) != coffee || recent[1].Name != "Toast" {
+		t.Fatalf("recent = %+v, want Coffee and Toast", recent)
 	}
 
 	expectDay(t, ziva, testsupport.Run(t, ziva.LosingAnswers(t, 1), "intake", "add-recent", eatenOn, "--meal-type", lunch, "--entry", coffee), "Lunch: Coffee 30")

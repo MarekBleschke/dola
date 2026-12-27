@@ -65,7 +65,7 @@ var intakeEntryCommands = []Command{
 		Args:    []Param{dateArg},
 		Options: []Param{
 			toMealType,
-			{Name: "food", Kind: Positive, Help: "The food's ID; give this or --catalog-key"},
+			{Name: "food", Kind: Positive, Help: "The food's ID, from foods search; give this or --catalog-key"},
 			{Name: "catalog-key", Help: "The key of a Catalog product, from foods search. It becomes one of the owner's foods, once"},
 			amountEaten,
 			{Name: "unit", Required: true, Help: unitHelp},
@@ -119,7 +119,7 @@ var intakeEntryCommands = []Command{
 		Summary: "Add servings of a recipe, with its macros as they are now, and return the day.",
 		Args:    []Param{dateArg},
 		Options: []Param{
-			toMealType, {Name: "recipe", Kind: Positive, Required: true, Help: "The recipe's ID"}, servings, requestKeyOption,
+			toMealType, {Name: "recipe", Kind: Positive, Required: true, Help: "The recipe's ID, from recipes list"}, servings, requestKeyOption,
 		},
 		Examples: []string{"ziva-cli intake add-recipe 2026-03-14 --meal-type 3 --recipe 42 --servings 1.5"},
 		Uses:     []Use{{addRecipeEntry, []string{"date", requestKeyField, "mealTypeId", "recipeId", "servings"}}},
@@ -153,7 +153,7 @@ var intakeEntryCommands = []Command{
 		Examples: []string{"ziva-cli intake list-recent --meal-type 1"},
 		Uses:     []Use{{listRecent, []string{"mealTypeId"}}},
 		Run: func(ctx context.Context, call *Call) (any, error) {
-			return call.Send(ctx, listRecent, map[string]string{"mealTypeId": call.Text("meal-type")}, nil)
+			return call.ReadList(ctx, listRecent, map[string]string{"mealTypeId": call.Text("meal-type")}, nil, "entries")
 		},
 	},
 	{
@@ -210,7 +210,7 @@ var intakeEntryCommands = []Command{
 		Name:    "intake copy-plan",
 		Summary: "Copy a whole plan, its first day onto this date and each next day onto the next date, and return the first date's day.",
 		Args:    []Param{dateArg},
-		Options: []Param{{Name: "plan", Kind: PlanID, Required: true, Help: "The plan's ID, or current"}, requestKeyOption},
+		Options: []Param{{Name: "plan", Kind: PlanID, Required: true, Help: "The plan's ID from plans list, or current"}, requestKeyOption},
 		Examples: []string{
 			"ziva-cli intake copy-plan 2026-03-09 --plan 3",
 			"ziva-cli intake copy-plan 2026-03-09 --plan current",
@@ -229,7 +229,7 @@ var intakeEntryCommands = []Command{
 		Summary: "Copy the meals of one plan day onto a date, after what is there, and return the intake day.",
 		Args:    []Param{dateArg},
 		Options: []Param{
-			{Name: "plan", Kind: PlanID, Required: true, Help: "The plan's ID, or current"},
+			{Name: "plan", Kind: PlanID, Required: true, Help: "The plan's ID from plans list, or current"},
 			{Name: "day", Kind: Positive, Required: true, Help: "The ID of the plan day, from plans get"},
 			requestKeyOption,
 		},

@@ -48,7 +48,7 @@ const itemsInput = "Fields:\n" +
 	"        Ziva removes list markers"
 
 var (
-	listID  = Param{Name: "id", Kind: Positive, Help: "The grocery list's ID"}
+	listID  = Param{Name: "id", Kind: Positive, Help: "The grocery list's ID, from groceries list"}
 	oneItem = Param{Name: "item", Kind: Positive, Required: true, Help: "The item's ID, from groceries get"}
 	items   = Param{Name: "items", Kind: PositiveList, Required: true, Help: "IDs of items, from groceries get"}
 )
@@ -89,7 +89,7 @@ var groceryCommands = []Command{
 		Summary: "Make a new grocery list, empty or with a plan's groceries, and return it.",
 		Options: []Param{
 			{Name: "name", Help: "The list's name; else the plan's name, or \"Groceries\""},
-			{Name: "plan", Kind: PlanID, Help: "The ID of a plan whose groceries the list starts with, or current"},
+			{Name: "plan", Kind: PlanID, Help: "The ID, from plans list, of a plan whose groceries the list starts with, or current"},
 			groceryKeyOption("A key makes one list and returns it, also with other input. It makes a new one if the list was deleted since"),
 		},
 		Examples: []string{
@@ -152,7 +152,7 @@ var groceryCommands = []Command{
 			if err != nil {
 				return nil, err
 			}
-			return call.Send(ctx, previewGroceryItems, map[string]string{"id": call.Text("id")}, body)
+			return call.Read(ctx, previewGroceryItems, map[string]string{"id": call.Text("id")}, body)
 		},
 	},
 	{
@@ -172,7 +172,7 @@ var groceryCommands = []Command{
 		Summary: "Add what a plan takes to buy to the bottom of a list, and return the list.",
 		Args:    []Param{listID},
 		Options: []Param{
-			{Name: "plan", Kind: PlanID, Required: true, Help: "The plan's ID, or current"},
+			{Name: "plan", Kind: PlanID, Required: true, Help: "The plan's ID from plans list, or current"},
 			groceryKeyOption(addOnce),
 		},
 		Examples: []string{
@@ -193,7 +193,7 @@ var groceryCommands = []Command{
 		Summary: "Add a recipe's ingredients, scaled to the servings, to the bottom of a list, and return the list.",
 		Args:    []Param{listID},
 		Options: []Param{
-			{Name: "recipe", Kind: Positive, Required: true, Help: "The recipe's ID"},
+			{Name: "recipe", Kind: Positive, Required: true, Help: "The recipe's ID, from recipes list"},
 			{Name: "servings", Kind: Decimal, Required: true, Help: "Servings to buy for, above 0; fractions allowed"},
 			groceryKeyOption(addOnce),
 		},

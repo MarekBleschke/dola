@@ -6,6 +6,7 @@ import { recipePath } from "./recipeBookData";
 import { recipesKey, type RecipeSummary } from "./recipeList";
 import { refreshLibrary } from "./refreshLibrary";
 import { useReloadHold } from "../useReloadHold";
+import { useRequestKey } from "../useRequestKey";
 import {
   createVariantGroup,
   duplicateAsVariant,
@@ -145,8 +146,9 @@ function DuplicateSheet({ recipeId, recipeName, pathTo, onClose }: { recipeId: n
   const navigate = useNavigate();
   const [name, setName] = useState(recipeName);
   const { offline } = useOfflineStatus();
+  const sendOnce = useRequestKey();
   const save = useMutation({
-    mutationFn: () => duplicateAsVariant(recipeId, name.trim()),
+    mutationFn: () => duplicateAsVariant(recipeId, name.trim(), sendOnce),
     onSuccess: async (copy) => {
       await refreshLibrary(queryClient);
       onClose();

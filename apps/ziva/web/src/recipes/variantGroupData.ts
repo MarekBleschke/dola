@@ -4,6 +4,7 @@
 import { api } from "../api/client";
 import { ApiError } from "../api/errors";
 import type { components } from "../api/schema";
+import type { SendOnce } from "../useRequestKey";
 import { formatMacro, formatMacroWhole } from "../numbers";
 import { matchRecipes, nameMatches, type RecipeMatch } from "./libraryFilter";
 
@@ -219,8 +220,9 @@ export async function deleteVariantGroup(id: number, mode?: GroupDeletionMode) {
 
 // Copies a recipe in a variant group into a new variant under name. A refused
 // name (422) comes as an ApiError whose message says why.
-export async function duplicateAsVariant(recipeId: number, name: string) {
-  const { data, error, response } = await api.POST("/recipes/{id}/duplicate-as-variant", { params: { path: { id: recipeId } }, body: { name } });
+export async function duplicateAsVariant(recipeId: number, name: string, sendOnce: SendOnce) {
+  const { data, error, response } = await sendOnce({ recipeId, name }, (header) =>
+    api.POST("/recipes/{id}/duplicate-as-variant", { params: { path: { id: recipeId }, header }, body: { name } }));
   if (error) throw new ApiError(response.status, error);
   return data;
 }

@@ -30,7 +30,7 @@ Load the `designing-cli-apps` skill first. Then:
    `RunJSON` adds standard input. Seed and verify data with `ziva.Request`. The help tests in [`contract_test.go`](integration/contract_test.go) cover a new command by themselves. Add its usage errors to the list there.
 6. **Update the [`ziva` skill](../../apps/ziva/.agents/skills/ziva/SKILL.md)** with when and how to use the command. Leave the syntax to `--help`.
 
-A command that names a plan takes it as a parameter of kind `PlanID`, which also accepts `current`, and lists `currentPlanUse` in its `Uses`. [`plan_id.go`](internal/cli/plan_id.go) looks the current plan up, fails with `no_current_plan` when there is none, and names the plan in an `outcome_unknown` or `confirmation_required`. `call.Plan` puts the ID in current's place, which `runEdit` and `runDelete` rely on: call it first in a deletion's `read`.
+A command that names a plan takes it as a parameter of kind `PlanID`, which also accepts `current`, and lists `currentPlanUse` in its `Uses`. [`plan_id.go`](internal/cli/plan_id.go) looks the current plan up, fails with `no_current_plan` when there is none, and names the plan in an `outcome_unknown` or `confirmation_required`. `call.Plan` puts the ID in current's place, which `runEdit` and `runDelete` rely on: call it first in a deletion's `read`. A command that changes one day or meal of a plan sends its operation with `changePlan` in [`plan_changes.go`](internal/cli/plan_changes.go), which does this too.
 
 An option must take a value in every command that has it, or in none, because options are read before the command is known.
 

@@ -1,6 +1,6 @@
 ---
 name: ziva
-description: Find, read, create, duplicate, edit and delete recipes, read ingredient lines, prepare, read, edit, duplicate and delete plans and set the current one, manage and search foods, keep recipe books, variant groups, meal types and grocery lists, record and review what was eaten and set daily goals in the user's Ziva through ziva-cli.
+description: Find, read, create, duplicate, edit and delete recipes, read ingredient lines, prepare, read, edit, duplicate and delete plans, change one plan day or meal, and set the current one, manage and search foods, keep recipe books, variant groups, meal types and grocery lists, record and review what was eaten and set daily goals in the user's Ziva through ziva-cli.
 ---
 
 # Ziva
@@ -10,7 +10,7 @@ Work with Ziva through `ziva-cli`. `ziva-cli --help` lists every command and err
 Read the file for the area you work in:
 
 - [Recipes](recipes.md): find, read, create, duplicate, edit or delete a recipe, or read pasted ingredients. Import skills save through it too.
-- [Plans](plans.md): prepare a plan, read its macros, groceries, prep guide or warnings, and choose the current one.
+- [Plans](plans.md): prepare a plan, change one day or meal of it, read its macros, groceries, prep guide or warnings, and choose the current one.
 - [Foods](foods.md): look up a food or Catalog product by name or barcode, and create, edit or delete foods.
 - [Recipe books and variant groups](library.md): keep the recipe library in order.
 - [Meal types](meal-types.md): the slots of a day that plans and intake use.
@@ -22,7 +22,7 @@ Read the file for the area you work in:
 
 - **Name records by ID.** Find the ID with a list or search command. When more than one record could be the one the user means, ask, giving names and IDs.
 - **A clear request authorizes the save.** Ask first when the record, the change or a needed value is unclear.
-- **Always ask the owner before deleting.** (Removing one grocery item or one intake entry needs no confirmation.) Run the delete command with `--dry-run`, tell them the record's name and ID and what `effects` says it affects, and add `--yes` only once they agree. A request to delete doesn't skip this: they may not know the effects.
+- **Always ask the owner before deleting.** (Removing one grocery item, one intake entry, one plan meal or a plan day without meals needs no confirmation.) Run the delete command with `--dry-run`, tell them the record's name and ID and what `effects` says it affects, and add `--yes` only once they agree. A request to delete doesn't skip this: they may not know the effects.
 - **Verify each save.** Read the record again by its ID, compare it with what you sent, and report its name, ID and the verified result in the requesting chat.
 - **Verify each delete.** Reading the record again must answer `not_found`.
 

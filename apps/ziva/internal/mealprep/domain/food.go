@@ -40,6 +40,8 @@ type Food struct {
 	CatalogKey string
 	// Portions are named measures in the basis unit, never nil once tidied.
 	Portions []Portion
+	// Revision counts the saves of a stored food, from 1. A draft has none.
+	Revision int64
 }
 
 // Portion is a named measure of a food, such as "łyżka" = 10 g.

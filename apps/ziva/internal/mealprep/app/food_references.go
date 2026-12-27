@@ -101,7 +101,7 @@ var _ FoodResolver = (*Foods)(nil)
 // no Food behind.
 func (f *Foods) Resolve(ctx context.Context, ref FoodReference) (domain.Food, error) {
 	if ref.New != nil {
-		food, err := f.Create(ctx, ref.New.food())
+		food, err := f.create(ctx, ref.New.food())
 		return food, newFoodProblems(err)
 	}
 	if ref.CatalogKey == "" {
@@ -131,5 +131,5 @@ func (f *Foods) Resolve(ctx context.Context, ref FoodReference) (domain.Food, er
 			food.Barcode = ""
 		}
 	}
-	return f.Create(ctx, food)
+	return f.create(ctx, food)
 }

@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"path/filepath"
 	"testing"
@@ -37,7 +38,7 @@ func serveFoodsOver(t *testing.T) (humatest.TestAPI, *sql.DB) {
 		t.Fatal(err)
 	}
 	_, testAPI := humatest.New(t)
-	api.RegisterFoods(testAPI, app.NewFoods(store.NewFoods(db), catalog.Open(""), compare))
+	api.RegisterFoods(testAPI, app.NewFoods(store.NewFoods(db), catalog.Open(""), nil, compare))
 	return testAPI, db
 }
 
@@ -49,6 +50,13 @@ var oatsDraft = map[string]any{
 	"portions": []map[string]any{{"name": "łyżka", "amount": 10}},
 }
 
+// atRevision is a food draft as a PUT submits it.
+func atRevision(draft map[string]any, revision int) map[string]any {
+	save := maps.Clone(draft)
+	save["revision"] = revision
+	return save
+}
+
 func TestAFoodIsCreatedReadUpdatedAndDeleted(t *testing.T) {
 	foods := serveFoods(t)
 
@@ -56,7 +64,7 @@ func TestAFoodIsCreatedReadUpdatedAndDeleted(t *testing.T) {
 	if created.Code != http.StatusCreated {
 		t.Fatalf("create status = %d: %s", created.Code, created.Body)
 	}
-	want := `{"id":1,"name":"Płatki owsiane","basis":"g","macros":{"calories":372,"protein":13.5,"carbs":58.7,"fat":7},"barcode":"05900259000002","portions":[{"name":"łyżka","amount":10}]}` + "\n"
+	want := `{"id":1,"revision":1,"name":"Płatki owsiane","basis":"g","macros":{"calories":372,"protein":13.5,"carbs":58.7,"fat":7},"barcode":"05900259000002","portions":[{"name":"łyżka","amount":10}]}` + "\n"
 	if got := created.Body.String(); got != want {
 		t.Errorf("create body = %s, want %s", got, want)
 	}
@@ -65,10 +73,10 @@ func TestAFoodIsCreatedReadUpdatedAndDeleted(t *testing.T) {
 	}
 
 	updated := foods.Put("/foods/1", map[string]any{
-		"name": "Mleko", "basis": "ml",
+		"revision": 1, "name": "Mleko", "basis": "ml",
 		"macros": map[string]any{"calories": 46, "protein": 3.4, "carbs": 4.8, "fat": 1.5},
 	})
-	wantUpdated := `{"id":1,"name":"Mleko","basis":"ml","macros":{"calories":46,"protein":3.4,"carbs":4.8,"fat":1.5},"portions":[]}` + "\n"
+	wantUpdated := `{"id":1,"revision":2,"name":"Mleko","basis":"ml","macros":{"calories":46,"protein":3.4,"carbs":4.8,"fat":1.5},"portions":[]}` + "\n"
 	if updated.Code != http.StatusOK || updated.Body.String() != wantUpdated {
 		t.Errorf("update = %d %s, want %s", updated.Code, updated.Body, wantUpdated)
 	}
@@ -82,13 +90,34 @@ func TestAFoodIsCreatedReadUpdatedAndDeleted(t *testing.T) {
 		code int
 	}{
 		{"read", foods.Get("/foods/1").Code},
-		{"update", foods.Put("/foods/1", oatsDraft).Code},
+		{"update", foods.Put("/foods/1", atRevision(oatsDraft, 2)).Code},
 		{"delete", foods.Delete("/foods/1").Code},
 		{"dry run", foods.Delete("/foods/1?dryRun=true").Code},
 	} {
 		if response.code != http.StatusNotFound {
 			t.Errorf("%s after delete status = %d, want 404", response.name, response.code)
 		}
+	}
+}
+
+func TestASaveOfAnOldFoodIsRefusedAndChangesNothing(t *testing.T) {
+	foods := serveFoods(t)
+	foods.Post("/foods", oatsDraft)
+	newer := maps.Clone(oatsDraft)
+	newer["name"] = "Płatki górskie"
+	if response := foods.Put("/foods/1", atRevision(newer, 1)); response.Code != http.StatusOK {
+		t.Fatalf("first save = %d %s", response.Code, response.Body)
+	}
+	want := foods.Get("/foods/1").Body.String()
+
+	if stale := foods.Put("/foods/1", atRevision(oatsDraft, 1)); stale.Code != http.StatusConflict {
+		t.Errorf("a save from revision 1 = %d %s, want 409", stale.Code, stale.Body)
+	}
+	if unread := foods.Put("/foods/1", oatsDraft); unread.Code != http.StatusUnprocessableEntity {
+		t.Errorf("a save without a revision = %d %s, want 422", unread.Code, unread.Body)
+	}
+	if got := foods.Get("/foods/1").Body.String(); got != want {
+		t.Errorf("the food is now %s, want %s", got, want)
 	}
 }
 

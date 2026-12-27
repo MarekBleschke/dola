@@ -33,7 +33,7 @@ func serveFoodsWithCatalog(t *testing.T, path string) humatest.TestAPI {
 	products := catalog.Open(path)
 	t.Cleanup(func() { _ = products.Close() })
 	_, testAPI := humatest.New(t)
-	api.RegisterFoods(testAPI, app.NewFoods(store.NewFoods(db), products, compare))
+	api.RegisterFoods(testAPI, app.NewFoods(store.NewFoods(db), products, nil, compare))
 	return testAPI
 }
 
@@ -73,7 +73,7 @@ func TestSearchingFoodsListsMyFoodsThenCatalogProductsEachMarkedWithItsSource(t 
 	}
 
 	response = foods.Get("/food-search?q=ser%20zol")
-	wantFirst := `{"catalogInstalled":true,"results":[{"source":"food","food":{"id":1,"name":"Ser żółty domowy","basis":"g","macros":{"calories":300,"protein":20,"carbs":2,"fat":24},"portions":[]}},{"source":"catalog","product":{"key":"off:5901234123457"`
+	wantFirst := `{"catalogInstalled":true,"results":[{"source":"food","food":{"id":1,"revision":1,"name":"Ser żółty domowy","basis":"g","macros":{"calories":300,"protein":20,"carbs":2,"fat":24},"portions":[]}},{"source":"catalog","product":{"key":"off:5901234123457"`
 	if got := response.Body.String(); len(got) < len(wantFirst) || got[:len(wantFirst)] != wantFirst {
 		t.Errorf("search = %s, want my food first, then the Catalog", got)
 	}
@@ -85,7 +85,7 @@ func TestWithoutACatalogSearchCoversOnlyMyFoodsAndSaysSo(t *testing.T) {
 
 	response := foods.Get("/food-search?q=plat")
 
-	want := `{"catalogInstalled":false,"results":[{"source":"food","food":{"id":1,"name":"Płatki owsiane","basis":"g","macros":{"calories":372,"protein":13.5,"carbs":58.7,"fat":7},"barcode":"05900259000002","portions":[{"name":"łyżka","amount":10}]}}]}` + "\n"
+	want := `{"catalogInstalled":false,"results":[{"source":"food","food":{"id":1,"revision":1,"name":"Płatki owsiane","basis":"g","macros":{"calories":372,"protein":13.5,"carbs":58.7,"fat":7},"barcode":"05900259000002","portions":[{"name":"łyżka","amount":10}]}}]}` + "\n"
 	if response.Code != http.StatusOK || response.Body.String() != want {
 		t.Errorf("search = %d %s, want %s", response.Code, response.Body, want)
 	}
@@ -99,7 +99,7 @@ func TestTheFoodLibrarySearchLeavesOutTheCatalog(t *testing.T) {
 		t.Errorf("library search for a Catalog product = %s, want none", got)
 	}
 	got := foods.Get("/foods?q=plat").Body.String()
-	want := `[{"id":1,"name":"Płatki owsiane","basis":"g","macros":{"calories":372,"protein":13.5,"carbs":58.7,"fat":7},"barcode":"05900259000002","portions":[{"name":"łyżka","amount":10}]}]` + "\n"
+	want := `[{"id":1,"revision":1,"name":"Płatki owsiane","basis":"g","macros":{"calories":372,"protein":13.5,"carbs":58.7,"fat":7},"barcode":"05900259000002","portions":[{"name":"łyżka","amount":10}]}]` + "\n"
 	if got != want {
 		t.Errorf("library search = %s, want only my food %s", got, want)
 	}

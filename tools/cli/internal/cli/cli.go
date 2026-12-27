@@ -17,7 +17,7 @@ const defaultBaseURL = "http://127.0.0.1:8580"
 // nouns are the groups of commands, in the order help lists them.
 var nouns = []Noun{
 	{"recipes", "Find, read, create, duplicate, edit and delete recipes, and read ingredients."},
-	{"foods", "Search the food library and the Catalog."},
+	{"foods", "Find, read, create, edit and delete foods, and search the Catalog."},
 	{"books", "Keep recipe books, and file recipes and variant groups in them."},
 	{"variant-groups", "Keep the groups of recipes that are versions of one dish."},
 	{"groceries", "Read and keep grocery lists and their items."},

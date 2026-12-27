@@ -30,7 +30,7 @@ test("recently used lists a meal type's past entries once each, and one tap adds
   await log("2026-12-02", "entries", { mealTypeId: lunch, name: "Toast", calories: 200 });
   await log("2026-12-03", "food-entries", { mealTypeId: breakfast, foodId, amount: 50, unit: "g" });
   // Oats change after they were eaten.
-  await request.put(`/api/foods/${foodId}`, { data: { ...oats, macros: { ...oats.macros, calories: 500 } } });
+  await request.put(`/api/foods/${foodId}`, { data: { ...oats, revision: 1, macros: { ...oats.macros, calories: 500 } } });
 
   await page.clock.setFixedTime(today);
   await page.goto("/intake");

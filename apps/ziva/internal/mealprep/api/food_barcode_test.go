@@ -12,7 +12,7 @@ func TestAScannedBarcodeLeadsToMyFoodThenTheCatalogThenNothing(t *testing.T) {
 	foods.Post("/foods", oatsDraft) // barcode 5900259000002
 
 	mine := foods.Get("/food-barcodes/5900259000002")
-	if want := `{"barcode":"05900259000002","source":"food","food":{"id":1,"name":"Płatki owsiane"`; mine.Code != http.StatusOK || !strings.HasPrefix(mine.Body.String(), want) {
+	if want := `{"barcode":"05900259000002","source":"food","food":{"id":1,"revision":1,"name":"Płatki owsiane"`; mine.Code != http.StatusOK || !strings.HasPrefix(mine.Body.String(), want) {
 		t.Errorf("my food = %d %s, want it to start %s", mine.Code, mine.Body, want)
 	}
 

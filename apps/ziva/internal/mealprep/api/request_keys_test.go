@@ -39,7 +39,7 @@ func serveKeyedLibrary(t *testing.T) *keyedLibrary {
 	library := &keyedLibrary{TestAPI: testAPI, t: t, now: time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)}
 	keys := requestkeys.New(requestkeystore.New(db), func() time.Time { return library.now })
 	mealTypes := store.NewMealTypes(db)
-	foods := app.NewFoods(store.NewFoods(db), catalog.Open(""), strings.Compare)
+	foods := app.NewFoods(store.NewFoods(db), catalog.Open(""), keys, strings.Compare)
 	api.Register(testAPI,
 		app.NewMealTypes(mealTypes),
 		app.NewRecipes(store.NewRecipes(db), foods, store.NewIngredientLinks(db), store.NewTransactions(db), keys, strings.Compare),
@@ -181,5 +181,34 @@ func TestWithoutAKeyEveryCreateMakesARecipe(t *testing.T) {
 	}
 	if got := library.count("/recipes"); got != 2 {
 		t.Errorf("the library has %d recipes, want 2", got)
+	}
+}
+
+func TestARepeatedCreateReturnsTheFoodAsItIsNow(t *testing.T) {
+	library := serveKeyedLibrary(t)
+	first := library.send("a", "/foods", oatsDraft, http.StatusCreated)
+	path := fmt.Sprintf("/foods/%v", first["id"])
+	renamed := atRevision(oatsDraft, 1)
+	renamed["name"] = "Płatki górskie"
+	if response := library.Put(path, renamed); response.Code != http.StatusOK {
+		t.Fatalf("editing: %s", response.Body)
+	}
+
+	// Its own barcode, taken by the food it made, doesn't refuse the repeat.
+	repeated := library.send("a", "/foods", oatsDraft, http.StatusCreated)
+	if repeated["id"] != first["id"] || repeated["name"] != "Płatki górskie" || repeated["revision"] != float64(2) {
+		t.Errorf("the repeat returned %v, want food %v as it is now", repeated, first["id"])
+	}
+
+	delete(renamed, "revision")
+	if problem := library.send("a", "/foods", renamed, http.StatusConflict); problem["type"] != requestkeyapi.ReusedType {
+		t.Errorf("other content answered %v, want the type %s", problem, requestkeyapi.ReusedType)
+	}
+	library.Delete(path)
+	if problem := library.send("a", "/foods", oatsDraft, http.StatusGone); problem["type"] != requestkeyapi.ResultDeletedType {
+		t.Errorf("after the deletion it answered %v, want the type %s", problem, requestkeyapi.ResultDeletedType)
+	}
+	if got := library.count("/foods"); got != 0 {
+		t.Errorf("the library has %d foods, want none", got)
 	}
 }

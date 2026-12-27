@@ -9,10 +9,14 @@ import (
 
 	"github.com/MarekBleschke/dola/apps/ziva/internal/mealprep/domain"
 	"github.com/MarekBleschke/dola/apps/ziva/internal/platform/diagnostics"
+	"github.com/MarekBleschke/dola/apps/ziva/internal/platform/requestkeys"
 )
 
 // ErrFoodNotFound says the food doesn't exist.
 var ErrFoodNotFound = errors.New("food not found")
+
+// ErrStaleFood says the food was saved since the revision a save started from.
+var ErrStaleFood = errors.New("food changed since this revision")
 
 // ErrFoodBarcodeTaken says another food already has the barcode.
 var ErrFoodBarcodeTaken = errors.New("another food already has this barcode")
@@ -42,9 +46,10 @@ type FoodStore interface {
 	// CreateFood stores a new food under a new id. It returns
 	// ErrFoodBarcodeTaken if the storage itself refuses the barcode.
 	CreateFood(ctx context.Context, food domain.Food) (domain.Food, error)
-	// UpdateFood replaces the food with food's id, its portions included. It
-	// returns ErrFoodNotFound or ErrFoodBarcodeTaken.
-	UpdateFood(ctx context.Context, food domain.Food) (domain.Food, error)
+	// UpdateFood replaces the food with food's id, its portions included, if it's
+	// still at revision, comparing and replacing in one step. It returns
+	// ErrStaleFood if it isn't, or ErrFoodNotFound or ErrFoodBarcodeTaken.
+	UpdateFood(ctx context.Context, food domain.Food, revision int64) (domain.Food, error)
 	// RecipesUsingFood counts the recipes with an ingredient linked to the
 	// food, or returns ErrFoodNotFound.
 	RecipesUsingFood(ctx context.Context, id domain.FoodID) (int, error)
@@ -59,13 +64,14 @@ type FoodStore interface {
 type Foods struct {
 	store   FoodStore
 	catalog Catalog
+	keys    *requestkeys.Keys
 	compare domain.CompareNames
 }
 
-// NewFoods returns the food use cases over store and catalog, ordering names
-// by compare.
-func NewFoods(store FoodStore, catalog Catalog, compare domain.CompareNames) *Foods {
-	return &Foods{store: store, catalog: catalog, compare: compare}
+// NewFoods returns the food use cases over store and catalog. Creates are
+// remembered in keys, and names sort by compare.
+func NewFoods(store FoodStore, catalog Catalog, keys *requestkeys.Keys, compare domain.CompareNames) *Foods {
+	return &Foods{store: store, catalog: catalog, keys: keys, compare: compare}
 }
 
 // Search returns the foods whose names match query, every word of it as a
@@ -99,8 +105,27 @@ func (f *Foods) Get(ctx context.Context, id domain.FoodID) (domain.Food, error) 
 	return f.store.Food(ctx, id)
 }
 
-// Create checks draft and stores it as a new food.
-func (f *Foods) Create(ctx context.Context, draft domain.Food) (domain.Food, error) {
+// Create checks draft and stores it as a new food. Repeated under the same key,
+// it returns the food made the first time.
+func (f *Foods) Create(ctx context.Context, key requestkeys.Key, draft domain.Food) (domain.Food, error) {
+	return requestkeys.Do(ctx, f.keys, key, requestkeys.Change[domain.Food]{
+		Operation: "create-food",
+		Content:   draft,
+		Make: func(ctx context.Context) (domain.Food, []int64, error) {
+			food, err := f.create(ctx, draft)
+			return food, []int64{int64(food.ID)}, err
+		},
+		Read: func(ctx context.Context, made []int64) (domain.Food, error) {
+			food, err := f.store.Food(ctx, domain.FoodID(made[0]))
+			if errors.Is(err, ErrFoodNotFound) {
+				return domain.Food{}, requestkeys.ErrResultDeleted
+			}
+			return food, err
+		},
+	})
+}
+
+func (f *Foods) create(ctx context.Context, draft domain.Food) (domain.Food, error) {
 	food := draft.Tidied()
 	food.ID = 0
 	if err := f.check(ctx, food); err != nil {
@@ -109,17 +134,24 @@ func (f *Foods) Create(ctx context.Context, draft domain.Food) (domain.Food, err
 	return refuseTakenBarcode(f.store.CreateFood(ctx, food))
 }
 
-// Update checks draft and replaces the whole food with it.
-func (f *Foods) Update(ctx context.Context, id domain.FoodID, draft domain.Food) (domain.Food, error) {
-	if _, err := f.store.Food(ctx, id); err != nil {
+// Update checks draft and replaces the whole food with it, as long as the food is
+// still at revision, the one the draft was edited from.
+func (f *Foods) Update(ctx context.Context, id domain.FoodID, revision int64, draft domain.Food) (domain.Food, error) {
+	// Staleness comes first, as there's no use fixing a draft of an old version.
+	// The store compares again, for a save landing right after this read.
+	current, err := f.store.Food(ctx, id)
+	if err != nil {
 		return domain.Food{}, err
+	}
+	if current.Revision != revision {
+		return domain.Food{}, ErrStaleFood
 	}
 	food := draft.Tidied()
 	food.ID = id
 	if err := f.check(ctx, food); err != nil {
 		return domain.Food{}, err
 	}
-	return refuseTakenBarcode(f.store.UpdateFood(ctx, food))
+	return refuseTakenBarcode(f.store.UpdateFood(ctx, food, revision))
 }
 
 // RecipesUsing counts the recipes that deleting the food would change: those

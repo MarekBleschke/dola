@@ -82,7 +82,7 @@ test("swapping a row's food renames the row after it and keeps its amount and un
   const row = newRow({ amount: "250", unit: "ml", name: "oats", food: oatFood, warnings: ["a quick-add warning"] });
 
   expect(swappedRow(row, milkProduct)).toEqual({ key: row.key, amount: "250", unit: "ml", name: "Mleko łaciate 3,2%", food: undefined, product: milkProduct, warnings: undefined });
-  expect(swappedRow({ ...row, food: undefined, product: milkProduct }, { ...oatFood, barcode: "05900259000002" })).toEqual({
+  expect(swappedRow({ ...row, food: undefined, product: milkProduct }, { ...oatFood, revision: 1, barcode: "05900259000002" })).toEqual({
     key: row.key, amount: "250", unit: "ml", name: "Oats", food: oatFood, product: undefined, warnings: undefined,
   });
 });
@@ -97,13 +97,13 @@ test("a row not counted is saved as Don't count, so saving doesn't link it by it
   const row = uncountedRow(newRow({ amount: "60", unit: "g", name: "Oats", food: oatFood }));
 
   expect(toRequest({ ...emptyDraft, ingredients: [row] }).ingredients?.[0]).toMatchObject({ name: "Oats", foodId: undefined, uncounted: true });
-  expect(toRequest({ ...emptyDraft, ingredients: [swappedRow(row, oatFood)] }).ingredients?.[0]?.uncounted).toBeUndefined();
+  expect(toRequest({ ...emptyDraft, ingredients: [swappedRow(row, { ...oatFood, revision: 1 })] }).ingredients?.[0]?.uncounted).toBeUndefined();
 });
 
 test("swapping a custom row's food, or not counting it, drops its own macros", () => {
   const row = newRow({ amount: "2", unit: "szt", name: "Jajko", custom: { macros, perUnit: 50 } });
 
-  expect(swappedRow(row, oatFood).custom).toBeUndefined();
+  expect(swappedRow(row, { ...oatFood, revision: 1 }).custom).toBeUndefined();
   expect(uncountedRow(row).custom).toBeUndefined();
   expect(toRequest({ ...emptyDraft, ingredients: [uncountedRow(row)] }).ingredients?.[0]?.newFood).toBeUndefined();
 });

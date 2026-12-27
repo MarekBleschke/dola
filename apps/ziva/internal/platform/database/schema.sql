@@ -114,7 +114,7 @@ CREATE INDEX mealprep_ingredients_food ON mealprep_ingredients (food_id);
 -- A food's macros are per 100 g or per 100 ml, as its basis says. Its barcode is
 -- a GTIN-14, held by at most one food. A food copied from the Catalog keeps the
 -- product's key, so that the product is copied only once. AUTOINCREMENT keeps a deleted food's id
--- from naming the next food made.
+-- from naming the next food made. revision goes up with each save of the food.
 CREATE TABLE mealprep_foods (
   id       INTEGER PRIMARY KEY AUTOINCREMENT,
   name     TEXT NOT NULL CHECK (trim(name) <> ''),
@@ -124,7 +124,8 @@ CREATE TABLE mealprep_foods (
   carbs    REAL NOT NULL CHECK (carbs >= 0),
   fat      REAL NOT NULL CHECK (fat >= 0),
   barcode  TEXT CHECK (length(barcode) = 14 AND barcode NOT GLOB '*[^0-9]*'),
-  catalog_key TEXT CHECK (trim(catalog_key) <> '')
+  catalog_key TEXT CHECK (trim(catalog_key) <> ''),
+  revision INTEGER NOT NULL DEFAULT 1
 ) STRICT;
 CREATE UNIQUE INDEX mealprep_foods_barcode ON mealprep_foods (barcode);
 CREATE UNIQUE INDEX mealprep_foods_catalog_key ON mealprep_foods (catalog_key);

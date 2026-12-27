@@ -1,5 +1,6 @@
 import { api } from "../api/client";
 import type { components } from "../api/schema";
+import type { SendOnce } from "../useRequestKey";
 
 type FoodRequest = components["schemas"]["FoodDraft"];
 
@@ -13,10 +14,18 @@ export async function fetchFoods(query = "") {
   return data ?? [];
 }
 
-export async function saveFood(id: number | undefined, body: FoodRequest) {
-  const { data, error } = id === undefined
-    ? await api.POST("/foods", { body })
-    : await api.PUT("/foods/{id}", { params: { path: { id } }, body });
+export async function fetchFood(id: number) {
+  const { data, error } = await api.GET("/foods/{id}", { params: { path: { id } } });
+  if (error) throw error;
+  return data;
+}
+
+// Creates a food, or saves one over the version that was read. A newer version
+// refuses the save (409).
+export async function saveFood(existing: { id: number; revision: number } | undefined, body: FoodRequest, sendOnce: SendOnce) {
+  const { data, error } = existing === undefined
+    ? await sendOnce(body, (header) => api.POST("/foods", { params: { header }, body }))
+    : await api.PUT("/foods/{id}", { params: { path: { id: existing.id } }, body: { ...body, revision: existing.revision } });
   if (error) throw error;
   return data;
 }

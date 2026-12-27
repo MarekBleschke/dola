@@ -25,7 +25,7 @@ func (s *Foods) conn(ctx context.Context) conn {
 	return connection(ctx, s.db)
 }
 
-const selectFoods = `SELECT id, name, basis, calories, protein, carbs, fat, barcode, catalog_key FROM mealprep_foods`
+const selectFoods = `SELECT id, name, basis, calories, protein, carbs, fat, barcode, catalog_key, revision FROM mealprep_foods`
 
 // ListFoods returns every food with its portions. Names sort in the use case.
 func (s *Foods) ListFoods(ctx context.Context) ([]domain.Food, error) {
@@ -84,7 +84,7 @@ func (s *Foods) FoodByCatalogKey(ctx context.Context, key string) (domain.Food, 
 	return food, err == nil, err
 }
 
-// CreateFood stores a new food under a new id.
+// CreateFood stores a new food under a new id, at revision 1.
 func (s *Foods) CreateFood(ctx context.Context, food domain.Food) (domain.Food, error) {
 	err := inTransaction(ctx, s.db, func(tx *sql.Tx) error {
 		result, err := tx.ExecContext(ctx, `
@@ -108,20 +108,28 @@ func (s *Foods) CreateFood(ctx context.Context, food domain.Food) (domain.Food, 
 	return s.Food(ctx, food.ID)
 }
 
-// UpdateFood replaces the food with food's id, its portions included.
-func (s *Foods) UpdateFood(ctx context.Context, food domain.Food) (domain.Food, error) {
+// UpdateFood replaces the food with food's id, its portions included, and moves
+// its revision on, as long as it's still at revision. The UPDATE itself compares
+// the revision, so of two saves from the same revision only the first can land.
+func (s *Foods) UpdateFood(ctx context.Context, food domain.Food, revision int64) (domain.Food, error) {
 	err := inTransaction(ctx, s.db, func(tx *sql.Tx) error {
 		result, err := tx.ExecContext(ctx, `
 			UPDATE mealprep_foods
-			SET name = ?, basis = ?, calories = ?, protein = ?, carbs = ?, fat = ?, barcode = ?
-			WHERE id = ?`,
+			SET revision = revision + 1, name = ?, basis = ?, calories = ?, protein = ?, carbs = ?, fat = ?, barcode = ?
+			WHERE id = ? AND revision = ?`,
 			food.Name, string(food.Basis), food.Macros.Calories, food.Macros.Protein, food.Macros.Carbs, food.Macros.Fat,
-			nullText(food.Barcode), food.ID)
+			nullText(food.Barcode), food.ID, revision)
 		if err != nil {
 			return err
 		}
-		if updated, err := result.RowsAffected(); err != nil || updated == 0 {
-			return orElse(err, app.ErrFoodNotFound)
+		updated, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if updated == 0 {
+			// recipesUsing says when the food is gone.
+			_, err := recipesUsing(ctx, tx, food.ID)
+			return orElse(err, app.ErrStaleFood)
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM mealprep_food_portions WHERE food_id = ?`, food.ID); err != nil {
 			return err
@@ -229,7 +237,7 @@ func queryFoods(ctx context.Context, q queryer, query string, args ...any) ([]do
 		var basis string
 		var barcode, catalogKey sql.NullString
 		if err := rows.Scan(&food.ID, &food.Name, &basis,
-			&food.Macros.Calories, &food.Macros.Protein, &food.Macros.Carbs, &food.Macros.Fat, &barcode, &catalogKey); err != nil {
+			&food.Macros.Calories, &food.Macros.Protein, &food.Macros.Carbs, &food.Macros.Fat, &barcode, &catalogKey, &food.Revision); err != nil {
 			return nil, err
 		}
 		food.Basis = domain.Basis(basis)

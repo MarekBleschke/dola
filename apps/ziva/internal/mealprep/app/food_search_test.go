@@ -70,7 +70,7 @@ func newFoodsWithCatalog(t *testing.T, catalog *fakeCatalog, mine ...domain.Food
 		f.ID = store.nextID
 		store.foods = append(store.foods, f)
 	}
-	return app.NewFoods(store, catalog, compare), store
+	return app.NewFoods(store, catalog, nil, compare), store
 }
 
 func gouda() domain.CatalogProduct {

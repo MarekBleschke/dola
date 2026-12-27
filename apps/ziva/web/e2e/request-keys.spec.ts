@@ -36,3 +36,22 @@ test("duplicates a variant once when the answer is lost and it is sent again", a
   await expect(page.getByRole("heading", { name: "Red dal", exact: true })).toBeVisible();
   expect(await (await request.get("/api/recipes")).json()).toHaveLength(2);
 });
+
+test("saves a new food once when its answer is lost and it is sent again", async ({ page, request }) => {
+  await loseNextAnswer(page, "**/api/foods");
+  await page.goto("/food-library");
+  await page.getByRole("button", { name: "New food" }).click();
+  const sheet = page.getByRole("dialog", { name: "New food" });
+  await sheet.getByLabel("Food name").fill("Red lentils");
+  for (const [field, value] of [["Calories", "350"], ["Protein", "24"], ["Fat", "1"], ["Carbs", "60"]] as const) await sheet.getByLabel(field).fill(value);
+  // Without its key, a repeat would be refused for its own barcode.
+  await sheet.getByLabel("Barcode (optional)").fill("5900259000002");
+  await sheet.getByRole("button", { name: "Create food" }).click();
+  await expect(sheet.getByRole("alert")).toContainText("Couldn't save the food.");
+  expect(await (await request.get("/api/foods")).json()).toHaveLength(1);
+
+  await sheet.getByRole("button", { name: "Create food" }).click();
+
+  await expect(sheet).toBeHidden();
+  expect(await (await request.get("/api/foods")).json()).toHaveLength(1);
+});

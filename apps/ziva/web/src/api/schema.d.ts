@@ -1268,6 +1268,11 @@ export interface components {
             macros: components["schemas"]["Macros"];
             name: string;
             portions: components["schemas"]["Portion"][];
+            /**
+             * Format: int64
+             * @description Goes up with each save; a save names the one it was edited from
+             */
+            revision: number;
         };
         FoodAmount: {
             /**
@@ -1312,6 +1317,24 @@ export interface components {
             macros: components["schemas"]["Macros"];
             name?: string;
             portions?: components["schemas"]["PortionDraft"][] | null;
+        };
+        FoodSave: {
+            /** @description Any EAN-8, EAN-13, UPC-A, UPC-E or GTIN-14; stored as GTIN-14 */
+            barcode?: string;
+            /**
+             * @description Macros are per 100 g or per 100 ml
+             * @enum {string}
+             */
+            basis: "g" | "ml";
+            /** @description Per 100 of the basis unit */
+            macros: components["schemas"]["Macros"];
+            name?: string;
+            portions?: components["schemas"]["PortionDraft"][] | null;
+            /**
+             * Format: int64
+             * @description The revision this save was edited from
+             */
+            revision: number;
         };
         FoodSearch: {
             /** @description False when there is no Catalog, so only the user's foods were searched */
@@ -2599,7 +2622,10 @@ export interface operations {
     "create-food": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description A unique text the client makes up for this one change, such as a UUID. Repeating the request with the same key and content within 30 days changes nothing and returns what it made as it is now, so a request whose answer was lost can be sent again. Without a key, every request makes the change */
+                "Request-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -2616,6 +2642,24 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Food"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Gone */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
             /** @description Unprocessable Entity */
@@ -2698,7 +2742,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["FoodDraft"];
+                "application/json": components["schemas"]["FoodSave"];
             };
         };
         responses: {
@@ -2713,6 +2757,15 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

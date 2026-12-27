@@ -35,7 +35,7 @@ func serveMealPrepWithCatalog(t *testing.T) humatest.TestAPI {
 	products := catalog.Open(testCatalog(t))
 	t.Cleanup(func() { _ = products.Close() })
 	_, testAPI := humatest.New(t)
-	foods := app.NewFoods(store.NewFoods(db), products, compare)
+	foods := app.NewFoods(store.NewFoods(db), products, nil, compare)
 	mealTypes := store.NewMealTypes(db)
 	api.Register(testAPI,
 		app.NewMealTypes(mealTypes),
@@ -128,7 +128,7 @@ func TestOnceSavedAProductIsFoundAsMyFoodAlone(t *testing.T) {
 
 	search := testAPI.Get("/food-search?q=oats%20raw").Body.String()
 
-	want := `{"catalogInstalled":true,"results":[{"source":"food","food":{"id":1,"name":"Oats, raw","basis":"g","fromCatalog":true,"macros":{"calories":379,"protein":13.2,"carbs":67.7,"fat":6.5},"portions":[]}}]}` + "\n"
+	want := `{"catalogInstalled":true,"results":[{"source":"food","food":{"id":1,"revision":1,"name":"Oats, raw","basis":"g","fromCatalog":true,"macros":{"calories":379,"protein":13.2,"carbs":67.7,"fat":6.5},"portions":[]}}]}` + "\n"
 	if search != want {
 		t.Errorf("search = %s, want %s", search, want)
 	}

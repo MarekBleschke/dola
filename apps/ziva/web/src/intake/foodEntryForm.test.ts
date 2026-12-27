@@ -56,6 +56,6 @@ describe("toFoodAmountRequest", () => {
 
 describe("copyOfFood", () => {
   it("takes what a food entry copies from a food", () => {
-    expect(copyOfFood({ id: 1, name: "Oats", basis: "g", macros: oats.per100, portions: oats.portions })).toEqual(oats);
+    expect(copyOfFood({ id: 1, revision: 1, name: "Oats", basis: "g", macros: oats.per100, portions: oats.portions })).toEqual(oats);
   });
 });

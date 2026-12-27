@@ -9,6 +9,7 @@ import (
 
 	"github.com/MarekBleschke/dola/apps/ziva/internal/mealprep/app"
 	"github.com/MarekBleschke/dola/apps/ziva/internal/mealprep/domain"
+	"github.com/MarekBleschke/dola/apps/ziva/internal/platform/requestkeyapi"
 )
 
 type portion struct {
@@ -18,6 +19,7 @@ type portion struct {
 
 type food struct {
 	ID          int64     `json:"id"`
+	Revision    int64     `json:"revision" doc:"Goes up with each save; a save names the one it was edited from"`
 	Name        string    `json:"name"`
 	Basis       string    `json:"basis" enum:"g,ml" doc:"Macros are per 100 g or per 100 ml"`
 	FromCatalog bool      `json:"fromCatalog,omitempty" doc:"True when the food was copied from a Catalog product; left out otherwise"`
@@ -41,6 +43,13 @@ type FoodDraft struct {
 	Macros   macros         `json:"macros" doc:"Per 100 of the basis unit"`
 	Barcode  string         `json:"barcode,omitempty" doc:"Any EAN-8, EAN-13, UPC-A, UPC-E or GTIN-14; stored as GTIN-14"`
 	Portions []portionDraft `json:"portions,omitempty"`
+}
+
+// foodSave is the food a PUT submits. Unlike the rest of it, the revision is
+// required: without one, the save can't be told from a stale one.
+type foodSave struct {
+	FoodDraft
+	Revision int64 `json:"revision" doc:"The revision this save was edited from"`
 }
 
 func (d FoodDraft) toDomain() domain.Food {
@@ -76,6 +85,7 @@ func toPortions(from []domain.Portion) []portion {
 func toFood(f domain.Food) food {
 	return food{
 		ID:          int64(f.ID),
+		Revision:    f.Revision,
 		Name:        f.Name,
 		Basis:       string(f.Basis),
 		FromCatalog: f.CatalogKey != "",
@@ -94,6 +104,9 @@ func foodResult(f domain.Food, err error) (*foodOutput, error) {
 }
 
 func foodProblem(err error) error {
+	if problem := requestkeyapi.Problem(err); problem != nil {
+		return problem
+	}
 	var invalid *app.InvalidFoodError
 	switch {
 	case errors.As(err, &invalid):
@@ -104,6 +117,8 @@ func foodProblem(err error) error {
 		return huma.Error422UnprocessableEntity("The food can't be saved.", details...)
 	case errors.Is(err, app.ErrFoodNotFound):
 		return huma.Error404NotFound("There is no such food.")
+	case errors.Is(err, app.ErrStaleFood):
+		return huma.Error409Conflict("This food changed elsewhere.")
 	default:
 		return err
 	}
@@ -133,11 +148,12 @@ func RegisterFoods(api huma.API, foods *app.Foods) {
 	huma.Register(api, huma.Operation{
 		OperationID: "create-food", Method: http.MethodPost, Path: "/foods",
 		Summary: "Create a food by hand", Tags: []string{tag},
-		DefaultStatus: http.StatusCreated, Errors: []int{http.StatusUnprocessableEntity},
+		DefaultStatus: http.StatusCreated, Errors: []int{http.StatusConflict, http.StatusGone, http.StatusUnprocessableEntity},
 	}, func(ctx context.Context, input *struct {
+		requestkeyapi.Input
 		Body FoodDraft
 	}) (*foodOutput, error) {
-		return foodResult(foods.Create(ctx, input.Body.toDomain()))
+		return foodResult(foods.Create(ctx, input.Key(), input.Body.toDomain()))
 	})
 
 	huma.Register(api, huma.Operation{
@@ -152,12 +168,12 @@ func RegisterFoods(api huma.API, foods *app.Foods) {
 	huma.Register(api, huma.Operation{
 		OperationID: "save-food", Method: http.MethodPut, Path: "/foods/{id}",
 		Summary: "Replace a whole food, its portions included", Tags: []string{tag},
-		Errors: []int{http.StatusNotFound, http.StatusUnprocessableEntity},
+		Errors: []int{http.StatusNotFound, http.StatusConflict, http.StatusUnprocessableEntity},
 	}, func(ctx context.Context, input *struct {
 		ID   int64 `path:"id"`
-		Body FoodDraft
+		Body foodSave
 	}) (*foodOutput, error) {
-		return foodResult(foods.Update(ctx, domain.FoodID(input.ID), input.Body.toDomain()))
+		return foodResult(foods.Update(ctx, domain.FoodID(input.ID), input.Body.Revision, input.Body.toDomain()))
 	})
 
 	huma.Register(api, huma.Operation{

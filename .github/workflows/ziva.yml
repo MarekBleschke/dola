@@ -1,14 +1,15 @@
 name: Ziva
 
-# Pull requests get lint and type checks only: the full tests run locally first.
+# Pull requests get lint, type checks and the ziva-cli sync check only: the full tests run locally first.
 # main runs everything after a merge. See docs/adr/0001.
-# Runs only when Ziva, the shared packages or this workflow changes. Each app has its own workflow.
+# Runs only when Ziva, its CLI, the shared packages or this workflow changes. Each app has its own workflow.
 on:
   push:
     branches: [main]
     paths:
       - 'apps/ziva/**'
       - 'packages/**'
+      - 'tools/cli/**'
       - '.github/workflows/ziva.yml'
       - '!apps/ziva/docs/**'
       - '!**/*.md'
@@ -17,6 +18,7 @@ on:
     paths:
       - 'apps/ziva/**'
       - 'packages/**'
+      - 'tools/cli/**'
       - '.github/workflows/ziva.yml'
       - '!apps/ziva/docs/**'
       - '!**/*.md'

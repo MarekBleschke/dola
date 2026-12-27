@@ -7,7 +7,7 @@ status: accepted
 Agents already run the tests before opening a pull request, so running them all again on GitHub meant waiting twice, for up to 8 minutes against about 3 locally. It also used most of the monthly Actions budget and failed at random in browser tests. This applies to every app:
 
 - **Before a pull request**, `mise run check:all` passes locally in each app it changes, with the latest `main` merged in.
-- **On a pull request**, GitHub runs only `mise run check:quick` (lint and types). The target is under 2 minutes.
+- **On a pull request**, GitHub runs only `mise run check:quick` (lint and types, and for Ziva [the comparison of its CLI with the API](../../apps/ziva/docs/adr/0013-cli-commands-designed-by-hand-kept-in-step-by-a-check.md)). The target is under 2 minutes.
 - **On `main`**, GitHub runs every test after a merge, where nobody waits for it. A newer merge cancels the older run. Failed browser tests are retried there, never locally.
 
 ## Considered Options

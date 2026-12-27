@@ -55,7 +55,7 @@ From `apps/<app>/` (run `mise trust mise.toml && mise install` once per checkout
 | Task | Command |
 | --- | --- |
 | Run locally | `mise run run` (builds, then serves) |
-| All checks (Go vet/tests, tsc, ESLint, Vitest, OpenAPI drift) | `mise run check` |
+| All checks (Go vet/tests, tsc, ESLint, Vitest, OpenAPI drift; in ziva also `ziva-cli`) | `mise run check` |
 | Browser tests | `mise run test:e2e` |
 | Everything, required before a PR | `mise run check:all` |
 | Build binary | `mise run build` |
@@ -73,10 +73,10 @@ The real apps run here from the main checkout, as Compose projects `ziva` and `m
 
 ### Before a pull request
 
-GitHub only lints and type-checks a PR, so the full tests must pass locally first. See [ADR 0001](docs/adr/0001-full-tests-run-locally-github-lints.md).
+GitHub only lints and type-checks a PR (and compares `ziva-cli` with Ziva's API), so the full tests must pass locally first. See [ADR 0001](docs/adr/0001-full-tests-run-locally-github-lints.md).
 
 1. Merge the latest `main` into the branch.
-2. Run `mise run check:all` in every app the PR changes. Skip it when only docs change. It needs Docker running. A change in `packages/` needs `mise run check` there and `check:all` in every app, whichever apps the PR touches.
+2. Run `mise run check:all` in every app the PR changes, and in Ziva for a change in `tools/cli/`. Skip it when only docs change. It needs Docker running. A change in `packages/` needs `mise run check` there and `check:all` in every app, whichever apps the PR touches.
 3. Open the PR only once it passes. Run it again before pushing later code changes.
 
 If a test fails at random, rerun it. If it then passes and has nothing to do with the change, open an issue for the flaky test and carry on. If it is related, fix it first.
@@ -87,6 +87,7 @@ Full tests run on GitHub after the merge to `main`. A red run there is a real pr
 
 - Serves on `127.0.0.1:8580`; Compose project `ziva`, data in the `ziva_data` volume, or in the host folder `ZIVA_DATA` names in `.env`.
 - There is one UI, designed for a phone first. Adapt it to large screens with styles only: no device or screen-size detection, and nothing that only works by touch. See [ADR 0011](apps/ziva/docs/adr/0011-one-ui-phone-first-styled-up-to-large-screens.md).
+- A Ziva feature includes its `ziva-cli` command and the update of the [`ziva` skill](apps/ziva/.agents/skills/ziva/SKILL.md), in the same PR. The checks fail when the API has an operation or input that the CLI neither supports nor leaves out with a reason. See [ADR 0013](apps/ziva/docs/adr/0013-cli-commands-designed-by-hand-kept-in-step-by-a-check.md) and [how to add a command](tools/cli/README.md#add-a-command).
 - Basic foods: when the user asks to add or change a basic food, follow [the basic foods guide](apps/ziva/docs/basic-foods.md).
 - Previews: when the user asks to preview a worktree or try it on their phone, run `mise run preview:up` in `apps/ziva/` and reply with the printed URL and `data` line, in chat only. When closing a PR or removing a worktree, run `mise run preview:down` there first. See `apps/ziva/docs/previews.md`.
 
@@ -131,7 +132,7 @@ The shared update and preview tools work these names out from the app's name, so
 
 ## Agent CLI
 
-The standalone `ziva-cli` Go module in [`tools/cli/`](tools/cli/) uses Ziva's HTTP API at `/api`, described at `/api/openapi.json`. Keep the CLI independent of app code and databases. The [Ziva agent CLI setup guide](apps/ziva/docs/agent-cli.md) covers building and configuring the CLI and installing the skills. [The CLI's README](tools/cli/README.md) covers adding a command and running the tests.
+The standalone `ziva-cli` Go module in [`tools/cli/`](tools/cli/) uses Ziva's HTTP API at `/api`, described at `/api/openapi.json`. Keep the CLI independent of app code and databases. The [Ziva agent CLI setup guide](apps/ziva/docs/agent-cli.md) covers building and configuring the CLI and installing the skills. [The CLI's README](tools/cli/README.md) covers adding a command and the check that keeps the CLI in step with the API. Its tests run in Ziva's `mise run check`.
 
 ## Agent skills
 

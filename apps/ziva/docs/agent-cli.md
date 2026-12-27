@@ -66,4 +66,4 @@ The recipe JSON includes its `revision`. These lookup commands do not change rec
 
 ## Change the CLI
 
-[The CLI's README](../../../tools/cli/README.md) says how to add a command and run its tests, which are separate from the app checks.
+[The CLI's README](../../../tools/cli/README.md) says how to add a command and run its tests. They are part of Ziva's `mise run check`, which also fails when the API has something the CLI neither supports nor leaves out with a reason.

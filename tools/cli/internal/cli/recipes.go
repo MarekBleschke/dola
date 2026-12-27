@@ -17,6 +17,8 @@ var (
 	saveRecipe   = Operation{"save-recipe", "PUT", "/recipes/{id}"}
 	deleteRecipe = Operation{"delete-recipe", "DELETE", "/recipes/{id}"}
 
+	duplicateRecipe = Operation{"duplicate-recipe-as-variant", "POST", "/recipes/{id}/duplicate-as-variant"}
+
 	parseIngredient     = Operation{"parse-ingredient", "POST", "/ingredients/parse"}
 	parseIngredientList = Operation{"parse-ingredient-list", "POST", "/ingredients/parse-list"}
 )
@@ -83,11 +85,12 @@ var recipeCommands = []Command{
 		Name:    "recipes create",
 		Summary: "Save a new recipe and return it with its ID.",
 		Input:   recipeInput,
+		Options: []Param{requestKeyOption},
 		Examples: []string{
 			"ziva-cli recipes create < recipe.json",
-			`echo '{"name":"Porridge","ingredients":[{"amount":60,"unit":"g","name":"Oats"}]}' | ziva-cli recipes create`,
+			`printf '%s' '{"name":"Porridge","ingredients":[{"amount":60,"unit":"g","name":"Oats"}]}' | ziva-cli recipes create`,
 		},
-		Uses: []Use{{createRecipe, recipeBody}},
+		Uses: []Use{{createRecipe, append([]string{requestKeyField}, recipeBody...)}},
 		Run: func(ctx context.Context, call *Call) (any, error) {
 			// Ziva checks the draft, so that every problem comes back at once.
 			draft, err := call.ReadObject()
@@ -98,6 +101,17 @@ var recipeCommands = []Command{
 		},
 	},
 	{
+		Name:    "recipes duplicate",
+		Summary: "Copy a recipe into a new variant in the same variant group, and return the copy.",
+		Args:    []Param{recipeID},
+		Options: []Param{{Name: "name", Required: true, Help: "The copy's name"}, requestKeyOption},
+		Examples: []string{
+			`ziva-cli recipes duplicate 42 --name "Lentil soup with spinach"`,
+		},
+		Uses: []Use{{duplicateRecipe, []string{"id", "name", requestKeyField}}},
+		Run:  runRecipesDuplicate,
+	},
+	{
 		Name:    "recipes edit",
 		Summary: "Change the given fields of a recipe, keep the others, and return the saved recipe.",
 		Args:    []Param{recipeID},
@@ -105,7 +119,7 @@ var recipeCommands = []Command{
 		Input: "Only the fields to change. A given list replaces the whole list. null clears\n" +
 			"macroOverride and variantGroupId, [] clears a list.\n" + recipeInput,
 		Examples: []string{
-			`echo '{"name":"Weeknight lentil soup"}' | ziva-cli recipes edit 42 --revision 3`,
+			`printf '%s' '{"name":"Weeknight lentil soup"}' | ziva-cli recipes edit 42 --revision 3`,
 			"ziva-cli recipes edit 42 --revision 3 < changes.json",
 		},
 		Uses: []Use{
@@ -159,6 +173,18 @@ var recipeCommands = []Command{
 			return call.Send(ctx, parseIngredientList, nil, input)
 		},
 	},
+}
+
+func runRecipesDuplicate(ctx context.Context, call *Call) (any, error) {
+	copied, err := call.Send(ctx, duplicateRecipe, map[string]string{"id": call.Text("id")}, map[string]string{"name": call.Text("name")})
+	if isStatus(err, http.StatusConflict) {
+		return nil, &Error{
+			Code: codeConflict, Status: http.StatusConflict, Details: map[string]any{"id": call.Number("id")},
+			Message: fmt.Sprintf("recipe %d is in no variant group, so it can't have variants; nothing was saved", call.Number("id")),
+			Fix:     "Ask the owner which variant group it belongs to, set its variantGroupId with `ziva-cli recipes edit`, then run this again.",
+		}
+	}
+	return copied, err
 }
 
 func runRecipesEdit(ctx context.Context, call *Call) (any, error) {

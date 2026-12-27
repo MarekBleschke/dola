@@ -39,6 +39,11 @@ func TestTheCommandTableIsComplete(t *testing.T) {
 				t.Errorf("%s: %s lacks help", command.Name, param.Name)
 			}
 		}
+		for _, use := range command.Uses {
+			if use.takesRequestKey() && !params[requestKeyOption.Name] {
+				t.Errorf("%s sends a request key for %s but lacks requestKeyOption", command.Name, use.Operation.ID)
+			}
+		}
 		for _, param := range command.Options {
 			isSwitch := param.Kind == Switch
 			if known, seen := switches[param.Name]; seen && known != isSwitch {

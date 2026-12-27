@@ -25,6 +25,8 @@ const (
 	codeRevisionConflict = "revision_conflict"
 	codeConflict         = "conflict"
 	codeRefused          = "refused"
+	codeKeyReused        = "key_reused"
+	codeResultDeleted    = "result_deleted"
 	// codeConfirmationRequired is a deletion without --yes.
 	codeConfirmationRequired = "confirmation_required"
 	codeServerUnreachable    = "server_unreachable"
@@ -41,6 +43,8 @@ var errorCodes = []struct{ code, meaning string }{
 	{codeRevisionConflict, "the record changed since it was read"},
 	{codeConflict, "Ziva refused the change because of other data"},
 	{codeRefused, "Ziva refused the request"},
+	{codeKeyReused, "the request key was used for a different change; nothing was changed"},
+	{codeResultDeleted, "the request key's change was saved, and what it made was deleted since; nothing was changed"},
 	{codeConfirmationRequired, "a deletion needs --yes; nothing was changed"},
 	{codeServerUnreachable, "no answer from the server; nothing was changed"},
 	{codeOutcomeUnknown, "the answer to a change was lost; it may be saved"},
@@ -95,6 +99,13 @@ func toError(err error) *Error {
 			Code: codeServerUnreachable, Message: unreachable.Error(),
 			Fix:     "Check that Ziva is running and that --base-url or ZIVA_BASE_URL is its address.",
 			Details: map[string]any{"address": unreachable.Address},
+		}
+	case errors.As(err, &unknown) && unknown.RequestKey != "":
+		return &Error{
+			Code: codeOutcomeUnknown, Message: unknown.Error(),
+			Fix: fmt.Sprintf("Run the same command with the same input and --%s %s. That never saves it twice, and returns the record if it was saved.",
+				requestKeyOption.Name, unknown.RequestKey),
+			Details: map[string]any{"address": unknown.Address, "requestKey": unknown.RequestKey},
 		}
 	case errors.As(err, &unknown):
 		return &Error{

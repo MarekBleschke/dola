@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import type { Plan } from "./planData";
 import { addDay, addMeal, changeMeal, mealChange, moveDay, removeDay, removeMeal, renameDay } from "./planEdits";
+import { createRowIds } from "./rowIds";
 
 const [breakfast, dinner] = [{ id: 1 }, { id: 3 }];
 const mealTypes = [breakfast, dinner];
@@ -51,4 +52,9 @@ test.each([
   ["a recipe to a placeholder", pie, { ...pie, recipeId: null, placeholderName: "Out" }, { placeholderName: "Out" }],
 ])("only what changed is saved: %s", (_name, before, after, expected) => {
   expect(mealChange(before, after)).toEqual(expected);
+});
+
+test("a change to a day that was never saved says what to do", async () => {
+  const saving = { plan, rowIds: createRowIds(), keyFor: () => "key" };
+  await expect(async () => renameDay(-1, "Party").save(saving)).rejects.toThrow("This day wasn't saved, so it can't be changed. If the plan doesn't have it, add it again.");
 });

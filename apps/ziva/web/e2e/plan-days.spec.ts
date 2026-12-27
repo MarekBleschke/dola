@@ -1,7 +1,10 @@
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { dragByKeyboard, liftOver } from "./drag";
 import { test } from "./own-server";
-import { createPlan, createRecipe, firstMealTypeId, holdSaves, planChanges, savePlan, type PlanDocument } from "./plans";
+import {
+  createPlan, createRecipe, days, firstMealTypeId, holdSaves, mealsOn, openDays, placeholder, planChanges, planWith, savePlan, storedPlan,
+  type Day, type Meal,
+} from "./plans";
 
 test("meal sheets edit and copy meals and manage days", async ({ page, request }) => {
   const recipe = await (await request.post("/api/recipes", { data: { name: "Soup", servings: 2 } })).json();
@@ -124,35 +127,16 @@ test("a stale plan action refreshes days already open in the editor", async ({ p
   await expect(page.getByText("Other device day", { exact: true })).toBeVisible();
 });
 
-type Day = PlanDocument["days"][number];
-type Meal = Day["meals"][number];
-
-async function planWith(request: APIRequestContext, ...days: [label: string, meals?: Meal[]][]) {
-  return savePlan(request, { ...(await createPlan(request, "Week")), days: days.map(([label, meals = []]) => ({ label, meals })) });
-}
-
-async function storedWithIds(request: APIRequestContext, id: number): Promise<Day[]> {
-  return (await (await request.get(`/api/plans/${id}`)).json()).days;
-}
-
 const withoutIds = (days: Day[]): Day[] => days.map(({ label, meals }) => ({
   label, meals: meals.map(({ mealTypeId, recipeId, placeholderName, servings }) => ({ mealTypeId, recipeId, placeholderName, servings })),
 }));
 
-const storedDays = async (request: APIRequestContext, id: number) => withoutIds(await storedWithIds(request, id));
+const storedDays = async (request: APIRequestContext, id: number) => withoutIds((await storedPlan(request, id)).days);
 
 const storedLabels = async (request: APIRequestContext, id: number) => (await storedDays(request, id)).map(({ label }) => label);
 
-async function openDays(page: Page, id: number) {
-  await page.goto(`/plans/${id}`);
-  await page.getByRole("tab", { name: "Days", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Add day", exact: true })).toBeVisible();
-}
-
-const days = (page: Page) => page.getByRole("list", { name: "Days", exact: true }).locator(":scope > li > div > button[aria-expanded]");
 const openDay = (page: Page, label: string) => page.getByRole("button", { name: label, exact: true }).click();
 const addDay = (page: Page) => page.getByRole("button", { name: "Add day", exact: true }).click();
-const mealsOn = (page: Page, day: string) => page.getByRole("list", { name: `Meals on ${day}` }).getByRole("button");
 
 async function mealTypeIds(request: APIRequestContext) {
   const types: { id: number; name: string }[] = await (await request.get("/api/meal-types")).json();
@@ -162,8 +146,6 @@ async function mealTypeIds(request: APIRequestContext) {
     return type.id;
   };
 }
-
-const placeholder = (mealTypeId: number, placeholderName: string, servings = 1): Meal => ({ mealTypeId, recipeId: null, placeholderName, servings });
 
 test("added days follow the weekdays, and days added in quick succession are all kept", async ({ page, request }) => {
   const plan = await createPlan(request, "Week");
@@ -532,7 +514,7 @@ test("days and meals keep their IDs through every change made in the editor, als
   const plan = await planWith(request, ["Monday", [placeholder(typeId("Breakfast"), "Eggs"), placeholder(typeId("Lunch"), "Soup")]], ["Tuesday"]);
   const [monday, tuesday] = plan.days;
   const [eggs, soup] = monday?.meals ?? [];
-  const ids = async () => (await storedWithIds(request, plan.id)).map(({ id, label, meals }) => [id, label, meals.map((meal) => [meal.id, meal.placeholderName])]);
+  const ids = async () => (await storedPlan(request, plan.id)).days.map(({ id, label, meals }) => [id, label, meals.map((meal) => [meal.id, meal.placeholderName])]);
   await openDays(page, plan.id);
   const release = await holdSaves(page, plan.id);
   await addDay(page);
@@ -545,7 +527,7 @@ test("days and meals keep their IDs through every change made in the editor, als
   release();
   await expect.poll(() => storedLabels(request, plan.id)).toEqual(["Monday", "Tuesday", "Party", "Thursday"]);
   // Each new day got one ID, and its row stayed open.
-  const added = (await storedWithIds(request, plan.id)).slice(2).map(({ id }) => id);
+  const added = (await storedPlan(request, plan.id)).days.slice(2).map(({ id }) => id);
   expect(added).toEqual([(tuesday?.id ?? 0) + 1, (tuesday?.id ?? 0) + 2]);
   await expect(page.getByRole("button", { name: "Edit day label" })).toBeVisible();
 

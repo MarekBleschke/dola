@@ -83,6 +83,11 @@ func wrongUsage(command *Command, message, fix string) *Error {
 	return &Error{Code: codeWrongUsage, Message: message, Fix: fix, Details: details}
 }
 
+// followUsage is the fix for arguments or options that the command doesn't take.
+func followUsage(command *Command) string {
+	return fmt.Sprintf("Follow the usage. See `ziva-cli %s --help`.", command.Name)
+}
+
 // isStatus reports whether Ziva refused a request with this HTTP status, for
 // commands that know a more exact code than the general one.
 func isStatus(err error, status int) bool {

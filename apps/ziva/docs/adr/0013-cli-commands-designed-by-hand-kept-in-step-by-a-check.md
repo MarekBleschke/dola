@@ -12,5 +12,5 @@
 
 - A Ziva feature includes its command and the update of the `ziva` skill, or an exception with a reason. The check runs on pull requests too, so this is decided before merging.
 - Each command declares the operations and fields it uses. The check trusts that list, and the command's integration tests show that it is true.
-- Permanent exceptions are for what an agent has no use for, mainly what only serves a device's offline changes ([ADR 0006](0006-every-phone-grocery-change-wins.md)). An exception that is outdated fails the check as well, so the list stays honest.
+- Permanent exceptions are for what an agent has no use for. Either it only serves a device's offline changes ([ADR 0006](0006-every-phone-grocery-change-wins.md)), or other commands already do the same, and the reason names them. An exception that is outdated fails the check as well, so the list stays honest.
 - The check understands the kinds of schema that Ziva's inputs use. One it can't read, such as a choice between schemas, fails until the check learns it.

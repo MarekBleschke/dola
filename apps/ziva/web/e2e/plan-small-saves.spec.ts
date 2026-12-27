@@ -1,30 +1,9 @@
-import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { dragByKeyboard } from "./drag";
 import { loseNextAnswer } from "./lost-answers";
 import { test } from "./own-server";
-import { createPlan, createRecipe, firstMealTypeId, holdSaves, savePlan, type PlanDocument } from "./plans";
+import { createRecipe, days, firstMealTypeId, holdSaves, mealsOn, openDays, outline, placeholder, planWith, storedPlan } from "./plans";
 
-type Meal = PlanDocument["days"][number]["meals"][number];
-
-async function planWith(request: APIRequestContext, ...days: [label: string, ...meals: Meal[]][]) {
-  return savePlan(request, { ...(await createPlan(request, "Week")), days: days.map(([label, ...meals]) => ({ label, meals })) });
-}
-
-const stored = async (request: APIRequestContext, id: number): Promise<PlanDocument> => (await request.get(`/api/plans/${id}`)).json();
-
-// Every day's label with the names of its meals.
-const outline = ({ days }: PlanDocument) => days.map(({ label, meals }) => [label, ...meals.map(({ placeholderName }) => placeholderName)]);
-
-const placeholder = (mealTypeId: number, placeholderName: string): Meal => ({ mealTypeId, recipeId: null, placeholderName, servings: 1 });
-
-async function openDays(page: Page, id: number) {
-  await page.goto(`/plans/${id}`);
-  await page.getByRole("tab", { name: "Days", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Add day", exact: true })).toBeVisible();
-}
-
-const days = (page: Page) => page.getByRole("list", { name: "Days", exact: true }).locator(":scope > li > div > button[aria-expanded]");
-const mealsOn = (page: Page, day: string) => page.getByRole("list", { name: `Meals on ${day}` }).getByRole("button");
 const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
 
 // Collects what the page asks ziva to change in the plan, such as "POST /days".
@@ -39,7 +18,7 @@ function changesSent(page: Page, id: number) {
 
 test("a meal changed elsewhere while the editor is open is kept, and shows after an edit here", async ({ page, request }) => {
   const type = await firstMealTypeId(request);
-  const plan = await planWith(request, ["Monday", placeholder(type, "Eggs"), placeholder(type, "Toast")], ["Tuesday", placeholder(type, "Soup")]);
+  const plan = await planWith(request, ["Monday", [placeholder(type, "Eggs"), placeholder(type, "Toast")]], ["Tuesday", [placeholder(type, "Soup")]]);
   const [toast, soup] = [plan.days[0]?.meals[1], plan.days[1]?.meals[0]];
   await openDays(page, plan.id);
   await press(page, "Monday");
@@ -56,7 +35,7 @@ test("a meal changed elsewhere while the editor is open is kept, and shows after
   await expect(mealsOn(page, "Tuesday")).toHaveText(["Curry"]);
   await expect(page.getByRole("list", { name: "Meals on Monday" })).toContainText("3 servings");
   await expect(page.getByRole("alert")).toHaveCount(0);
-  const saved = await stored(request, plan.id);
+  const saved = await storedPlan(request, plan.id);
   expect(outline(saved)).toEqual([["Monday", "Omelette", "Toast"], ["Tuesday", "Curry"]]);
   expect(saved.days[0]?.meals[1]?.servings).toBe(3);
 });
@@ -64,7 +43,7 @@ test("a meal changed elsewhere while the editor is open is kept, and shows after
 test("a change to one meal or day is sent on its own, and one to several days as the whole plan", async ({ page, request }) => {
   const type = await firstMealTypeId(request);
   const stew = await createRecipe(request, "Stew", 2);
-  const plan = await planWith(request, ["Monday", { mealTypeId: type, recipeId: stew, servings: 2 }], ["Tuesday"], ["Wednesday"]);
+  const plan = await planWith(request, ["Monday", [{ mealTypeId: type, recipeId: stew, servings: 2 }]], ["Tuesday"], ["Wednesday"]);
   const sent = changesSent(page, plan.id);
   await openDays(page, plan.id);
   const sheet = page.getByRole("dialog");
@@ -89,7 +68,7 @@ test("a change to one meal or day is sent on its own, and one to several days as
   await press(page, "Copy meal");
   await expect(sheet).toBeHidden();
   expect(sent).toEqual(["POST /days/#/meals", "PATCH /meals/#", "DELETE /meals/#", "POST /days/#/meals"]);
-  expect(outline(await stored(request, plan.id))).toEqual([["Monday", "Lunch out"], ["Tuesday", "Lunch out"], ["Wednesday"]]);
+  expect(outline(await storedPlan(request, plan.id))).toEqual([["Monday", "Lunch out"], ["Tuesday", "Lunch out"], ["Wednesday"]]);
 
   sent.length = 0;
   await press(page, "Edit Lunch out");
@@ -118,7 +97,7 @@ test("a day is moved and deleted on its own, next to a day added elsewhere", asy
   await press(page, "Delete Tuesday");
   await press(page, "Delete day");
   await expect(days(page)).toHaveText(["Monday", "Party"]);
-  expect(outline(await stored(request, plan.id))).toEqual([["Monday"], ["Party"]]);
+  expect(outline(await storedPlan(request, plan.id))).toEqual([["Monday"], ["Party"]]);
   expect(sent).toEqual(["POST /days/#/move", "POST /days/#/move", "DELETE /days/#"]);
 });
 
@@ -148,7 +127,7 @@ test("an add whose answer was lost is added once when it is tried again, and the
   await sheet.getByLabel("Placeholder name").fill("Toast");
   await press(page, "Save meal");
   await expect(mealsOn(page, "Monday")).toHaveText(["Toast", "Toast"]);
-  expect(outline(await stored(request, plan.id))).toEqual([["Monday", "Toast", "Toast"], ["Tuesday"]]);
+  expect(outline(await storedPlan(request, plan.id))).toEqual([["Monday", "Toast", "Toast"], ["Tuesday"]]);
 });
 
 test("a new meal stays in its sheet when its answer is lost, and saving again adds it once", async ({ page, request }) => {
@@ -164,12 +143,12 @@ test("a new meal stays in its sheet when its answer is lost, and saving again ad
   await press(page, "Save meal");
   await expect(sheet).toBeHidden();
   await expect(mealsOn(page, "Monday")).toHaveText(["Toast"]);
-  expect(outline(await stored(request, plan.id))).toEqual([["Monday", "Toast"]]);
+  expect(outline(await storedPlan(request, plan.id))).toEqual([["Monday", "Toast"]]);
 });
 
 test("a change to a meal or day deleted elsewhere says so and shows the latest plan", async ({ page, request }) => {
   const type = await firstMealTypeId(request);
-  const plan = await planWith(request, ["Monday", placeholder(type, "Eggs")], ["Tuesday"]);
+  const plan = await planWith(request, ["Monday", [placeholder(type, "Eggs")]], ["Tuesday"]);
   const [monday, tuesday] = plan.days;
   await openDays(page, plan.id);
   await press(page, "Monday");
@@ -190,7 +169,7 @@ test("a change to a meal or day deleted elsewhere says so and shows the latest p
 
 test("a copy to several days, queued behind a small change, keeps what that change's answer brought", async ({ page, request }) => {
   const type = await firstMealTypeId(request);
-  const plan = await planWith(request, ["Monday", placeholder(type, "Eggs")], ["Tuesday", placeholder(type, "Soup")], ["Wednesday"]);
+  const plan = await planWith(request, ["Monday", [placeholder(type, "Eggs")]], ["Tuesday", [placeholder(type, "Soup")]], ["Wednesday"]);
   await openDays(page, plan.id);
   await press(page, "Monday");
   const release = await holdSaves(page, plan.id);
@@ -203,12 +182,12 @@ test("a copy to several days, queued behind a small change, keeps what that chan
   await request.patch(`/api/plans/${plan.id}/meals/${plan.days[1]?.meals[0]?.id}`, { data: { placeholderName: "Curry" } });
   release();
   await expect(sheet).toBeHidden();
-  expect(outline(await stored(request, plan.id))).toEqual([["Monday", "Eggs"], ["Monday", "Eggs"], ["Tuesday", "Curry", "Eggs"], ["Wednesday", "Eggs"]]);
+  expect(outline(await storedPlan(request, plan.id))).toEqual([["Monday", "Eggs"], ["Monday", "Eggs"], ["Tuesday", "Curry", "Eggs"], ["Wednesday", "Eggs"]]);
 });
 
 test("a copied day's meal can be changed before the copy is saved", async ({ page, request }) => {
   const type = await firstMealTypeId(request);
-  const plan = await planWith(request, ["Monday", placeholder(type, "Eggs"), placeholder(type, "Toast")]);
+  const plan = await planWith(request, ["Monday", [placeholder(type, "Eggs"), placeholder(type, "Toast")]]);
   await openDays(page, plan.id);
   await press(page, "Monday");
   const release = await holdSaves(page, plan.id);
@@ -221,5 +200,5 @@ test("a copied day's meal can be changed before the copy is saved", async ({ pag
   await press(page, "Save meal");
   release();
   await expect(sheet).toBeHidden();
-  expect(outline(await stored(request, plan.id))).toEqual([["Monday", "Eggs", "Toast"], ["Monday", "Eggs", "Rice"]]);
+  expect(outline(await storedPlan(request, plan.id))).toEqual([["Monday", "Eggs", "Toast"], ["Monday", "Eggs", "Rice"]]);
 });

@@ -13,9 +13,11 @@ type MealTypes = { id: number }[];
 type Saving = {
   plan: Plan;
   rowIds: RowIds;
-  // The request key of an add with this content.
-  keyFor: (content: unknown) => string;
+  // The request key of an add of this new row with this content.
+  keyFor: (rowId: number, content: unknown) => string;
 };
+
+type PlanPart = "day" | "meal";
 
 // One change made in the editor. `apply` shows it before it is saved. It can run
 // many times and on a newer plan than the change was made on, so it gives the same
@@ -24,17 +26,18 @@ type Saving = {
 export type PlanChange = {
   apply: (plan: Plan) => Plan;
   save: (saving: Saving) => Promise<Plan>;
-  // What a 404 means is gone, when it isn't the plan.
-  names: "day" | "meal";
+  // What a 404 says is gone when the plan itself isn't. A change that needs no day
+  // or meal has none.
+  missingPart?: PlanPart;
 };
 
 // The day or meal that a change is for was deleted elsewhere.
 export class DeletedElsewhereError extends Error {}
 
 // The server's ID of a row. It has none when the row's own add failed.
-function stored(rowIds: RowIds, id: number, what: PlanChange["names"]) {
+function stored(rowIds: RowIds, id: number, what: PlanPart) {
   const known = rowIds.toServer(id);
-  if (known === undefined) throw new Error(`This ${what} wasn't saved, so it can't be changed.`);
+  if (known === undefined) throw new Error(`This ${what} wasn't saved, so it can't be changed. If the plan doesn't have it, add it again.`);
   return known;
 }
 
@@ -51,12 +54,12 @@ function insertDay(days: Day[], day: Day, after: number | null) {
 // Adds a day after another one, or last.
 export function addDay(day: DayRow, after?: number): PlanChange {
   return {
-    names: "day",
+    missingPart: after === undefined ? undefined : "day",
     apply: (plan) => ({ ...plan, days: after === undefined ? [...plan.days, day] : insertDay(plan.days, day, after) }),
     async save({ plan, rowIds, keyFor }) {
       const place = after === undefined ? { place: "bottom" as const } : { place: "after" as const, after: stored(rowIds, after, "day") };
       const content = { label: day.label, meals: day.meals.map(withoutId), ...place };
-      const { saved, addedId } = await addPlanDay(plan.id, content, keyFor(content));
+      const { saved, addedId } = await addPlanDay(plan.id, content, keyFor(day.id, content));
       rowIds.learn([day], saved.days.filter(({ id }) => id === addedId));
       return saved;
     },
@@ -65,7 +68,7 @@ export function addDay(day: DayRow, after?: number): PlanChange {
 
 export function renameDay(dayId: number, label: string): PlanChange {
   return {
-    names: "day",
+    missingPart: "day",
     apply: (plan) => onDay(plan, dayId, (day) => ({ ...day, label })),
     save: ({ plan, rowIds }) => renamePlanDay(plan.id, stored(rowIds, dayId, "day"), label),
   };
@@ -74,7 +77,7 @@ export function renameDay(dayId: number, label: string): PlanChange {
 // Moves a day after another one, or to the top for null.
 export function moveDay(dayId: number, after: number | null): PlanChange {
   return {
-    names: "day",
+    missingPart: "day",
     apply(plan) {
       const day = plan.days.find(({ id }) => id === dayId);
       return day ? { ...plan, days: insertDay(plan.days.filter((other) => other !== day), day, after) } : plan;
@@ -85,7 +88,7 @@ export function moveDay(dayId: number, after: number | null): PlanChange {
 
 export function removeDay(dayId: number): PlanChange {
   return {
-    names: "day",
+    missingPart: "day",
     apply: (plan) => ({ ...plan, days: plan.days.filter(({ id }) => id !== dayId) }),
     save: ({ plan, rowIds }) => removePlanDay(plan.id, stored(rowIds, dayId, "day")),
   };
@@ -93,12 +96,12 @@ export function removeDay(dayId: number): PlanChange {
 
 export function addMeal(dayId: number, meal: MealRow, mealTypes: MealTypes): PlanChange {
   return {
-    names: "day",
+    missingPart: "day",
     apply: (plan) => onDay(plan, dayId, (day) => ({ ...day, meals: inMealTypeOrder([...day.meals, meal], mealTypes) })),
     async save({ plan, rowIds, keyFor }) {
       const day = stored(rowIds, dayId, "day");
       const content = withoutId(meal);
-      const { saved, addedId } = await addPlanMeal(plan.id, day, content, keyFor({ day, content }));
+      const { saved, addedId } = await addPlanMeal(plan.id, day, content, keyFor(meal.id, { day, content }));
       rowIds.rememberMeal(meal.id, addedId);
       return saved;
     },
@@ -126,7 +129,7 @@ export function changeMeal(mealId: number, change: MealChange, mealTypes: MealTy
     ...(change.placeholderName !== undefined && { recipeId: null }),
   });
   return {
-    names: "meal",
+    missingPart: "meal",
     apply: (plan) => ({
       ...plan,
       days: plan.days.map((day) => day.meals.some(({ id }) => id === mealId)
@@ -139,7 +142,7 @@ export function changeMeal(mealId: number, change: MealChange, mealTypes: MealTy
 
 export function removeMeal(mealId: number): PlanChange {
   return {
-    names: "meal",
+    missingPart: "meal",
     apply: (plan) => ({ ...plan, days: plan.days.map((day) => ({ ...day, meals: day.meals.filter(({ id }) => id !== mealId) })) }),
     save: ({ plan, rowIds }) => removePlanMeal(plan.id, stored(rowIds, mealId, "meal")),
   };
@@ -151,7 +154,7 @@ export function removeMeal(mealId: number): PlanChange {
 export function changePlan(edit: (plan: Plan) => Plan, dayIds: Iterable<number> = []): PlanChange {
   const needed = [...dayIds];
   return {
-    names: "day",
+    missingPart: needed.length ? "day" : undefined,
     apply: edit,
     async save({ plan, rowIds }) {
       if (!needed.every((needs) => plan.days.some(({ id }) => id === needs))) throw new DeletedElsewhereError();

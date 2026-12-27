@@ -111,13 +111,15 @@ func createOats(t *testing.T, ziva *testsupport.Ziva) (id string, food map[strin
 
 func TestFoodsListFindsOnlyTheOwnersFoods(t *testing.T) {
 	ziva := testsupport.StartZivaWithCatalog(t, testsupport.CatalogFixture(t))
-	_, oats := createOats(t, ziva)
+	id, _ := createOats(t, ziva)
+	// A short row: the barcode, portions and revision are left to `foods get`.
+	row := decodeObject(t, []byte(`{"id":`+id+`,"name":"Oats","basis":"g","macros":{"calories":372,"protein":13.5,"carbs":58.7,"fat":7}}`))
 	for _, test := range []struct {
 		args []string
 		want []any
 	}{
-		{nil, []any{oats}},
-		{[]string{"--query", "oat"}, []any{oats}},
+		{nil, []any{row}},
+		{[]string{"--query", "oat"}, []any{row}},
 		{[]string{"--query", "gouda"}, []any{}},
 	} {
 		var rows []any

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 
+	platform "github.com/MarekBleschke/dola/apps/ziva/internal/platform/database"
 	"github.com/MarekBleschke/dola/packages/database"
 )
 
@@ -24,24 +25,7 @@ func NewTransactions(db *sql.DB) *Transactions {
 // InTransaction runs work in a transaction, committing it when work succeeds
 // and rolling it back otherwise. Inside a transaction already, work joins it.
 func (t *Transactions) InTransaction(ctx context.Context, work func(ctx context.Context) error) error {
-	if _, joined := database.TxFrom(ctx); joined {
-		return work(ctx)
-	}
-	tx, err := t.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }()
-	// Work reads before it writes. A transaction that has read can't wait for
-	// another writer to finish, so SQLite would refuse its first write; taking
-	// the write lock first, with a write that changes nothing, waits instead.
-	if _, err := tx.ExecContext(ctx, `DELETE FROM mealprep_foods WHERE 0`); err != nil {
-		return err
-	}
-	if err := work(database.WithTx(ctx, tx)); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return platform.InTransaction(ctx, t.db, work)
 }
 
 // conn is what to query through: the transaction in ctx, or else db.
@@ -62,8 +46,26 @@ func connection(ctx context.Context, db *sql.DB) conn {
 // one of its own, or the one ctx carries, which then commits or rolls back as
 // a whole.
 func inTransaction(ctx context.Context, db *sql.DB, work func(*sql.Tx) error) error {
-	return NewTransactions(db).InTransaction(ctx, func(ctx context.Context) error {
+	return platform.InTransaction(ctx, db, func(ctx context.Context) error {
 		tx, _ := database.TxFrom(ctx)
 		return work(tx)
 	})
+}
+
+// inReadTransaction runs work that only reads in a transaction, so that it sees a
+// single version of what it reads. It joins the one ctx carries, as inTransaction
+// does, but one of its own leaves the write lock to others.
+func inReadTransaction(ctx context.Context, db *sql.DB, work func(*sql.Tx) error) error {
+	if tx, joined := database.TxFrom(ctx); joined {
+		return work(tx)
+	}
+	tx, err := db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := work(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
 }

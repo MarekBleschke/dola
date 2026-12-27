@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { isApiError } from "../api/errors";
-import { newKey } from "../useRequestKey";
+import { createAddKeys } from "./addKeys";
 import { DeletedElsewhereError, type PlanChange } from "./planEdits";
 import { createRowIds } from "./rowIds";
 import { planKey, plansKey, planViewKey, type Plan } from "./planData";
@@ -10,14 +10,17 @@ export const planChangesScope = (id: number) => ({ id: `plan-${id}` });
 
 const staleMessage = "This plan changed somewhere else, so your change wasn't saved. Here's the latest version.";
 const deletedMessage = (what: string) => `This plan changed somewhere else: a ${what} was deleted, so your change wasn't saved. Here's the latest version.`;
+const planDeletedMessage = "This plan was deleted somewhere else, so your change wasn't saved.";
 
-// Says why a change wasn't saved, and whether it is because the stored plan is no
-// longer the one shown here.
-function refusal(error: Error, { names }: PlanChange) {
-  if (error instanceof DeletedElsewhereError || isApiError(error, 404)) return { message: deletedMessage(names), outdated: true };
-  // 410 is for an add tried again, when what it made was deleted since.
-  if (isApiError(error, 409) || isApiError(error, 410)) return { message: staleMessage, outdated: true };
-  return { message: error.message, outdated: false };
+// Whether a change wasn't saved because the stored plan is no longer the one shown
+// here. 410 is for an add tried again, when what it made was deleted since.
+const isOutdated = (error: Error) => error instanceof DeletedElsewhereError || [404, 409, 410].some((status) => isApiError(error, status));
+
+// Says why a change wasn't saved. `planDeleted` says whether the plan is gone.
+function refusal(error: Error, { missingPart }: PlanChange, planDeleted: boolean) {
+  if (planDeleted) return planDeletedMessage;
+  if (error instanceof DeletedElsewhereError || isApiError(error, 404)) return missingPart ? deletedMessage(missingPart) : planDeletedMessage;
+  return isOutdated(error) ? staleMessage : error.message;
 }
 
 // usePlanChanges saves changes one at a time, and shows the plan each save answers
@@ -27,36 +30,53 @@ function refusal(error: Error, { names }: PlanChange) {
 // `withUnsaved` puts the changes still on their way on top of the stored plan, which
 // is what an editor shows. Days and meals added here have the editor's IDs in it, as
 // in the changes; saving translates them.
+//
+// The stored plan isn't read again while changes are on their way: that read could
+// show an added row twice, or arrive after a newer answer. `mayRefresh` tells the
+// plan's query so, and a read that was held back is made once they are done.
 export function usePlanChanges(id: number) {
   const client = useQueryClient();
   const [problem, setProblem] = useState<string | null>(null);
   const [unsaved, setUnsaved] = useState<PlanChange[]>([]);
   const failures = useRef(0);
   const [rowIds] = useState(createRowIds);
-  // The request keys of adds, by what they add and to which revision of the plan.
-  // While the plan here is the same, an identical add is one whose answer was lost,
-  // tried again. A newer plan shows whether that one was saved, so from then on it
-  // is another add.
-  const [addKeys] = useState(() => new Map<string, string>());
+  const [addKeys] = useState(createAddKeys);
+  const waiting = useRef(0);
+  const refreshHeldBack = useRef(false);
 
-  function keyFor(revision: number, content: unknown) {
-    const add = JSON.stringify([revision, content]);
-    const key = addKeys.get(add) ?? newKey();
-    addKeys.set(add, key);
-    return key;
+  function mayRefresh() {
+    if (waiting.current) refreshHeldBack.current = true;
+    return !waiting.current;
+  }
+
+  async function holdBackRefresh() {
+    const read = { queryKey: planKey(id), exact: true };
+    if (!client.isFetching(read)) return;
+    refreshHeldBack.current = true;
+    await client.cancelQueries(read);
   }
 
   const save = useMutation({
     networkMode: "always",
     scope: planChangesScope(id),
     mutationFn: async ({ change, madeIn }: { change: PlanChange; madeIn: number }) => {
+      await holdBackRefresh();
       const plan = client.getQueryData<Plan>(planKey(id));
       if (!plan || madeIn !== failures.current) return null;
-      return change.save({
-        plan: { ...plan, days: rowIds.forEditor(plan.days) },
-        rowIds,
-        keyFor: (content) => keyFor(plan.revision, content),
-      });
+      let key: string | undefined;
+      const forgetKey = () => { if (key) addKeys.forget(key); };
+      try {
+        const saved = await change.save({
+          plan: { ...plan, days: rowIds.forEditor(plan.days) },
+          rowIds,
+          keyFor: (rowId, content) => (key = addKeys.keyFor(rowId, plan.revision, content)),
+        });
+        forgetKey();
+        return saved;
+      } catch (error) {
+        if (isApiError(error, 410)) forgetKey();
+        throw error;
+      }
     },
     onSuccess: (saved, { change }) => {
       if (saved) {
@@ -66,9 +86,8 @@ export function usePlanChanges(id: number) {
       setUnsaved((current) => current.filter((waiting) => waiting !== change));
     },
     onError: async (error, { change }) => {
-      const { message, outdated } = refusal(error, change);
-      setProblem(message);
-      if (outdated) await client.invalidateQueries({ queryKey: planKey(id) });
+      if (isOutdated(error)) await client.invalidateQueries({ queryKey: planKey(id) });
+      setProblem(refusal(error, change, isApiError(client.getQueryState(planKey(id))?.error, 404)));
       failures.current += 1;
       setUnsaved([]);
     },
@@ -79,14 +98,25 @@ export function usePlanChanges(id: number) {
       ]),
   });
 
-  function change(change: PlanChange) {
+  async function change(change: PlanChange) {
     setUnsaved((current) => [...current, change]);
-    return save.mutateAsync({ change, madeIn: failures.current }).catch(() => null);
+    waiting.current += 1;
+    try {
+      return await save.mutateAsync({ change, madeIn: failures.current });
+    } catch {
+      return null;
+    } finally {
+      waiting.current -= 1;
+      if (!waiting.current && refreshHeldBack.current) {
+        refreshHeldBack.current = false;
+        void client.invalidateQueries({ queryKey: planKey(id) });
+      }
+    }
   }
 
   function withUnsaved(plan: Plan) {
     return unsaved.reduce((latest, change) => change.apply(latest), { ...plan, days: rowIds.forEditor(plan.days) });
   }
 
-  return { change, withUnsaved, problem };
+  return { change, withUnsaved, problem, mayRefresh };
 }

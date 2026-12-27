@@ -286,14 +286,10 @@ var groceryCommands = []Command{
 }
 
 func runGroceriesMoveItems(ctx context.Context, call *Call) (any, error) {
-	places := []string{}
-	for _, place := range []string{"top", "bottom", "after"} {
-		if call.Has(place) {
-			places = append(places, place)
-		}
-	}
-	if len(places) != 1 {
-		return nil, wrongUsage(call.command, "give one of --top, --bottom and --after", "Follow the usage. See `ziva-cli groceries move-items --help`.")
+	ids := call.Numbers("items")
+	body := map[string]any{"ids": ids}
+	if err := requirePlace(call, body); err != nil {
+		return nil, err
 	}
 
 	// Ziva skips the items it doesn't know, so look first.
@@ -304,11 +300,8 @@ func runGroceriesMoveItems(ctx context.Context, call *Call) (any, error) {
 	if list.has(call) {
 		return groceryListResult(list.document, nil)
 	}
-	ids := call.Numbers("items")
-	body := map[string]any{"ids": ids, "place": places[0]}
 	needed := ids
 	if call.Has("after") {
-		body["after"] = call.Number("after")
 		needed = append(slices.Clone(ids), call.Number("after"))
 	}
 	if err := list.require(call, needed...); err != nil {
@@ -405,16 +398,13 @@ func runGroceriesEditItem(ctx context.Context, call *Call) (any, error) {
 	if call.Has("no-amount") {
 		body["clearAmount"] = true
 	}
-	refuse := func(message string) error {
-		return wrongUsage(call.command, message, "Follow the usage. See `ziva-cli groceries edit-item --help`.")
-	}
 	switch {
 	case len(body) == 1:
-		return nil, refuse("nothing to change: give --name, --amount, --unit, --no-amount or --text")
+		return nil, call.wrongOptions("nothing to change: give --name, --amount, --unit, --no-amount or --text")
 	case call.Has("text") && len(body) > 2:
-		return nil, refuse("--text rewrites the whole item, so it takes no other change")
+		return nil, call.wrongOptions("--text rewrites the whole item, so it takes no other change")
 	case call.Has("amount") && call.Has("no-amount"):
-		return nil, refuse("--amount and --no-amount contradict each other")
+		return nil, call.wrongOptions("--amount and --no-amount contradict each other")
 	}
 
 	// Ziva skips a change of an item that isn't there, so look first.

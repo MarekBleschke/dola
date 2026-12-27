@@ -21,8 +21,8 @@ export function comparePlans(a: PlanRow, b: PlanRow) {
 export const plansKey = ["plans"];
 export const planDocumentsKey = ["plan"];
 export const planKey = (id: number) => [...planDocumentsKey, id];
-// What a plan yields is only ever read, so unlike the document it may refresh
-// whenever it likes. Every saved change to the plan has to invalidate it.
+// What a plan yields is only ever read, so it may refresh whenever it likes,
+// unlike the document, which waits for the changes on their way. Every saved change to the plan has to invalidate it.
 export const planViewsKey = ["plan-view"];
 export const planViewKey = (id: number) => [...planViewsKey, id];
 // Which plan is current has a key of its own too, so that a mark moving from one

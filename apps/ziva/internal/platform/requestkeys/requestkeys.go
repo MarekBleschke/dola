@@ -127,3 +127,35 @@ func Do[T any](ctx context.Context, keys *Keys, key Key, change Change[T]) (T, e
 	}
 	return result, nil
 }
+
+// Create is a change that makes one record.
+type Create[T any] struct {
+	// Operation and Content are those of Change.
+	Operation string
+	Content   any
+	// Make makes the record, and ID tells the ID it got.
+	Make func(ctx context.Context) (T, error)
+	ID   func(T) int64
+	// Read returns the record as it is now, or NotFound once it is deleted.
+	Read     func(ctx context.Context, id int64) (T, error)
+	NotFound error
+}
+
+// DoCreate is Do for a change that makes one record.
+func DoCreate[T any](ctx context.Context, keys *Keys, key Key, create Create[T]) (T, error) {
+	return Do(ctx, keys, key, Change[T]{
+		Operation: create.Operation,
+		Content:   create.Content,
+		Make: func(ctx context.Context) (T, []int64, error) {
+			record, err := create.Make(ctx)
+			return record, []int64{create.ID(record)}, err
+		},
+		Read: func(ctx context.Context, made []int64) (T, error) {
+			record, err := create.Read(ctx, made[0])
+			if errors.Is(err, create.NotFound) {
+				err = ErrResultDeleted
+			}
+			return record, err
+		},
+	})
+}

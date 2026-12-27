@@ -703,3 +703,24 @@ func TestSavingACurrentPlanKeepsItCurrent(t *testing.T) {
 }
 
 var _ app.PlanStore = (*store.Plans)(nil)
+
+func TestReadingPlansDoesNotWaitForAWriter(t *testing.T) {
+	db := open(t)
+	plans := store.NewPlans(db)
+	plan := created(t, plans, "Week")
+
+	err := store.NewTransactions(db).InTransaction(t.Context(), func(context.Context) error {
+		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+		defer cancel()
+		if _, err := plans.GetPlan(ctx, plan.ID); err != nil {
+			t.Errorf("GetPlan while another transaction holds the write lock: %v", err)
+		}
+		if _, err := plans.ListPlans(ctx); err != nil {
+			t.Errorf("ListPlans while another transaction holds the write lock: %v", err)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

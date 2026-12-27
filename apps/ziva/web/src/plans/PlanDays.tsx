@@ -132,10 +132,12 @@ export function PlanDays({ plan, onChange, disabled, problem }: PlanDaysProps) {
     if (disabled || dayId === undefined) return;
     void change(moveDay(dayId, ids[ids.indexOf(dayId) - 1] ?? null));
   }
+  // The day as it is now, also when it changed while its popup was open.
+  const panelDay = panel && (byId.get(panel.day.id) ?? panel.day);
   async function applyPanel() {
-    if (!panel) return;
+    if (!panel || !panelDay) return;
     setPanelSaving(true);
-    const saved = await (panel.type === "delete" ? change(removeDay(panel.day.id)) : copyDay(panel.day));
+    const saved = await (panel.type === "delete" ? change(removeDay(panelDay.id)) : copyDay(panelDay));
     setPanelSaving(false);
     if (saved) setPanel(null); else setPanelFailed(true);
   }
@@ -178,20 +180,20 @@ export function PlanDays({ plan, onChange, disabled, problem }: PlanDaysProps) {
       onSave={meal => editing.adding ? change(addMeal(editing.dayId, meal, mealTypes)) : saveMeal(editing.meal, meal)}
       onCopy={copyMeal}
       onRemove={editing.adding ? undefined : () => change(removeMeal(editing.meal.id))} />}
-    {panel?.type === "delete" && <DeletePopup title="Delete this day?" closeLabel="Close" deleteLabel="Delete day" cancelLabel="Cancel"
+    {panelDay && panel.type === "delete" && <DeletePopup title="Delete this day?" closeLabel="Close" deleteLabel="Delete day" cancelLabel="Cancel"
       disabled={disabled || panelSaving || panelFailed} onDelete={() => void applyPanel()} onClose={() => setPanel(null)}>
-      <p>{panel.day.label}</p>
+      <p>{panelDay.label}</p>
       {problem && <Message kind="error">{problem}</Message>}
       {panelFailed && <p className="text-ui-small">Cancel and reopen the day to try again.</p>}
     </DeletePopup>}
-    {panel?.type === "copy" && <Popup title={`Copy ${panel.day.label} to`} closeLabel="Close" onClose={() => setPanel(null)}
+    {panelDay && panel.type === "copy" && <Popup title={`Copy ${panelDay.label} to`} closeLabel="Close" onClose={() => setPanel(null)}
       actions={<><Button kind="main" disabled={disabled || panelSaving || panelFailed || !targets.size} onClick={() => void applyPanel()}>Copy day</Button>
         <Button onClick={() => setPanel(null)}>Cancel</Button></>}>
       <p>The meals of the days you tick are replaced.</p>
       {problem && <Message kind="error">{problem}</Message>}
       {panelFailed && <p className="text-ui-small">Cancel and reopen the day to try again.</p>}
       <fieldset disabled={disabled || panelSaving || panelFailed}>
-        {rows.filter(day => day.id !== panel.day.id).map(day => <Checkbox key={day.id} label={day.label} checked={targets.has(day.id)}
+        {rows.filter(day => day.id !== panelDay.id).map(day => <Checkbox key={day.id} label={day.label} checked={targets.has(day.id)}
           onChange={checked => {
             const next = new Set(targets);
             if (checked) next.add(day.id); else next.delete(day.id);

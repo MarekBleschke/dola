@@ -113,7 +113,7 @@ func unknownCommand(words []string) *Error {
 
 // bind checks words and options against the command and returns their values by name.
 func bind(command *Command, words []string, options []givenOption) (map[string]string, error) {
-	fix := fmt.Sprintf("Follow the usage. See `ziva-cli %s --help`.", command.Name)
+	fix := followUsage(command)
 	refuse := func(format string, args ...any) error {
 		return wrongUsage(command, fmt.Sprintf(format, args...), fix)
 	}

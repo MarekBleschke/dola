@@ -52,6 +52,12 @@ func runEdit(e edit) func(context.Context, *Call) (any, error) {
 			}
 		}
 
+		// A plan may be named as current, which its ID takes the place of.
+		if call.command.Args[0].Kind == PlanID {
+			if _, err := call.Plan(ctx, "id"); err != nil {
+				return nil, err
+			}
+		}
 		id := map[string]string{"id": call.Text("id")}
 		current, err := call.Send(ctx, e.get, id, nil)
 		if err != nil {

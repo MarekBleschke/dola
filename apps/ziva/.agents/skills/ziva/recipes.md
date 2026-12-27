@@ -13,7 +13,11 @@ Then read the recipe with `recipes get`. Its `revision` identifies the version y
 3. **Save once** with `recipes create`.
 4. **Verify**: read the returned ID with `recipes get` and [compare it with the draft](#compare-a-saved-recipe-with-its-draft). Report any difference.
 
-After `outcome_unknown`, look the name up again and read each recipe whose ID is new since step 2. If exactly one matches the draft, it is the saved recipe: report it. Otherwise explain what you found, and ask before you create anything again.
+After `outcome_unknown`, repeat the command with the same draft and the `requestKey` it gave. Don't create the recipe without the key.
+
+## Duplicate a recipe as a variant
+
+Use `recipes duplicate` to try another version of a dish. The copy gets the name you give, joins the same variant group and keeps everything else, so edit it afterwards with its own `revision`. The recipe must be in a variant group: without one the command fails with `conflict`, so ask which group it belongs to.
 
 ## Edit a recipe
 

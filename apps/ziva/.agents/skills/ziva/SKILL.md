@@ -1,6 +1,6 @@
 ---
 name: ziva
-description: Find, read, create, edit and delete recipes, read ingredient lines, and search foods, in the user's Ziva library through ziva-cli.
+description: Find, read, create, duplicate, edit and delete recipes, read ingredient lines, and search foods, in the user's Ziva library through ziva-cli.
 ---
 
 # Ziva
@@ -9,7 +9,7 @@ Work with Ziva through `ziva-cli`. `ziva-cli --help` lists every command and err
 
 Read the file for the area you work in:
 
-- [Recipes](recipes.md): find, read, create, edit or delete a recipe, or read pasted ingredients. Import skills save through it too.
+- [Recipes](recipes.md): find, read, create, duplicate, edit or delete a recipe, or read pasted ingredients. Import skills save through it too.
 - [Foods](foods.md): look up an ingredient in the food library or the Catalog.
 
 ## Rules for every command
@@ -27,7 +27,11 @@ The error is JSON on standard error, with a `code`, a `message` and a suggested 
 - `confirmation_required`: nothing was deleted. `details` holds the record and the effects: ask the owner with them.
 - `validation_failed`: `errors` names each refused field. Correct what follows from the request, and ask about the rest.
 - `revision_conflict`: someone changed the record after you read it. Read it again, tell the user what changed and how the edit would apply now, and save only once they agree.
-- `outcome_unknown`: the change may have been saved. Look the record up before anything else, and repeat the command only once you know that it wasn't.
+- `outcome_unknown`: the change may have been saved.
+  - With a `requestKey` in `details`, run the same command with the same input and `--request-key`. This never saves twice: it returns the record, whether it was saved the first time or now. Keep the key and input until you get an answer, also through `server_unreachable`, which then only says that this try changed nothing. The key works for 30 days.
+  - Without a `requestKey`, look the record up before anything else, and repeat the command only once you know that it wasn't saved.
+- `key_reused`: the input or the command differs from the one the key was made for. Use the original input. For a new change, leave `--request-key` out.
+- `result_deleted`: the change was saved, and the record has been deleted since. Tell the user, and create it again only if they ask.
 - `server_unreachable`: nothing was changed. Report the address in `details` and ask the owner to check Ziva, or the CLI's setup in the repository's `apps/ziva/docs/agent-cli.md`.
 
 `ziva-cli version` shows the versions of the CLI and the server. When they differ and a command misbehaves, tell the owner that the CLI may need reinstalling.

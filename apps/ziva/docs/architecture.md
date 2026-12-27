@@ -15,7 +15,7 @@ ziva follows [the common modules and layers](../../../docs/architecture.md#modul
 | Adapters | SQLite, HTTP and the read-only Catalog file | [`store`](../internal/mealprep/store), [`api`](../internal/mealprep/api), [`catalog`](../internal/mealprep/catalog) |
 | Command | Shared by both modules | [`internal/command`](../internal/command), entered through [`cmd/ziva`](../cmd/ziva) |
 
-Diagnostics, collation, configuration and the description of the database belong to [`internal/platform`](../internal/platform). The HTTP server, startup and shutdown, and `ziva migrate` come from [`packages/backend`](../../../packages/backend/README.md). The domain and use cases may import only its diagnostics, which [`architecture_test.go`](../internal/architecture_test.go) checks with the other layer rules.
+Diagnostics, collation, configuration, [request keys](#request-keys) and the description of the database belong to [`internal/platform`](../internal/platform). The HTTP server, startup and shutdown, and `ziva migrate` come from [`packages/backend`](../../../packages/backend/README.md). The domain and use cases may import only its diagnostics and `requestkeys`, which [`architecture_test.go`](../internal/architecture_test.go) checks with the other layer rules.
 
 A save travels from the browser through a meal-prep API handler to an app use case and its storage port. The SQLite adapter performs the write transaction. Read-only plan views load the live recipe references and assemble the derived results through the domain. Editing a recipe therefore updates every plan that uses it; deleting it turns its meals into placeholders that keep the recipe name.
 
@@ -42,6 +42,29 @@ Module-prefixed tables store grocery lists, entries and recipe shares. Variant g
 List operations create empty or from a plan (optionally under a list key made on the device: creating again with the same key returns the same list, and the key then names the list wherever its id does in a path, so changes sent behind an offline creation need no mapping), add a plan or recipe as explicit items under a key (the items a device showed, with their recipe shares, stored as a plan add stores them and applied once per key; repeating the key only sets the checks of the items it names), read summaries or merged items, rename and delete, quick-add items, apply a keyed partial item edit from the device (only the fields sent change, a key is applied once, and an edit of an item that no longer exists is skipped), preview and add pasted text (one hand-added item per line, list markers removed, at most 50 at once), remove and undo (keyed, so a device can send them as waiting changes; the undo names the removal by its undo token or by the removal's key), move items with a keyed relative move, and set checks in batches. Check batches are always accepted, whatever changed since the device last read the list: each check applies to every entry behind its item, ids that no longer exist are skipped, and the list gets a new version ([ADR 0004](adr/0004-phone-grocery-checks-win.md)). Sending the same batch twice is the same as sending it once. Each stored entry keeps the key of the device's add that brought it in (a quick add's key, or the key sent with a plan add's item), so keyed edits, removals and moves accept that add key wherever they take an item id, as target or anchor, once the add is applied, and a read lists each item's add keys.
 
 Beside the OpenAPI 3.1 document, the server has interactive documentation at `/api/docs`. [`mealprep/api.Register`](../internal/mealprep/api/api.go) registers meal prep's operations under the `mealprep` tag. The generated files are [`openapi.json`](../web/src/api/openapi.json) and [`schema.d.ts`](../web/src/api/schema.d.ts).
+
+## Request keys
+
+An operation that makes something new accepts a `Request-Key` header, so that a client can send it again after a lost answer without making it twice. [ADR 0014](adr/0014-request-keys-let-a-lost-create-be-repeated.md) has the rules. Every module uses the same parts, and none of them knows a module:
+
+| Part | Holds |
+| --- | --- |
+| [`platform/requestkeys`](../internal/platform/requestkeys/requestkeys.go) | The rules, in `Do`. Use cases import it |
+| [`platform/requestkeystore`](../internal/platform/requestkeystore/requestkeystore.go) | The keys, in `platform_request_keys` |
+| [`platform/requestkeyapi`](../internal/platform/requestkeyapi/requestkeyapi.go) | The header, and the 409 and 410 answers |
+| [`useRequestKey`](../web/src/useRequestKey.ts) | The key of a form's submission in the browser |
+
+To add an operation:
+
+1. **Check the table** of what it makes. Its `id` must be `AUTOINCREMENT`, or a key could lead to a newer record that got a deleted one's ID.
+2. **Wrap the use case** in `requestkeys.Do`, as [`Recipes.createOnce`](../internal/mealprep/app/recipes.go) does. The use case takes the key as an argument and gets the `*requestkeys.Keys` that [`command.go`](../internal/command/command.go) makes for all modules.
+   - `Operation` is the operation's ID in the API, and `Content` is everything asked for, IDs in the path included. Only exported fields count.
+   - `Make` does everything the operation does, checks included, so that a repeat skips them. Its stores must join the transaction in the context, those of another module too.
+   - `Make` returns the IDs of what it made, one or several, and `Read` finds them again. `Read` decides what to answer when only some are left, and returns `ErrResultDeleted` when the result is gone.
+3. **Embed `requestkeyapi.Input`** in the operation's input, pass `input.Key()` on, and give errors to `requestkeyapi.Problem` first. Add 409 and 410 to its `Errors`, and run `mise run gen:api`.
+4. **Send the form through `useRequestKey`.** Its content is what the request holds, so that a change starts a new key.
+5. **Add the key to its command**, as [the CLI's README](../../../tools/cli/README.md#send-a-request-key) says. The sync check fails until then.
+6. **Test** a repeat, a repeat after a deletion, and other content under the same key. The [recipe tests](../internal/mealprep/api/request_keys_test.go) do this, and [`loseNextAnswer`](../web/e2e/lost-answers.ts) loses an answer in a browser test.
 
 ## Browser
 

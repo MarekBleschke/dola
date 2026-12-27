@@ -86,6 +86,7 @@ Settings, name sorting, diagnostics and domain code stay in each app.
 
 Each app decides whether it needs more than that:
 
+- **Request keys**, when repeating a create would make a second record. Ziva's server [recognises a repeat by its key](../apps/ziva/docs/architecture.md#request-keys).
 - **Offline copies**, when the app has to work without a connection. Ziva keeps grocery lists on the device, and [sends their changes later](../apps/ziva/docs/architecture.md#browser).
 - **Save recovery**, when repeating or losing a save would do harm. Mera's [save queue](../apps/mera/docs/screens.md#meras-own-parts) finds out whether a save with a lost answer went through before it offers to send it again.
 

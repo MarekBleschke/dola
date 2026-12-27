@@ -5,9 +5,19 @@ A grocery list holds copied values: changing it changes no plan or recipe. Its i
 ## Make a list
 
 1. Look at `groceries list`, and ask whether to use a list there when the user may mean one.
-2. Make it with `groceries create`, with `--plan` for a plan's groceries. Adding the same items twice doubles their amounts.
+2. Make it with `groceries create`, with `--plan` for a plan's groceries.
 
-## Add items
+## Add a plan or a recipe
+
+Ziva works out the items, so never copy ingredients over as text.
+
+1. Read the list, and look at the `shares` of its items: they name the recipes and plans added before. Adding one again adds its amounts again, so if it is there already, ask whether that is meant.
+2. Run `groceries add-plan`, with `--plan current` when the user means this week's plan, or `groceries add-recipe` with the servings to buy for. Ask for the servings when they aren't clear.
+3. Verify in the returned list. An item that was checked and is needed again is back among those to buy, with the total amount: tell the user, as they may have some already.
+
+The items are copies. When the plan or recipe changes later, the list doesn't.
+
+## Add items as text
 
 1. Run `groceries preview-items` with the text, one item per line. Fix a line whose name, amount or unit was read wrong, or that has a warning, or ask.
 2. Send the same input to `groceries add-items`.

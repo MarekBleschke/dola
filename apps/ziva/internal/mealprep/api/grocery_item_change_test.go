@@ -19,7 +19,7 @@ func TestGroceryItemChangeHTTPContract(t *testing.T) {
 		{ID: 1, Name: "Milk", Amount: &one, Unit: "l", Position: 0},
 		{ID: 2, Name: "Lemons", Amount: &two, Position: 1},
 	}})
-	api.RegisterGroceryLists(a, app.NewGroceryLists(memory, nil, func() time.Time { return changed }))
+	api.RegisterGroceryLists(a, app.NewGroceryLists(memory, nil, nil, func() time.Time { return changed }))
 	send := func(body map[string]any) (int, app.GroceryList) {
 		t.Helper()
 		got := a.Post("/grocery-lists/1/item-changes", body)

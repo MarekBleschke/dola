@@ -22,7 +22,7 @@ func TestAddPlanItemsToGroceryListHTTPContract(t *testing.T) {
 		{ID: 1, Name: "milk", Amount: &half, Unit: "l", Position: 0, Checked: true, CheckedAt: &checkedAt},
 		{ID: 2, Name: "bread", Position: 1, Checked: true, CheckedAt: &checkedAt},
 	}})
-	api.RegisterGroceryLists(a, app.NewGroceryLists(memory, nil, func() time.Time { return changed }))
+	api.RegisterGroceryLists(a, app.NewGroceryLists(memory, nil, nil, func() time.Time { return changed }))
 	addPlanItems := func(body map[string]any) (int, app.GroceryList) {
 		t.Helper()
 		got := a.Post("/grocery-lists/1/plan-items", body)

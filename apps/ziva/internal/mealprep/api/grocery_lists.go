@@ -40,6 +40,12 @@ func groceryListError(err error) error {
 	if errors.Is(err, app.ErrInvalidGroceryListName) || errors.Is(err, app.ErrInvalidGroceryMove) || errors.Is(err, app.ErrInvalidGroceryItem) || errors.Is(err, app.ErrTooManyGroceryItems) || errors.Is(err, app.ErrInvalidGroceryListKey) || errors.Is(err, app.ErrGroceryUndoExpired) {
 		return huma.Error422UnprocessableEntity(err.Error())
 	}
+	if errors.Is(err, app.ErrInvalidGroceryServings) {
+		return huma.Error422UnprocessableEntity("The recipe can't be added.", &huma.ErrorDetail{Location: "servings", Message: err.Error()})
+	}
+	if errors.Is(err, app.ErrRecipeNotFound) {
+		return huma.Error404NotFound("There is no such recipe.")
+	}
 	return planError(err)
 }
 func RegisterGroceryLists(api huma.API, lists *app.GroceryLists) {
@@ -97,6 +103,7 @@ func RegisterGroceryLists(api huma.API, lists *app.GroceryLists) {
 	})
 
 	registerGroceryAddPlan(api, lists)
+	registerGroceryAddByID(api, lists)
 	registerGroceryItemChange(api, lists)
 	huma.Register(api, huma.Operation{OperationID: "move-grocery-items", Method: http.MethodPost, Path: "/grocery-lists/{id}/moves", Summary: "Move items to the top, the bottom or after an item, leaving every other item in its place", Tags: []string{tag}, Errors: []int{404, 422}}, func(ctx context.Context, in *struct {
 		GroceryListRef

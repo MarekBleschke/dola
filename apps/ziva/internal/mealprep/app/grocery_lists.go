@@ -40,15 +40,16 @@ type GroceryListStore interface {
 	DeleteGroceryList(context.Context, int64) error
 }
 type GroceryLists struct {
-	store  GroceryListStore
-	plans  *Plans
-	now    func() time.Time
-	undoMu sync.Mutex
-	undos  map[string]groceryUndo
+	store   GroceryListStore
+	plans   *Plans
+	recipes *Recipes
+	now     func() time.Time
+	undoMu  sync.Mutex
+	undos   map[string]groceryUndo
 }
 
-func NewGroceryLists(store GroceryListStore, plans *Plans, now func() time.Time) *GroceryLists {
-	return &GroceryLists{store: store, plans: plans, now: now, undos: map[string]groceryUndo{}}
+func NewGroceryLists(store GroceryListStore, plans *Plans, recipes *Recipes, now func() time.Time) *GroceryLists {
+	return &GroceryLists{store: store, plans: plans, recipes: recipes, now: now, undos: map[string]groceryUndo{}}
 }
 func (g *GroceryLists) Create(ctx context.Context, name string, planID *int64) (GroceryList, error) {
 	return g.create(ctx, name, planID, "")

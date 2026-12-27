@@ -14,7 +14,7 @@ import (
 func TestGroceryListRenameWithKeyHTTPContract(t *testing.T) {
 	_, a := humatest.New(t)
 	memory := newGroceryMemory(app.SavedGroceryList{ID: 1, Name: "Shop", Version: changed, Entries: []app.GroceryEntry{{ID: 1, Name: "Milk"}}})
-	api.RegisterGroceryLists(a, app.NewGroceryLists(memory, nil, func() time.Time { return changed }))
+	api.RegisterGroceryLists(a, app.NewGroceryLists(memory, nil, nil, func() time.Time { return changed }))
 	rename := func(body map[string]any) app.GroceryList {
 		t.Helper()
 		got := a.Patch("/grocery-lists/1", body)
@@ -49,7 +49,7 @@ func TestGroceryListRenameWithKeyHTTPContract(t *testing.T) {
 func TestGroceryListDeleteWithKeyHTTPContract(t *testing.T) {
 	_, a := humatest.New(t)
 	memory := newGroceryMemory(app.SavedGroceryList{ID: 1, Name: "Shop", Version: changed})
-	api.RegisterGroceryLists(a, app.NewGroceryLists(memory, nil, func() time.Time { return changed }))
+	api.RegisterGroceryLists(a, app.NewGroceryLists(memory, nil, nil, func() time.Time { return changed }))
 	if got := a.Delete("/grocery-lists/1?key=d1"); got.Code != 204 {
 		t.Fatalf("keyed delete: %d %s", got.Code, got.Body)
 	}
@@ -73,7 +73,7 @@ func TestGroceryListDeleteWithKeyHTTPContract(t *testing.T) {
 func TestGroceryListCreatedWithKeyHTTPContract(t *testing.T) {
 	_, a := humatest.New(t)
 	memory := newGroceryMemory(app.SavedGroceryList{ID: 1, Name: "Other", Version: changed})
-	api.RegisterGroceryLists(a, app.NewGroceryLists(memory, nil, func() time.Time { return changed }))
+	api.RegisterGroceryLists(a, app.NewGroceryLists(memory, nil, nil, func() time.Time { return changed }))
 	read := func(method, path string, body ...any) app.GroceryList {
 		t.Helper()
 		got := a.Do(method, path, body...)

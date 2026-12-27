@@ -113,7 +113,7 @@ func (f *fakeGroceryStore) DeleteGroceryList(_ context.Context, id int64) error 
 func TestShopperCanCreateRenameAndDeleteAnEmptyList(t *testing.T) {
 	ctx := context.Background()
 	at := noon
-	lists := app.NewGroceryLists(&fakeGroceryStore{lists: map[int64]app.SavedGroceryList{}}, nil, func() time.Time { return at })
+	lists := app.NewGroceryLists(&fakeGroceryStore{lists: map[int64]app.SavedGroceryList{}}, nil, nil, func() time.Time { return at })
 	l, err := lists.Create(ctx, "", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -151,7 +151,7 @@ func TestListCopiesThePlanAndSurvivesSourceChanges(t *testing.T) {
 	source := newFakePlanStore(app.Plan{ID: id, Name: "Week", Days: []app.PlanDay{{Meals: []app.PlanMeal{{RecipeID: &rid, Servings: 2}}}}})
 	source.recipes = []domain.Recipe{{ID: rid, Name: "Soup", Servings: 2, Ingredients: []domain.Ingredient{{Name: "Carrots", Amount: 300, Unit: "g"}}}}
 	plans := app.NewPlans(source, &fakeMealTypeStore{}, strings.Compare, func() time.Time { return noon })
-	lists := app.NewGroceryLists(&fakeGroceryStore{lists: map[int64]app.SavedGroceryList{}}, plans, func() time.Time { return noon })
+	lists := app.NewGroceryLists(&fakeGroceryStore{lists: map[int64]app.SavedGroceryList{}}, plans, nil, func() time.Time { return noon })
 	l, err := lists.Create(ctx, "", &id)
 	if err != nil {
 		t.Fatal(err)
@@ -180,7 +180,7 @@ func TestReadMergesEntriesByNameAndUnitWithOldestIdentityAndAllChecks(t *testing
 		{ID: 5, Name: "Soap", Position: 2, Checked: true},
 		{ID: 6, Name: "soap", Position: 3, Checked: true},
 	}}}}
-	lists := app.NewGroceryLists(store, nil, func() time.Time { return noon })
+	lists := app.NewGroceryLists(store, nil, nil, func() time.Time { return noon })
 	l, err := lists.Get(context.Background(), 1)
 	if err != nil {
 		t.Fatal(err)
@@ -204,7 +204,7 @@ func TestReadMergesEntriesByNameAndUnitWithOldestIdentityAndAllChecks(t *testing
 func TestChecksApplyToAllEntriesEvenWhenTheListChangedSince(t *testing.T) {
 	ctx := context.Background()
 	store := &fakeGroceryStore{lists: map[int64]app.SavedGroceryList{1: {ID: 1, Version: noon, Entries: []app.GroceryEntry{{ID: 1, Name: "Milk"}, {ID: 2, Name: "milk"}, {ID: 3, Name: "Soap"}}}}}
-	lists := app.NewGroceryLists(store, nil, func() time.Time { return noon })
+	lists := app.NewGroceryLists(store, nil, nil, func() time.Time { return noon })
 	checked, err := lists.SetChecks(ctx, 1, []app.GroceryCheck{{ID: 1, Checked: true}, {ID: 3, Checked: true}})
 	if err != nil || !checked.Items[0].Checked || !checked.Version.After(noon) {
 		t.Fatalf("check: %+v %v", checked, err)

@@ -15,7 +15,7 @@ func TestGroceryRelativeMoveHTTPContract(t *testing.T) {
 	memory := newGroceryMemory(app.SavedGroceryList{ID: 1, Name: "Shop", Version: changed, Entries: []app.GroceryEntry{
 		{ID: 1, Name: "A"}, {ID: 2, Name: "B", Position: 1}, {ID: 3, Name: "C", Position: 2, Checked: true}, {ID: 4, Name: "D", Position: 3}, {ID: 5, Name: "E", Position: 4},
 	}})
-	api.RegisterGroceryLists(a, app.NewGroceryLists(memory, nil, func() time.Time { return changed }))
+	api.RegisterGroceryLists(a, app.NewGroceryLists(memory, nil, nil, func() time.Time { return changed }))
 	move := func(body map[string]any) app.GroceryList {
 		t.Helper()
 		got := a.Post("/grocery-lists/1/moves", body)

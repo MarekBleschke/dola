@@ -12,7 +12,7 @@ func TestAddingPlanItemsMergesWithCheckedHandAddedItemAndRepeatsFreshCopies(t *t
 	ctx := context.Background()
 	amount := 50.0
 	store := &fakeGroceryStore{lists: map[int64]app.SavedGroceryList{1: {ID: 1, Name: "Shop", Version: noon, Entries: []app.GroceryEntry{{ID: 1, Name: "CARROTS", Unit: "g", Position: 9, Checked: true}, {ID: 2, Name: "carrots", Amount: &amount, Unit: "g", Position: 4, Checked: true}}}}}
-	lists := app.NewGroceryLists(store, nil, func() time.Time { return noon })
+	lists := app.NewGroceryLists(store, nil, nil, func() time.Time { return noon })
 	shown := func(key string) app.GroceryPlanItems {
 		return app.GroceryPlanItems{Key: key, Items: []app.GroceryPlanItem{{Name: "Carrots", Amount: 300, Unit: "g", Shares: []app.GroceryShare{{RecipeName: "Soup", PlanName: "Lunch plan", Amount: 300}}}}}
 	}

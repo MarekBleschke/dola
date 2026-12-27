@@ -1,8 +1,8 @@
 # Agent CLI setup
 
-The standalone Go CLI finds, reads, saves and deletes recipes, plans and foods, changes single plan days and meals, keeps recipe books, variant groups, meal types and grocery lists, records and reads intake and sets daily goals through Ziva's HTTP API. Its source lives in [`tools/cli`](../../../tools/cli).
+`ziva-cli` lets an agent do everything in Ziva through its HTTP API: recipes, foods, recipe books, variant groups, meal types, plans, grocery lists, intake and daily goals. It is a standalone Go program. Its source lives in [`tools/cli`](../../../tools/cli).
 
-Results are JSON on standard output, and errors are JSON on standard error with a code, a message and a suggested fix. The exit code is 0 for success, 1 for failure and 2 for wrong usage. `ziva-cli --help` lists the commands and error codes, and `--help` after any command shows its syntax.
+Results are JSON on standard output, and errors are JSON on standard error with a code, a message and a suggested fix. The exit code is 0 for success, 1 for failure and 2 for wrong usage. `ziva-cli --help` lists the areas and error codes, `ziva-cli recipes --help` the commands of one area, and `--help` after any command shows its syntax. The CLI never prompts, deletes nothing without `--yes`, and saves a repeated create only once.
 
 ## Install the CLI
 
@@ -14,7 +14,7 @@ mise trust mise.toml
 mise run install:ziva-cli
 ```
 
-The task installs `ziva-cli` in `~/.local/bin`. Make sure that directory is on the agent process's `PATH`. Reinstall it after each update of Ziva: `ziva-cli version` shows whether the CLI and the server are the same version.
+The task installs `ziva-cli` in `~/.local/bin`. Make sure that directory is on the agent process's `PATH`. [Update it with Ziva](#after-updating-ziva).
 
 ## Configure Ziva's address
 
@@ -24,7 +24,7 @@ Set `ZIVA_BASE_URL` in the agent process environment to the Ziva server root, wi
 export ZIVA_BASE_URL="http://127.0.0.1:8580"
 ```
 
-Use an address the agent's machine can reach. Loopback works when the agent and Ziva run on the same machine. For another device on the owner's private network, use the Ziva address reachable there. Ziva's API has no authentication, so keep it on a private network.
+Use an address the agent's machine can reach. Loopback works when the agent and Ziva run on the same machine. For another device on the owner's private network, use the Ziva address reachable there. Ziva's API has no authentication, so keep it on a private network. Leave out `/api`: the CLI refuses an address that ends in it.
 
 Use `--base-url` to supply the address for one command.
 
@@ -35,6 +35,8 @@ ziva-cli --base-url "http://127.0.0.1:8580" recipes list --query "lentil soup"
 ## Install the general skill
 
 Copy the whole `apps/ziva/.agents/skills/ziva/` folder into the shell agent's configured skills directory and keep the folder name `ziva`. Make sure that agent's process can find `ziva-cli` on `PATH` and receives `ZIVA_BASE_URL`. [Ziva skill](../.agents/skills/ziva/SKILL.md)
+
+The folder has a file per area next to `SKILL.md`, and the skill needs all of them.
 
 ## Install the Cookidoo skill
 
@@ -63,6 +65,16 @@ ziva-cli recipes get 42
 ```
 
 The recipe JSON includes its `revision`. These lookup commands do not change recipes.
+
+## After updating Ziva
+
+`container:update` updates only the server. The CLI and the skills are installed separately, so update them each time too:
+
+1. Install the CLI again from the updated checkout, as [above](#install-the-cli).
+2. Replace the installed `ziva` folder, and `cookidoo` if it is used, with the new ones. Delete the old folder first, so that no file stays that the skill no longer has.
+3. Run `ziva-cli version`. `cli` and `server` should be the same.
+
+An older CLI may lack commands that the new skill names, or send what the new server refuses.
 
 ## Change the CLI
 

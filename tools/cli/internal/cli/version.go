@@ -13,7 +13,7 @@ var getVersion = Operation{"get-version", "GET", "/version"}
 
 var versionCommand = Command{
 	Name:     "version",
-	Summary:  "Show the versions of the CLI and of the server.",
+	Summary:  "Show the versions of the CLI and of the server. Also: ziva-cli --version.",
 	Examples: []string{"ziva-cli version"},
 	Uses:     []Use{{Operation: getVersion}},
 	Run: func(ctx context.Context, call *Call) (any, error) {

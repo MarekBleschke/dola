@@ -18,7 +18,7 @@ var (
 	removeGroupRecipe = Operation{"remove-recipe-from-variant-group", "DELETE", "/variant-groups/{id}/recipes/{recipeId}"}
 )
 
-var groupID = Param{Name: "id", Kind: Positive, Help: "The variant group's ID, from `ziva-cli variant-groups list`"}
+var groupID = Param{Name: "id", Kind: Positive, Help: "The variant group's ID, from variant-groups list"}
 
 // recipesOption is the choice of what becomes of a deleted group's recipes, and
 // groupDeletionModes is what the API calls each choice.
@@ -32,7 +32,7 @@ func groupMembership(name, summary string, operation Operation) Command {
 		Name:     name,
 		Summary:  summary,
 		Args:     []Param{groupID},
-		Options:  []Param{{Name: "recipe", Kind: Positive, Required: true, Help: "The recipe's ID"}},
+		Options:  []Param{{Name: "recipe", Kind: Positive, Required: true, Help: "The recipe's ID, from recipes list"}},
 		Examples: []string{fmt.Sprintf("ziva-cli %s 5 --recipe 12", name)},
 		Uses:     []Use{{operation, []string{"id", "recipeId"}}},
 		Run: func(ctx context.Context, call *Call) (any, error) {
@@ -44,7 +44,7 @@ func groupMembership(name, summary string, operation Operation) Command {
 var variantGroupCommands = []Command{
 	{
 		Name:     "variant-groups list",
-		Summary:  "List the variant groups, sorted by name.",
+		Summary:  "List the variant groups, sorted by name. The rows of recipes list name the group of each recipe.",
 		Examples: []string{"ziva-cli variant-groups list"},
 		Uses:     []Use{{Operation: listGroups}},
 		Run: func(ctx context.Context, call *Call) (any, error) {
@@ -125,14 +125,11 @@ func readGroupDeletion(ctx context.Context, call *Call) (Deletion, error) {
 	if err != nil {
 		return Deletion{}, err
 	}
-	deletion := Deletion{Record: map[string]any{"type": "variant-group", "id": id, "name": name}}
-	if preview.RecipeCount == 0 {
-		return deletion, nil
-	}
-
-	recipes, plans, err := groupRecipes(ctx, call, id)
-	if err != nil {
-		return Deletion{}, err
+	recipes, plans := []groupRecipe{}, []recipeUse{}
+	if preview.RecipeCount > 0 {
+		if recipes, plans, err = groupRecipes(ctx, call, id); err != nil {
+			return Deletion{}, err
+		}
 	}
 	var choice any
 	if call.Has(recipesOption) {
@@ -142,11 +139,13 @@ func readGroupDeletion(ctx context.Context, call *Call) (Deletion, error) {
 	if choice == "keep" {
 		preview.PlaceholderMealCount = 0
 	}
-	deletion.Effects = map[string]any{
-		"recipes": recipes, "plans": plans,
-		"recipeChoice": choice, "placeholderMeals": preview.PlaceholderMealCount,
-	}
-	return deletion, nil
+	return Deletion{
+		Record: map[string]any{"type": "variant-group", "id": id, "name": name},
+		Effects: map[string]any{
+			"recipes": recipes, "plans": plans,
+			"recipeChoice": choice, "placeholderMeals": preview.PlaceholderMealCount,
+		},
+	}, nil
 }
 
 func groupName(ctx context.Context, call *Call, id int64) (string, error) {

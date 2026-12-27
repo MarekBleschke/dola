@@ -31,7 +31,7 @@ var intakeCommands = []Command{
 		Examples: []string{"ziva-cli intake list --from 2026-03-09 --to 2026-03-15"},
 		Uses:     []Use{{listIntakeDays, []string{"from", "to"}}},
 		Run: func(ctx context.Context, call *Call) (any, error) {
-			return call.Send(ctx, listIntakeDays, map[string]string{"from": call.Text("from"), "to": call.Text("to")}, nil)
+			return call.ReadList(ctx, listIntakeDays, map[string]string{"from": call.Text("from"), "to": call.Text("to")}, nil, "days")
 		},
 	},
 }

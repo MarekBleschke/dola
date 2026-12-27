@@ -26,7 +26,8 @@ type Deletion struct {
 	// its name when it has one.
 	Record map[string]any
 	// Effects says what else goes or changes with it, under names of the
-	// command's own. Nil when nothing does.
+	// command's own, all of them also when nothing does. Nil only when the record
+	// was already gone.
 	Effects map[string]any
 	// Unconfirmed lets the deletion go ahead without --yes, such as that of a
 	// plan day without meals.

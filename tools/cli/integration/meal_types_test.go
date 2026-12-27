@@ -22,7 +22,7 @@ func TestMealTypesAreAddedRenamedAndReordered(t *testing.T) {
 	ziva := testsupport.StartZiva(t)
 	before, _ := mealTypeNames(t, ziva)
 
-	added := run(t, ziva, "meal-types", "add", "--name", "Post-workout shake")
+	added := run(t, ziva, "meal-types", "create", "--name", "Post-workout shake")
 	expect(t, added, map[string]any{"id": added["id"], "name": "Post-workout shake", "mealCount": 0.0})
 	expect(t, run(t, ziva, "meal-types", "rename", idOf(added), "--name", "Shake"),
 		map[string]any{"id": added["id"], "name": "Shake", "mealCount": 0.0})
@@ -36,7 +36,7 @@ func TestMealTypesAreAddedRenamedAndReordered(t *testing.T) {
 	expect(t, reordered[0]["name"], "Shake")
 
 	testsupport.Run(t, ziva.BaseURL, "meal-types", "reorder", "--ids", ids[0]).Fails(t, 1, "validation_failed")
-	testsupport.Run(t, ziva.BaseURL, "meal-types", "add", "--name", "shake").Fails(t, 1, "name_taken")
+	testsupport.Run(t, ziva.BaseURL, "meal-types", "create", "--name", "shake").Fails(t, 1, "name_taken")
 	testsupport.Run(t, ziva.BaseURL, "meal-types", "rename", ids[0], "--name", "SHAKE").Fails(t, 1, "name_taken")
 	testsupport.Run(t, ziva.BaseURL, "meal-types", "rename", "999", "--name", "Brunch").Fails(t, 1, "not_found")
 }
@@ -44,7 +44,7 @@ func TestMealTypesAreAddedRenamedAndReordered(t *testing.T) {
 // usedMealType adds a meal type and gives a plan two meals of it.
 func usedMealType(t *testing.T, ziva *testsupport.Ziva) map[string]any {
 	t.Helper()
-	shake := run(t, ziva, "meal-types", "add", "--name", "Shake")
+	shake := run(t, ziva, "meal-types", "create", "--name", "Shake")
 	recipe := ziva.CreateRecipe(t, "Berry shake")
 	plan := decodeObject(t, ziva.Request(t, http.MethodPost, "/plans", map[string]any{"name": "Sample week"}))
 	meal := map[string]any{"mealTypeId": shake["id"], "recipeId": recipe.ID, "servings": 1}
@@ -95,7 +95,7 @@ func TestMealTypesDeleteOfAnUnusedTypeNeedsNoTargetAndKeepsTheLast(t *testing.T)
 	ziva := testsupport.StartZiva(t)
 	_, ids := mealTypeNames(t, ziva)
 	for _, id := range ids[1:] {
-		expect(t, run(t, ziva, "meal-types", "delete", id, "--yes")["effects"], map[string]any{})
+		expect(t, run(t, ziva, "meal-types", "delete", id, "--yes")["effects"], map[string]any{"movedMeals": 0.0, "reassignTo": nil})
 	}
 	for _, option := range []string{"--yes", "--dry-run"} {
 		testsupport.Run(t, ziva.BaseURL, "meal-types", "delete", fmt.Sprint(ids[0]), option).Fails(t, 1, "conflict")

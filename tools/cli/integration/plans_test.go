@@ -83,10 +83,7 @@ func TestPlansCurrentIsSetReadAndCleared(t *testing.T) {
 	}
 	testsupport.RunJSON(t, ziva.BaseURL, `{"days":[]}`, "plans", "edit", "current", "--revision", "1").Fails(t, 1, "no_current_plan")
 
-	refused := testsupport.Run(t, ziva.BaseURL, "plans", "set-current", "999").Fails(t, 1, "validation_failed")
-	if len(refused.Errors) != 1 || refused.Errors[0].Location != "planId" {
-		t.Errorf("problem = %+v, want one at planId", refused)
-	}
+	testsupport.Run(t, ziva.BaseURL, "plans", "set-current", "999").Fails(t, 1, "not_found")
 	set := testsupport.Run(t, ziva.BaseURL, "plans", "set-current", id).Object(t)
 	if fmt.Sprint(set["planId"]) != id {
 		t.Errorf("set-current = %v, want plan %s", set, id)

@@ -32,7 +32,7 @@ Compare the serving count, ingredient amounts and order, food links, macro overr
 - Ziva trims the recipe name and the ingredient names and units. The description keeps its whitespace.
 - Ziva trims tags, drops empty ones and keeps the first of those that differ only in case.
 - A draft's `variantGroupId` comes back as `variantGroup.id`, and `null` as `variantGroup: null`.
-- A draft's `foodId` comes back as `food.id`, and an unlinked row has `food: null`.
+- A draft's `foodId` comes back as `food.id`, and an unlinked row has no `food`.
 
 ## Read ingredients from text
 

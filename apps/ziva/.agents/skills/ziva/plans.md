@@ -10,11 +10,11 @@ A plan is a sequence of days, each with meals in meal-type order. A meal is a re
 
 ## Prepare a plan
 
-1. **Get the facts.** Ask what the owner wants where the request doesn't say: how many days, which meals, how many servings, which recipes. Read the slots with `meal-types list`, find recipes with `recipes list`, and read the goals with `goals get` when macros matter.
+1. **Get the facts.** Ask what the owner wants where the request doesn't say: how many days, which meals, how many servings, which recipes. A meal's servings are what everyone eats of it together, so one person usually has 1. Recipes' macros are per serving. When more servings would bring a day closer to the goal, propose it. Read the slots with `meal-types list`, find recipes with `recipes list`, and read the goals with `goals list` when macros matter.
 2. **Start the plan.** `plans create` makes an empty one. To start from a similar plan, `plans duplicate` it instead.
-3. **Fill it in one save** with `plans edit`: all days, meals and the cook order at once. The save works as a whole or not at all.
+3. **Fill it in one save** with `plans edit`: all days, meals and the cook order at once. The save works as a whole or not at all. Recipes left out of the cook order come after it, A-Z; in the prep guide they have `placed: false`.
 4. **Verify**: read it with `plans get` and compare it with what you sent. Ziva puts each day's meals in meal-type order and keeps only planned recipes in the cook order.
-5. **Check the macros and warnings.** Compare `plans view --only summary` with the goals, day by day. A meal with `macros: null`, or a placeholder, makes its day's total incomplete, so say so. Then read `plans view --only warnings`. A warning's `location` counts days and meals from 0, in the order of `plans get`. Tell the owner what is off or warned about, and ask before you change the plan to fix it.
+5. **Check the macros and warnings.** Compare `plans view --only summary` with the goals, day by day. A meal with `macros: null` or `placeholder: true` adds nothing, so its day's total and `averagePerDay` are too low: say so. Then read `plans view --only warnings`. A warning's `location` counts days and meals from 0, in the order of `plans get`. `leftovers` means that a recipe's servings in the plan aren't a multiple of what it makes. The groceries and prep guide still count exactly the planned servings, so it needs no fix: mention it. Tell the owner what is off or warned about, and ask before you change the plan to fix it.
 6. **Make it current** with `plans set-current` only when the owner asks. `plans clear-current` leaves none current.
 
 ## Change a plan

@@ -30,7 +30,7 @@ func TestFoodsSearchKeepsSourceIdentifiersAndCatalogAvailability(t *testing.T) {
 		t.Fatalf("decoding created food %s: %v", created, err)
 	}
 
-	output := testsupport.Run(t, ziva.BaseURL, "foods", "search", "ser zol").Stdout
+	output := testsupport.Run(t, ziva.BaseURL, "foods", "search", "--query", "ser zol").Stdout
 	var got struct {
 		CatalogInstalled bool `json:"catalogInstalled"`
 		Results          []struct {
@@ -71,7 +71,7 @@ func TestFoodsSearchKeepsSourceIdentifiersAndCatalogAvailability(t *testing.T) {
 
 	for _, query := range []string{"ser zol", "", "  "} {
 		t.Run(strconv.Quote(query), func(t *testing.T) {
-			output := testsupport.Run(t, ziva.BaseURL, "foods", "search", query).Stdout
+			output := testsupport.Run(t, ziva.BaseURL, "foods", "search", "--query", query).Stdout
 			apiResponse := ziva.Request(t, http.MethodGet, "/food-search?q="+url.QueryEscape(query), nil)
 			var apiJSON, cliJSON any
 			if err := json.Unmarshal(apiResponse, &apiJSON); err != nil {
@@ -86,7 +86,7 @@ func TestFoodsSearchKeepsSourceIdentifiersAndCatalogAvailability(t *testing.T) {
 		})
 	}
 
-	emptyOutput := testsupport.Run(t, ziva.BaseURL, "foods", "search", "quxxxyyyzzz").Stdout
+	emptyOutput := testsupport.Run(t, ziva.BaseURL, "foods", "search", "--query", "quxxxyyyzzz").Stdout
 	var empty struct {
 		CatalogInstalled bool            `json:"catalogInstalled"`
 		Results          json.RawMessage `json:"results"`

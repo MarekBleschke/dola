@@ -17,7 +17,7 @@ func TestTheCLIIsInStepWithZivasAPI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	problems, err := apisync.Check(document, cli.Commands(), apisync.Exceptions())
+	problems, err := apisync.Check(document, cli.Commands(), apisync.Exceptions)
 	if err != nil {
 		t.Fatal(err)
 	}

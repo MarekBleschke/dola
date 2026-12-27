@@ -16,9 +16,9 @@ integration/           tests of the built CLI against a real Ziva
 Load the `designing-cli-apps` skill first. Then:
 
 1. **Add an entry to the table.** Each noun has its file in `internal/cli/`, such as [`foods.go`](internal/cli/foods.go), with a list of `Command`s. A new noun also needs a line in `nouns` and its list in `init`, both in [`cli.go`](internal/cli/cli.go). The entry gives you dispatch, parsing, help and usage errors. [`command.go`](internal/cli/command.go) explains its fields.
-2. **Name what it uses.** Declare each API operation once as an `Operation`, with the ID, method and path from [the OpenAPI document](../../apps/ziva/web/src/api/openapi.json). List it in the command's `Uses` with every path and query parameter and body field the command can send, nested ones as `ingredients.amount`. `call.Send` refuses an operation or parameter that isn't listed, and [the sync check](#stay-in-step-with-the-api) refuses a field that the API doesn't have. Take the operation off the "not yet" list.
-3. **Write `Run`.** It gets checked values from `call.Text`, `call.Number`, `call.Decimal` and `call.Has` (a date, of kind `Date`, is text), the ID of a plan from `call.Plan`, and a JSON object from `call.ReadObject`. It returns the result to print. Return errors from `call.Send` as they are: they already have a code and a fix.
-4. **Add an error code only when an agent would act differently on it.** Use `isStatus` to recognise Ziva's answer, return an `*Error`, and add the code to `errorCodes` in [`errors.go`](internal/cli/errors.go), which the help lists. Codes are part of the interface. A name that is in use needs nothing: Ziva's 409 at `name` is already `name_taken`.
+2. **Name what it uses.** Declare each API operation once as an `Operation`, with the ID, method and path from [the OpenAPI document](../../apps/ziva/web/src/api/openapi.json). List it in the command's `Uses` with every path and query parameter and body field the command can send, nested ones as `ingredients.amount`. `call.Send` refuses an operation or parameter that isn't listed, and [the sync check](#stay-in-step-with-the-api) refuses a field that the API doesn't have.
+3. **Write `Run`.** It gets checked values from `call.Text`, `call.Number`, `call.Decimal` and `call.Has` (a date, of kind `Date`, is text), the ID of a plan from `call.Plan`, and a JSON object from `call.ReadObject`. It returns the result to print. Return errors from `call.Send` as they are: they already have a code and a fix. Two variants of it: `call.Read` for a request that saves nothing although it isn't a GET, such as a preview, so that a lost answer isn't reported as `outcome_unknown`; and `call.ReadList` for an operation that wraps its list in an object, as every list is printed as an array.
+4. **Add an error code only when an agent would act differently on it.** Use `isStatus` to recognise Ziva's answer, return an `*Error`, and add the code to `errorCodes` in [`errors.go`](internal/cli/errors.go), which the help lists. Codes are part of the interface. An unknown ID is `not_found` when Ziva answers 404. In a change's body, Ziva may refuse it as `validation_failed` instead, with its field in `errors`. A name that is in use needs nothing: Ziva's 409 at `name` is already `name_taken`.
 5. **Test it** in `integration/<noun>_test.go`, with its normal case and its most likely failure:
 
    ```go
@@ -31,6 +31,8 @@ Load the `designing-cli-apps` skill first. Then:
 6. **Update the [`ziva` skill](../../apps/ziva/.agents/skills/ziva/SKILL.md)** with when and how to use the command. Leave the syntax to `--help`.
 
 A command that names a plan takes it as a parameter of kind `PlanID`, which also accepts `current`, and lists `currentPlanUse` in its `Uses`. [`plan_id.go`](internal/cli/plan_id.go) looks the current plan up, fails with `no_current_plan` when there is none, and names the plan in an `outcome_unknown` or `confirmation_required`. `call.Plan` puts the ID in current's place, which `runEdit` and `runDelete` rely on: call it first in a deletion's `read`. A command that changes one day or meal of a plan sends its operation with `changePlan` in [`plan_changes.go`](internal/cli/plan_changes.go), which does this too.
+
+Name things as the other commands do: `create`, `edit`, `rename` and `delete` for a record, `add-…`, `edit-…`, `move-…` and `remove-…` for something inside one, and `set-…` for a value. Say in the help of an ID where it comes from.
 
 An option must take a value in every command that has it, or in none, because options are read before the command is known.
 
@@ -56,7 +58,7 @@ A command that deletes a record or clears an intake day uses what [`delete.go`](
   }
   ```
 
-  `record` identifies what goes: its `type`, the IDs or date that name it, and its `name` when it has one. `effects` is what else goes or changes, under names of the command's own, and `{}` when nothing does. A deleted record's effects are those read just before.
+  `record` identifies what goes: its `type`, the IDs or date that name it, and its `name` when it has one. `effects` is what else goes or changes, under names of the command's own. The names are the same every time, with 0, `[]` or `null` when nothing is affected. A deleted record's effects are those read just before.
 
 To add one, give the command `Options: withDeleteOptions()`, which takes any options of its own, and `Run: runDelete(read, remove)`. `read` returns a `Deletion` and changes nothing; `remove` makes the change. A deletion that needs no confirmation in some case, such as a plan day without meals, sets `Unconfirmed`. Removing one intake entry, plan meal or grocery item needs none at all, so those commands don't use this.
 
@@ -84,9 +86,9 @@ The sync check in [`internal/apisync`](internal/apisync) compares the committed 
 
 It also fails for an exception that the API no longer has or a command now supports, and for `Uses` that name something the API lacks.
 
-While [issue #22](https://github.com/MarekBleschke/dola/issues/22) is in progress, each `not_yet_<ticket>.go` lists the operations its ticket adds. Delete an operation there when its command exists, and the file with its last one. An operation on the list covers all its inputs. When a command uses only some inputs of an operation, the others need a decision then. Don't add new features to the "not yet" list.
-
 The check trusts `Uses`: it can't see whether `Run` really sends a listed field. The command's integration test shows that.
+
+A second test there fails when Ziva's skills or the setup guide name a command that doesn't exist.
 
 ## Checks
 

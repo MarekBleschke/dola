@@ -19,7 +19,7 @@ var (
 	removeBookGroup  = Operation{"remove-variant-group-from-recipe-book", "DELETE", "/recipe-books/{id}/variant-groups/{groupId}"}
 )
 
-var bookID = Param{Name: "id", Kind: Positive, Help: "The book's ID, from `ziva-cli books list`"}
+var bookID = Param{Name: "id", Kind: Positive, Help: "The book's ID, from books list"}
 
 // bookItem is a kind of thing that a book holds.
 type bookItem struct {
@@ -29,8 +29,8 @@ type bookItem struct {
 }
 
 var (
-	bookRecipe = bookItem{Param{Name: "recipe", Kind: Positive, Required: true, Help: "The recipe's ID"}, "recipeId", "recipeId"}
-	bookGroup  = bookItem{Param{Name: "variant-group", Kind: Positive, Required: true, Help: "The variant group's ID"}, "groupId", "variantGroupId"}
+	bookRecipe = bookItem{Param{Name: "recipe", Kind: Positive, Required: true, Help: "The recipe's ID, from recipes list"}, "recipeId", "recipeId"}
+	bookGroup  = bookItem{Param{Name: "variant-group", Kind: Positive, Required: true, Help: "The variant group's ID, from variant-groups list"}, "groupId", "variantGroupId"}
 )
 
 // bookFiling makes a command that files an item in a book, or takes it out.
@@ -121,10 +121,10 @@ var bookCommands = []Command{
 			return err
 		}),
 	},
-	bookFiling("books add-recipe", "File a recipe in a book; its other books don't change.", bookRecipe, addBookRecipe, "added"),
-	bookFiling("books remove-recipe", "Take a recipe out of a book, keeping it in the library.", bookRecipe, removeBookRecipe, "removed"),
-	bookFiling("books add-variant-group", "File a whole variant group in a book, with whichever recipes it has at the time.", bookGroup, addBookGroup, "added"),
-	bookFiling("books remove-variant-group", "Take a variant group out of a book, keeping the group.", bookGroup, removeBookGroup, "removed"),
+	bookFiling("books add-recipe", "File a recipe in a book, or leave it there; its other books don't change.", bookRecipe, addBookRecipe, "added"),
+	bookFiling("books remove-recipe", "Take a recipe out of a book, if it is there, keeping it in the library.", bookRecipe, removeBookRecipe, "removed"),
+	bookFiling("books add-variant-group", "File a whole variant group in a book, or leave it there, with whichever recipes it has at the time.", bookGroup, addBookGroup, "added"),
+	bookFiling("books remove-variant-group", "Take a variant group out of a book, if it is there, keeping the group.", bookGroup, removeBookGroup, "removed"),
 }
 
 // readBookDeletion reads what deleting the book undoes: what is filed in it.
@@ -141,15 +141,8 @@ func readBookDeletion(ctx context.Context, call *Call) (Deletion, error) {
 	if err := json.Unmarshal(data, &book); err != nil {
 		return Deletion{}, fmt.Errorf("reading the recipe book to delete: %w", err)
 	}
-	effects := map[string]any{}
-	if len(book.RecipeIDs) > 0 {
-		effects["unfiledRecipeIds"] = book.RecipeIDs
-	}
-	if len(book.VariantGroupIDs) > 0 {
-		effects["unfiledVariantGroupIds"] = book.VariantGroupIDs
-	}
 	return Deletion{
 		Record:  map[string]any{"type": "recipe-book", "id": call.Number("id"), "name": book.Name},
-		Effects: effects,
+		Effects: map[string]any{"unfiledRecipeIds": book.RecipeIDs, "unfiledVariantGroupIds": book.VariantGroupIDs},
 	}, nil
 }

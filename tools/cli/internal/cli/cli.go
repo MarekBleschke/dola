@@ -59,6 +59,9 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout io.Writer) 
 	if line.help {
 		return writeHelp(stdout, line.words)
 	}
+	if len(line.words) == 0 && len(line.options) == 1 && line.options[0] == (givenOption{flag: "--version"}) {
+		line = commandLine{words: []string{versionCommand.Name}}
+	}
 	command, words := findCommand(line.words)
 	if command == nil {
 		return unknownCommand(line.words)

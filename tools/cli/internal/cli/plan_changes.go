@@ -116,7 +116,7 @@ To copy a day, send its label and its meals from plans get without their ids.`,
 		Options: []Param{
 			oneDay,
 			{Name: "meal-type", Kind: Positive, Required: true, Help: "The meal type's ID, from meal-types list"},
-			{Name: "recipe", Kind: Positive, Help: "The recipe's ID; give this or --placeholder"},
+			{Name: "recipe", Kind: Positive, Help: "The recipe's ID, from recipes list; give this or --placeholder"},
 			{Name: "placeholder", Help: "The name of a meal without a recipe"},
 			{Name: "servings", Kind: Decimal, Required: true, Help: "Servings, above 0; fractions allowed"},
 			requestKeyOption,
@@ -302,13 +302,11 @@ func readPlanDayRemoval(ctx context.Context, call *Call) (Deletion, error) {
 		if day.ID != call.Number(oneDay.Name) {
 			continue
 		}
-		removal := Deletion{Record: map[string]any{"type": "plan-day", "id": day.ID, "name": day.Label, "planId": id}}
-		if len(day.Meals) == 0 {
-			removal.Unconfirmed = true
-		} else {
-			removal.Effects = map[string]any{"meals": len(day.Meals)}
-		}
-		return removal, nil
+		return Deletion{
+			Record:      map[string]any{"type": "plan-day", "id": day.ID, "name": day.Label, "planId": id},
+			Effects:     map[string]any{"meals": len(day.Meals)},
+			Unconfirmed: len(day.Meals) == 0,
+		}, nil
 	}
 	return Deletion{}, planPartNotFound(fmt.Sprintf("this plan has no day %d", call.Number(oneDay.Name)), id)
 }

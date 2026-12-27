@@ -3,11 +3,8 @@ package cli
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strings"
-
-	"github.com/MarekBleschke/dola/tools/cli/internal/zivaapi"
 )
 
 var (
@@ -56,8 +53,8 @@ var foodCommands = []Command{
 	{
 		Name:     "foods search",
 		Summary:  "Search the owner's foods and the Catalog by name.",
-		Args:     []Param{{Name: "query", Help: "Starts of words in the name, in any order; the Catalog needs two letters or more"}},
-		Examples: []string{`ziva-cli foods search "rolled oats"`},
+		Options:  []Param{{Name: "query", Required: true, Help: "Only those whose name has words starting with each of these; the Catalog needs two letters or more"}},
+		Examples: []string{`ziva-cli foods search --query "rolled oats"`},
 		Uses:     []Use{{searchFoods, []string{"q"}}},
 		Run: func(ctx context.Context, call *Call) (any, error) {
 			return call.Send(ctx, searchFoods, map[string]string{"q": call.Text("query")}, nil)
@@ -154,13 +151,7 @@ func readFoodDeletion(ctx context.Context, call *Call) (Deletion, error) {
 	if err := json.Unmarshal(data, &food); err != nil {
 		return Deletion{}, fmt.Errorf("reading the food to delete: %w", err)
 	}
-	data, err = call.Send(ctx, deleteFood, map[string]string{"id": call.Text("id"), "dryRun": "true"}, nil)
-	// A dry run is sent as a DELETE but changes nothing, so losing its answer
-	// leaves no doubt.
-	var lost *zivaapi.UnknownOutcomeError
-	if errors.As(err, &lost) {
-		return Deletion{}, &zivaapi.UnreachableError{Address: lost.Address, Reason: lost.Reason}
-	}
+	data, err = call.Read(ctx, deleteFood, map[string]string{"id": call.Text("id"), "dryRun": "true"}, nil)
 	if err != nil {
 		return Deletion{}, err
 	}

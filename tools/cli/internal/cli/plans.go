@@ -107,7 +107,8 @@ var planCommands = []Command{
 	{
 		Name:    "plans edit",
 		Summary: "Change the given fields of a plan in one save, keep the others, and return the saved plan.",
-		Args:    []Param{planID},
+		Args: []Param{{Name: planID.Name, Kind: planID.Kind,
+			Help: "The plan's ID from plans list, or current. Better the ID that plans get returned with the revision: another plan may be current by now, and at the same revision"}},
 		Options: []Param{revisionOption},
 		Input:   "Only the fields to change.\n" + planInput,
 		Examples: []string{
@@ -175,7 +176,12 @@ var planCommands = []Command{
 			if err != nil {
 				return nil, err
 			}
-			return call.Send(ctx, setCurrentPlan, nil, map[string]any{"planId": id})
+			current, err := call.Send(ctx, setCurrentPlan, nil, map[string]any{"planId": id})
+			// The plan's ID is all it sends, so that is what Ziva refuses.
+			if isStatus(err, http.StatusUnprocessableEntity) {
+				return nil, notFound("plan", id)
+			}
+			return current, err
 		},
 	},
 	{

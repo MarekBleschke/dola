@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/MarekBleschke/dola/tools/cli/internal/cli"
@@ -106,7 +107,7 @@ func TestWrongUsageIsAJSONErrorAndNeverReachesTheServer(t *testing.T) {
 		{args: []string{"recipes", "delete", "1", "--yes=false"}, message: "--yes"},
 		{args: []string{"recipes", "parse-ingredient"}, message: "<line>"},
 		{args: []string{"recipes", "parse-ingredient-list"}, message: "standard input"},
-		{args: []string{"foods", "search"}, message: "<query>"},
+		{args: []string{"foods", "search"}, message: "--query"},
 		{args: []string{"foods", "find-barcode", "590 0259"}, message: "8 to 14 digits"},
 		{args: []string{"foods", "find-barcode", "1234567"}, message: "8 to 14 digits"},
 		{args: []string{"foods", "get", "oats"}, message: "oats"},
@@ -180,6 +181,8 @@ func TestWrongUsageIsAJSONErrorAndNeverReachesTheServer(t *testing.T) {
 		{args: []string{"plans", "edit-meal", "1", "--meal", "2", "--recipe", "3", "--placeholder", "Out"}, message: "contradict"},
 		{args: []string{"plans", "remove-meal", "current"}, message: "--meal"},
 		{args: []string{"--base-url", "ziva", "recipes", "list"}, message: "ziva"},
+		{args: []string{"--base-url", baseURL + "/api/", "recipes", "list"}, message: "/api"},
+		{args: []string{"--version", "--query", "soup"}, message: "command"},
 	} {
 		t.Run(strings.Join(test.args, " ")+test.input, func(t *testing.T) {
 			problem := testsupport.RunJSON(t, baseURL, test.input, test.args...).Fails(t, 2, "wrong_usage")
@@ -188,6 +191,9 @@ func TestWrongUsageIsAJSONErrorAndNeverReachesTheServer(t *testing.T) {
 			}
 			if usage, _ := problem.Details["usage"].(string); !strings.HasPrefix(usage, "ziva-cli ") {
 				t.Errorf("details %v lack the usage", problem.Details)
+			}
+			if example, _ := problem.Details["example"].(string); (problem.Details["usage"] != "ziva-cli <noun> <verb> [arguments] [options]") != strings.Contains(example, "ziva-cli ") {
+				t.Errorf("details %v, want an example of the command, if one was recognised", problem.Details)
 			}
 		})
 	}
@@ -275,8 +281,60 @@ func TestAnAddressThatIsNotZivaIsNotMistakenForAMissingRecord(t *testing.T) {
 
 func TestVersionShowsTheCLIAndTheServer(t *testing.T) {
 	ziva := testsupport.StartZiva(t)
-	versions := testsupport.Run(t, ziva.BaseURL, "version").Object(t)
-	if versions["cli"] != testsupport.CLIVersion || versions["server"] != testsupport.ServerVersion {
-		t.Errorf("versions = %v, want CLI %q and server %q", versions, testsupport.CLIVersion, testsupport.ServerVersion)
+	for _, spelling := range []string{"version", "--version"} {
+		versions := testsupport.Run(t, ziva.BaseURL, spelling).Object(t)
+		if versions["cli"] != testsupport.CLIVersion || versions["server"] != testsupport.ServerVersion {
+			t.Errorf("%s = %v, want CLI %q and server %q", spelling, versions, testsupport.CLIVersion, testsupport.ServerVersion)
+		}
+	}
+}
+
+// Agents read every list the same way.
+func TestEveryListCommandPrintsAnArray(t *testing.T) {
+	ziva := testsupport.StartZiva(t)
+	options := map[string][]string{
+		"intake list":        {"--from", "2026-12-04", "--to", "2026-12-05"},
+		"intake list-recent": {"--meal-type", "1"},
+	}
+	for _, command := range cli.Commands() {
+		if _, verb, _ := strings.Cut(command.Name, " "); strings.HasPrefix(verb, "list") {
+			var rows []map[string]any
+			testsupport.Run(t, ziva.BaseURL, append(strings.Fields(command.Name), options[command.Name]...)...).Decode(t, &rows)
+			if rows == nil {
+				t.Errorf("%s printed null", command.Name)
+			}
+		}
+	}
+}
+
+// Losing the answer to a request that saves nothing leaves no doubt.
+func TestALostPreviewChangedNothing(t *testing.T) {
+	ziva := testsupport.StartZiva(t)
+	list := decodeObject(t, ziva.Request(t, http.MethodPost, "/grocery-lists", map[string]any{"name": "Shop", "key": "made-up"}))
+	for _, args := range [][]string{
+		{"recipes", "parse-ingredient", "60g oats"},
+		{"recipes", "parse-ingredient-list"},
+		{"groceries", "preview-items", fmt.Sprint(list["id"])},
+	} {
+		testsupport.RunJSON(t, ziva.LosingAnswers(t, 1), `{"text":"60g oats"}`, args...).Fails(t, 1, "server_unreachable")
+	}
+}
+
+// An agent's shell may stop a command that takes too long. The change may be
+// saved by then, so the command must still hand over its key.
+func TestAnInterruptedChangeStillReportsItsKey(t *testing.T) {
+	received, done := make(chan string, 2), make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		received <- r.Header.Get("Request-Key")
+		<-done
+	}))
+	defer server.Close()
+	defer close(done)
+	for _, signal := range []os.Signal{os.Interrupt, syscall.SIGTERM} {
+		var key string
+		problem := testsupport.RunAndSignal(t, server.URL, signal, func() { key = <-received }, "plans", "create", "--name", "Week").Fails(t, 1, "outcome_unknown")
+		if key == "" || problem.Details["requestKey"] != key || !strings.Contains(problem.Message, "interrupted") {
+			t.Errorf("after %s: %+v, want the key %q", signal, problem, key)
+		}
 	}
 }

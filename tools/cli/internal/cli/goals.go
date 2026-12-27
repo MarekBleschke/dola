@@ -55,7 +55,7 @@ var goalCommands = []Command{
 		Examples: []string{"ziva-cli goals list"},
 		Uses:     []Use{{Operation: listDailyGoals}},
 		Run: func(ctx context.Context, call *Call) (any, error) {
-			return call.Send(ctx, listDailyGoals, nil, nil)
+			return call.ReadList(ctx, listDailyGoals, nil, nil, "versions")
 		},
 	},
 	{
@@ -73,7 +73,7 @@ var goalCommands = []Command{
 			if err != nil {
 				return nil, err
 			}
-			return call.Send(ctx, setDailyGoal, map[string]string{"start": call.Text("from")}, goal)
+			return call.ReadList(ctx, setDailyGoal, map[string]string{"start": call.Text("from")}, goal, "versions")
 		},
 	},
 	{
@@ -93,7 +93,7 @@ var goalCommands = []Command{
 	},
 	{
 		Name:     "goals remove-day",
-		Summary:  "Remove the goal of one date alone, so that the regular goal applies again, and return the intake day.",
+		Summary:  "Remove the goal of one date alone, so that the regular goal applies again, and return the intake day. Needs no --yes.",
 		Args:     []Param{dateArg},
 		Examples: []string{"ziva-cli goals remove-day 2026-03-14"},
 		Uses:     []Use{{removeOneDayGoal, []string{"date"}}},

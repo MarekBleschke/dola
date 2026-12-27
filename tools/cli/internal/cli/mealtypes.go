@@ -15,7 +15,7 @@ var (
 	deleteMealType   = Operation{"delete-meal-type", "DELETE", "/meal-types/{id}"}
 )
 
-var mealTypeID = Param{Name: "id", Kind: Positive, Help: "The meal type's ID, from `ziva-cli meal-types list`"}
+var mealTypeID = Param{Name: "id", Kind: Positive, Help: "The meal type's ID, from meal-types list"}
 
 const reassignOption = "reassign-to"
 
@@ -30,10 +30,10 @@ var mealTypeCommands = []Command{
 		},
 	},
 	{
-		Name:     "meal-types add",
-		Summary:  "Add a meal type to the end of the list and return it with its ID.",
+		Name:     "meal-types create",
+		Summary:  "Create a meal type at the end of the list and return it with its ID.",
 		Options:  []Param{{Name: "name", Required: true, Help: "A name no other meal type has, ignoring case"}},
-		Examples: []string{`ziva-cli meal-types add --name "Second breakfast"`},
+		Examples: []string{`ziva-cli meal-types create --name "Second breakfast"`},
 		Uses:     []Use{{addMealType, []string{"name"}}},
 		Run: func(ctx context.Context, call *Call) (any, error) {
 			return call.Send(ctx, addMealType, nil, map[string]string{"name": call.Text("name")})
@@ -131,15 +131,13 @@ func readMealTypeDeletion(ctx context.Context, call *Call) (Deletion, error) {
 		}
 		reassign = map[string]any{"id": to.ID, "name": to.Name}
 	}
-	deletion := Deletion{Record: map[string]any{"type": "meal-type", "id": id, "name": mealType.Name}}
-	if mealType.MealCount == 0 {
-		return deletion, nil
-	}
-	if reassign == nil && !call.Has(dryRunOption) {
+	if mealType.MealCount > 0 && reassign == nil && !call.Has(dryRunOption) {
 		return Deletion{}, wrongUsage(call.command,
 			fmt.Sprintf("--%s is required: %d meals use this meal type; nothing was changed", reassignOption, mealType.MealCount),
 			fmt.Sprintf("Ask the owner which meal type from `ziva-cli meal-types list` the meals go to, then add --%s with its ID.", reassignOption))
 	}
-	deletion.Effects = map[string]any{"movedMeals": mealType.MealCount, "reassignTo": reassign}
-	return deletion, nil
+	return Deletion{
+		Record:  map[string]any{"type": "meal-type", "id": id, "name": mealType.Name},
+		Effects: map[string]any{"movedMeals": mealType.MealCount, "reassignTo": reassign},
+	}, nil
 }

@@ -53,8 +53,9 @@ After `outcome_unknown`, adding and copying have a `requestKey`: repeat the comm
 
 1. Read the period with `intake list`.
 2. Sort the days before you judge them:
-   - **Nothing recorded**: all totals are 0. Such a day still has a status, usually `below`. Treat it as unknown rather than as a day without food, unless the user says otherwise.
+   - **Nothing recorded**: all totals are 0 and `missingCalories` is false. Such a day still has a status, usually `below`. Treat it as unknown rather than as a day without food, unless the user says otherwise.
    - **Missing calories**: `missingCalories` is true, so the totals are lower than what was eaten. `below` may be wrong on such a day, while `above` still holds. Read it with `intake get`: the entries with `warnings` are the ones that add nothing.
+   - **Only calories known**: a calorie entry saved without protein, carbs or fat counts them as 0, and `missingCalories` stays false. When protein or fat is `below`, look for such entries with `intake get` before you call it low.
    - **Still open**: today's totals can still grow.
 3. Judge each other day by its `goalStatus`, which is what the app shows. Don't work out your own ranges. Calories and fat are `below`, `in` or `above`, protein is `below` or `in`, and carbs have no status. A day without a goal has no status.
 4. Report patterns, and say which days you left out or counted with a caveat.

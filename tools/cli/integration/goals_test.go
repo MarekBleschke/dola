@@ -2,6 +2,7 @@ package integration_test
 
 import (
 	"encoding/json"
+	"reflect"
 	"testing"
 
 	"github.com/MarekBleschke/dola/tools/cli/internal/testsupport"
@@ -9,12 +10,10 @@ import (
 
 type goalValues struct{ Calories, Protein, Carbs, Fat float64 }
 
-type goalVersions struct {
-	Versions []struct {
-		Start        string                `json:"start"`
-		SameEveryDay *goalValues           `json:"sameEveryDay"`
-		ByWeekday    map[string]goalValues `json:"byWeekday"`
-	} `json:"versions"`
+type goalVersions []struct {
+	Start        string                `json:"start"`
+	SameEveryDay *goalValues           `json:"sameEveryDay"`
+	ByWeekday    map[string]goalValues `json:"byWeekday"`
 }
 
 type goalDay struct {
@@ -34,7 +33,8 @@ func readDay(t *testing.T, ziva *testsupport.Ziva, date string) goalDay {
 func TestTheRegularGoalIsSetAndListed(t *testing.T) {
 	ziva := testsupport.StartZiva(t)
 
-	testsupport.RunJSON(t, ziva.BaseURL, `{"sameEveryDay":{"calories":2000,"protein":100,"carbs":200,"fat":60}}`, "goals", "set", "--from", "2026-12-01").Object(t)
+	testsupport.RunJSON(t, ziva.BaseURL, `{"sameEveryDay":{"calories":2000,"protein":100,"carbs":200,"fat":60}}`, "goals", "set", "--from", "2026-12-01").Decode(t, new(goalVersions))
+	var set goalVersions
 	week := `{"byWeekday":{`
 	for index, day := range []string{"monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"} {
 		if index > 0 {
@@ -42,12 +42,15 @@ func TestTheRegularGoalIsSetAndListed(t *testing.T) {
 		}
 		week += `"` + day + `":{"calories":2200,"protein":110,"carbs":220,"fat":70}`
 	}
-	testsupport.RunJSON(t, ziva.BaseURL, week+`}}`, "goals", "set", "--from", "2026-12-07").Object(t)
+	testsupport.RunJSON(t, ziva.BaseURL, week+`}}`, "goals", "set", "--from", "2026-12-07").Decode(t, &set)
 
 	var goals goalVersions
 	testsupport.Run(t, ziva.BaseURL, "goals", "list").Decode(t, &goals)
-	if len(goals.Versions) != 2 || goals.Versions[0].SameEveryDay == nil || goals.Versions[0].SameEveryDay.Calories != 2000 || goals.Versions[1].ByWeekday["friday"].Fat != 70 {
+	if len(goals) != 2 || goals[0].SameEveryDay == nil || goals[0].SameEveryDay.Calories != 2000 || goals[1].ByWeekday["friday"].Fat != 70 {
 		t.Errorf("goals = %+v", goals)
+	}
+	if !reflect.DeepEqual(set, goals) {
+		t.Errorf("goals set returned %+v, want every version as goals list has them: %+v", set, goals)
 	}
 
 	problem := testsupport.RunJSON(t, ziva.BaseURL, `{"sameEveryDay":{"calories":2000}}`, "goals", "set", "--from", "2026-12-01").Fails(t, 1, "validation_failed")

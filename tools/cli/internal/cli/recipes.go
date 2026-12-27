@@ -5,9 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"slices"
 	"strconv"
-	"strings"
 )
 
 var (
@@ -115,7 +113,7 @@ var recipeCommands = []Command{
 		Name:    "recipes edit",
 		Summary: "Change the given fields of a recipe, keep the others, and return the saved recipe.",
 		Args:    []Param{recipeID},
-		Options: []Param{{Name: "revision", Kind: Positive, Required: true, Help: "The revision you read; an older one than Ziva's is refused"}},
+		Options: []Param{revisionOption},
 		Input: "Only the fields to change. A given list replaces the whole list. null clears\n" +
 			"macroOverride and variantGroupId, [] clears a list.\n" + recipeInput,
 		Examples: []string{
@@ -126,7 +124,10 @@ var recipeCommands = []Command{
 			{getRecipe, []string{"id"}},
 			{saveRecipe, append([]string{"id", "revision"}, recipeBody...)},
 		},
-		Run: runRecipesEdit,
+		Run: runEdit(edit{
+			record: "recipe", get: getRecipe, save: saveRecipe,
+			fields: recipeFields, clearable: []string{"macroOverride"}, forSave: recipeForSave,
+		}),
 	},
 	{
 		Name:    "recipes delete",
@@ -187,65 +188,6 @@ func runRecipesDuplicate(ctx context.Context, call *Call) (any, error) {
 	return copied, err
 }
 
-func runRecipesEdit(ctx context.Context, call *Call) (any, error) {
-	changes, err := call.ReadObject()
-	if err != nil {
-		return nil, err
-	}
-	if len(changes) == 0 {
-		return nil, call.wrongInput("the changes are empty")
-	}
-	for field := range changes {
-		if !slices.Contains(recipeFields, field) {
-			return nil, call.wrongInput(fmt.Sprintf("a recipe has no field %q to edit; the fields are %s", field, strings.Join(recipeFields, ", ")))
-		}
-	}
-
-	id := map[string]string{"id": call.Text("id")}
-	current, err := call.Send(ctx, getRecipe, id, nil)
-	if err != nil {
-		return nil, err
-	}
-	var read struct{ Revision int64 }
-	if err := json.Unmarshal(current, &read); err != nil {
-		return nil, fmt.Errorf("reading the recipe's revision: %w", err)
-	}
-	if read.Revision != call.Number("revision") {
-		return nil, recipeConflict(call, read.Revision)
-	}
-	document, err := recipeForSave(current)
-	if err != nil {
-		return nil, fmt.Errorf("reading the recipe to edit: %w", err)
-	}
-	for field, value := range changes {
-		document[field] = value
-	}
-	// The API takes no null here: leaving the override out clears it.
-	if string(document["macroOverride"]) == "null" {
-		delete(document, "macroOverride")
-	}
-	document["revision"] = json.RawMessage(strconv.FormatInt(read.Revision, 10))
-	saved, err := call.Send(ctx, saveRecipe, id, document)
-	if isStatus(err, http.StatusConflict) {
-		return nil, recipeConflict(call, 0)
-	}
-	return saved, err
-}
-
-// recipeConflict refuses an edit of an old revision. current is 0 when the
-// recipe changed during the save, so that its revision isn't known.
-func recipeConflict(call *Call, current int64) *Error {
-	details := map[string]any{"id": call.Number("id"), "expectedRevision": call.Number("revision")}
-	if current > 0 {
-		details["currentRevision"] = current
-	}
-	return &Error{
-		Code: codeRevisionConflict, Status: http.StatusConflict, Details: details,
-		Message: fmt.Sprintf("recipe %d is no longer at revision %d; nothing was saved", call.Number("id"), call.Number("revision")),
-		Fix:     fmt.Sprintf("Read it again with `ziva-cli recipes get %d` and check that the change still fits before you save it with the new revision.", call.Number("id")),
-	}
-}
-
 // recipeUse is a plan with meals that use a recipe.
 type recipeUse struct {
 	PlanID    int64  `json:"planId"`
@@ -280,8 +222,8 @@ func readRecipeDeletion(ctx context.Context, call *Call) (Deletion, error) {
 // recipeForSave translates the read-only recipe document to the API's writable
 // fields, preserving order and the actual food reference on each ingredient.
 func recipeForSave(data json.RawMessage) (map[string]json.RawMessage, error) {
-	var current map[string]json.RawMessage
-	if err := json.Unmarshal(data, &current); err != nil {
+	document, err := pickFields(data, recipeFields)
+	if err != nil {
 		return nil, err
 	}
 	var reply struct {
@@ -321,12 +263,6 @@ func recipeForSave(data json.RawMessage) (map[string]json.RawMessage, error) {
 	encodedIngredients, err := json.Marshal(ingredients)
 	if err != nil {
 		return nil, err
-	}
-	document := make(map[string]json.RawMessage, len(recipeFields)+1)
-	for _, field := range recipeFields {
-		if value, ok := current[field]; ok {
-			document[field] = value
-		}
 	}
 	document["ingredients"] = encodedIngredients
 	if reply.VariantGroup != nil {

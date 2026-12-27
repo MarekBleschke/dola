@@ -32,6 +32,12 @@ Load the `designing-cli-apps` skill first. Then:
 
 An option must take a value in every command that has it, or in none, because options are read before the command is known.
 
+## Edit a whole document
+
+A command that edits a record with a revision uses `runEdit` in [`edit.go`](internal/cli/edit.go). It reads the changes from standard input, refuses unknown fields, sends back every field that wasn't named as Ziva holds it, and answers an old revision with `revision_conflict`. Give the command `revisionOption` and an `edit` with the record's read and save operations and its writable fields. `forSave` turns the document that Ziva returns into the one it takes: [`foods.go`](internal/cli/foods.go) picks the fields, and [`recipes.go`](internal/cli/recipes.go) also rebuilds the food links.
+
+Test that the fields left out stay, and that an old revision saves nothing.
+
 ## Delete a record
 
 A command that deletes a record or clears an intake day uses what [`delete.go`](internal/cli/delete.go) shares, so that they all behave the same:

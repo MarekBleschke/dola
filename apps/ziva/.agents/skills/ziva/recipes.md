@@ -1,0 +1,31 @@
+# Recipes
+
+## Find a recipe
+
+Use `recipes list` with a few words of the name. Each word must start a word of the recipe's name, in any order, ignoring case and diacritics: `plat ows` finds `Płatki owsiane`. The result has every match, also recipes with the same name. Without a match, try another part of the name or ask.
+
+Then read the recipe with `recipes get`. Its `revision` identifies the version you read, and an edit needs it.
+
+## Create a recipe
+
+1. **Prepare the draft**, or take the one an import skill prepared. Ingredient amounts cover the whole recipe, and rows keep their order. A row without a link or `uncounted` gets the food its name was last linked to, so set `"uncounted": true` on each row that should stay unlinked. `macroOverride` is for nutrition given by a source or the user: all four values, for one serving. [The examples](create-examples.md) show complete drafts.
+2. **Look for the same name** with `recipes list`, and keep the IDs it returns. If a recipe has the same name, ignoring case and surrounding spaces, ask whether to edit it or make another one, unless the user already asked for a separate recipe.
+3. **Save once** with `recipes create`.
+4. **Verify**: read the returned ID with `recipes get` and [compare it with the draft](#compare-a-saved-recipe-with-its-draft). Report any difference.
+
+After `outcome_unknown`, look the name up again and read each recipe whose ID is new since step 2. If exactly one matches the draft, it is the saved recipe: report it. Otherwise explain what you found, and ask before you create anything again.
+
+## Edit a recipe
+
+1. Read the recipe and keep its `revision`.
+2. Send only the fields to change with `recipes edit`. The others stay as they are. A given field replaces its whole value, so send all ingredient rows or tags, not only the new ones. A row keeps its food link only if you send `foodId`, from `food.id` of the row you read. Send `"uncounted": true` for a row without a food.
+3. Read the recipe again and compare the changed fields.
+
+## Compare a saved recipe with its draft
+
+Compare the serving count, ingredient amounts and order, food links, macro override and description. These differences are normal:
+
+- Ziva trims the recipe name and the ingredient names and units. The description keeps its whitespace.
+- Ziva trims tags, drops empty ones and keeps the first of those that differ only in case.
+- A draft's `variantGroupId` comes back as `variantGroup.id`, and `null` as `variantGroup: null`.
+- A draft's `foodId` comes back as `food.id`, and an unlinked row has `food: null`.

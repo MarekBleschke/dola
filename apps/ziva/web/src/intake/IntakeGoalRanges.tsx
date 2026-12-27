@@ -2,6 +2,7 @@ import { Button, EditableValue, List, Message, Row, type NumberFormat, type Type
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { problemMessage } from "../api/client";
 import type { components } from "../api/schema";
+import { readNumber } from "../numbers";
 import { useOfflineStatus } from "../offline/offline";
 import { useReloadHold } from "../useReloadHold";
 import { fetchGoalTolerances, goalTolerancesKey, setGoalTolerances, type Tolerances } from "./dailyGoal";
@@ -15,14 +16,7 @@ const rows = [
   { key: "fatGrams", name: "Fat ±", label: "Fat tolerance", unit: "g" },
 ] as const;
 
-const format: NumberFormat = {
-  read: (text) => {
-    if (text.trim() === "") return null;
-    const value = Number(text.replace(",", "."));
-    return Number.isFinite(value) ? value : undefined;
-  },
-  show: String,
-};
+const format: NumberFormat = { read: readNumber, show: String };
 
 const check = (value: TypedNumber) => typeof value === "number" && value >= 0 ? undefined : "Enter 0 or more.";
 

@@ -1,5 +1,5 @@
 import type { components } from "../api/schema";
-import { formatAmount } from "../numbers";
+import { formatAmount, readNumber } from "../numbers";
 import type { Food } from "../foods/foodForm";
 import type { CatalogProduct } from "../foods/foods";
 
@@ -23,13 +23,6 @@ export function copyOfProduct(product: CatalogProduct): FoodCopy {
   return { basis: product.basis, per100: product.macros, portions: product.portions };
 }
 
-// One plain number of 0 or more, with a decimal point or a decimal comma.
-export function parseAmount(text: string): number | undefined {
-  const normal = text.trim().replace(",", ".");
-  if (!/^(\d+\.?\d*|\.\d+)$/.test(normal)) return undefined;
-  return Number(normal);
-}
-
 // A food is eaten in its basis unit or in one of its portions.
 export function unitChoices(copy: FoodCopy) {
   return [
@@ -49,7 +42,7 @@ export function foodEntryMacros(copy: FoodCopy, amount: number, unit: string): M
 
 // The request a form makes, or the amount it needs first.
 export function toFoodAmountRequest(form: FoodAmountForm): { body: Required<FoodAmountRequest> } | { problems: Record<string, string> } {
-  const amount = parseAmount(form.amount);
-  if (amount === undefined || amount <= 0) return { problems: { amount: "Enter an amount above 0." } };
+  const amount = readNumber(form.amount);
+  if (amount == null || amount <= 0) return { problems: { amount: "Enter an amount above 0." } };
   return { body: { amount, unit: form.unit } };
 }

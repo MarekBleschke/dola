@@ -1,17 +1,8 @@
 import { NumberField, type NumberFieldProps, type NumberFormat } from "@marekbleschke/ui";
+import { readNumber } from "../numbers";
 
 const decimal = new Intl.NumberFormat("en-US", { maximumSignificantDigits: 21 });
-const format: NumberFormat = {
-  read(text) {
-    const trimmed = text.trim();
-    if (!trimmed) return null;
-    // Allow grouped thousands and scientific notation without rounding the draft.
-    if (!/^[+-]?(?:\d+(?:\.\d*)?|\d{1,3}(?:,\d{3})+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(trimmed)) return undefined;
-    const value = Number(trimmed.replaceAll(",", ""));
-    return Number.isFinite(value) ? value : undefined;
-  },
-  show: (value) => decimal.format(value),
-};
+const format: NumberFormat = { read: readNumber, show: (value) => decimal.format(value) };
 
 type DraftNumberFieldProps = Omit<NumberFieldProps, "format" | "value" | "onChange" | "typed" | "onTyped"> & {
   value: string;

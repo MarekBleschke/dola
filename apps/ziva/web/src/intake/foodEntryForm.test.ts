@@ -1,24 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { copyOfFood, foodEntryMacros, parseAmount, toFoodAmountRequest, unitChoices, type FoodCopy } from "./foodEntryForm";
+import { copyOfFood, foodEntryMacros, toFoodAmountRequest, unitChoices, type FoodCopy } from "./foodEntryForm";
 
 const oats: FoodCopy = {
   basis: "g",
   per100: { calories: 380, protein: 13, carbs: 60, fat: 7 },
   portions: [{ name: "łyżka", amount: 10 }, { name: "szklanka", amount: 90 }],
 };
-
-describe("parseAmount", () => {
-  it("reads decimal points and decimal commas", () => {
-    expect(parseAmount("50")).toBe(50);
-    expect(parseAmount(" 1,5 ")).toBe(1.5);
-    expect(parseAmount("0.25")).toBe(0.25);
-    expect(parseAmount(",5")).toBe(0.5);
-  });
-
-  it("refuses what isn't one plain number", () => {
-    for (const text of ["", " ", "abc", "1,5,0", "1.5.0", "1e3", "-2", "2 g", "1,000.5"]) expect(parseAmount(text)).toBeUndefined();
-  });
-});
 
 describe("unitChoices", () => {
   it("offers the basis unit, then each portion with its amount", () => {
@@ -47,10 +34,11 @@ describe("foodEntryMacros", () => {
 describe("toFoodAmountRequest", () => {
   it("sends the amount as a number with its unit", () => {
     expect(toFoodAmountRequest({ amount: "1,5", unit: "szklanka" })).toEqual({ body: { amount: 1.5, unit: "szklanka" } });
+    expect(toFoodAmountRequest({ amount: "1,200", unit: "g" })).toEqual({ body: { amount: 1200, unit: "g" } });
   });
 
   it("asks for an amount above 0 first", () => {
-    for (const amount of ["", "0", "x"]) expect(toFoodAmountRequest({ amount, unit: "g" })).toEqual({ problems: { amount: "Enter an amount above 0." } });
+    for (const amount of ["", "0", "-2", "x", "1,2,3"]) expect(toFoodAmountRequest({ amount, unit: "g" })).toEqual({ problems: { amount: "Enter an amount above 0." } });
   });
 });
 

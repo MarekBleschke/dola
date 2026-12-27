@@ -8,6 +8,7 @@ import { currentPlanViewKey } from "../plans/currentPlan";
 import { deleteFood, deletionImpact, fetchFood, foodsKey, saveFood } from "./foods";
 import { plansKey, planViewsKey } from "../plans/planData";
 import { recipesKey } from "../recipes/recipeList";
+import { readNumber } from "../numbers";
 import { useReloadHold } from "../useReloadHold";
 import { useRequestKey } from "../useRequestKey";
 import { useOfflineStatus } from "../offline/offline";
@@ -18,17 +19,7 @@ const macroLabels = { calories: "Calories", protein: "Protein", carbs: "Carbs", 
 const basisOptions = [{ value: "g", label: "per 100 g" }, { value: "ml", label: "per 100 ml" }] satisfies { value: Basis; label: string }[];
 
 const editorNumbers = new Intl.NumberFormat("en", { maximumSignificantDigits: 21, useGrouping: "always" });
-const foodNumberFormat: NumberFormat = {
-  read: (text) => {
-    const trimmed = text.trim();
-    if (!trimmed) return null;
-    // The comma groups thousands. A period is the decimal separator.
-    if (!/^[+-]?(?:(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(trimmed)) return undefined;
-    const value = Number(trimmed.replaceAll(",", ""));
-    return Number.isFinite(value) ? value : undefined;
-  },
-  show: (value) => editorNumbers.format(value),
-};
+const foodNumberFormat: NumberFormat = { read: readNumber, show: (value) => editorNumbers.format(value) };
 
 // A new food starts from seed (a scanned barcode, say), and note says why.
 // onSaved gets the food as saved, before the sheet closes.

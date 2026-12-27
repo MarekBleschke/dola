@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { Button, CloseIcon, IconButton, Message, Row, SortableRow, TextField, TickCircle, type RowProps } from "@marekbleschke/ui";
 import { useReloadHold } from "../useReloadHold";
 import type { GroceryItem } from "./groceryViews";
-import { formatAmount } from "../numbers";
+import { formatAmount, readNumber } from "../numbers";
 import type { GroceryItemEdit } from "./groceryLists";
 
 export type GroceryField = "name" | "amount";
@@ -136,11 +136,11 @@ function RowEditor({ item, typed, nameInput, amountInput, onClose, onSave, onRem
   const closed = useRef(false);
   const editor = useRef<HTMLDivElement>(null);
   const outsidePress = useRef(false);
-  const parsed = Number(amount.trim().replace(",", "."));
+  const parsed = readNumber(amount);
   function validation() {
     if (!name.trim()) return "Use a name for this item.";
-    if (!typed && amount.trim() && (!Number.isFinite(parsed) || parsed <= 0)) return "Use an amount greater than zero.";
-    if (!typed && !amount.trim() && item.shares.length) return "Recipe items need an amount.";
+    if (!typed && parsed !== null && (parsed === undefined || parsed <= 0)) return "Use an amount greater than zero.";
+    if (!typed && parsed === null && item.shares.length) return "Recipe items need an amount.";
   }
   const pointerDown = useEffectEvent((event: globalThis.PointerEvent) => {
     if (event.button !== 0 || !(event.target instanceof Node) || editor.current?.contains(event.target)) return;
@@ -185,7 +185,7 @@ function RowEditor({ item, typed, nameInput, amountInput, onClose, onSave, onRem
     try {
       await onSave(typed ? { name: name.trim() } : {
         name: name.trim(),
-        amount: amount === initialAmount ? item.amount : amount.trim() ? parsed : undefined,
+        amount: amount === initialAmount ? item.amount : parsed ?? undefined,
         unit: unit.trim() || undefined,
       });
       onClose();

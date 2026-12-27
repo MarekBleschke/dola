@@ -40,6 +40,21 @@ describe("daily goal form", () => {
       .toEqual({ body: { calories: 2000, protein: 150, carbs: 200.5, fat: 60 } });
   });
 
+  it("reads grouped thousands and decimal commas, and refuses what it can't read", () => {
+    expect(toGoalRequest({ calories: "1,200", protein: "13,5", carbs: "0,125", fat: "60" }))
+      .toEqual({ body: { calories: 1200, protein: 13.5, carbs: 0.125, fat: 60 } });
+    expect(toGoalRequest({ calories: "1,2,3", protein: "150", carbs: "200", fat: "x" }))
+      .toEqual({ problems: { calories: "Enter a number.", fat: "Enter a number." } });
+  });
+
+  it("fills carbs from values with commas, and waits while one can't be read", () => {
+    const form = { ...emptyGoalForm(), protein: "150", fat: "50" };
+    expect(changeGoalForm(form, "calories", "2,000").carbs).toBe("238");
+    expect(changeGoalForm(form, "calories", "2,0,0").carbs).toBe("");
+    expect(macroMismatch({ calories: "2,000", protein: "150", carbs: "150", fat: "50" })).toEqual({ macroCalories: 1650, difference: -350 });
+    expect(macroMismatch({ calories: "2,0,0", protein: "150", carbs: "150", fat: "50" })).toBeUndefined();
+  });
+
   it("starts from a goal, or blank", () => {
     expect(toGoalForm(goal)).toEqual(goalText);
     expect(toGoalForm(undefined)).toEqual(emptyGoalForm());

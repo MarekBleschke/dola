@@ -3,8 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useState, type ReactNode, type SubmitEvent } from "react";
 import { problemMessage } from "../api/client";
 import type { components } from "../api/schema";
-import { formatMacro } from "../numbers";
-import { parseAmount } from "./foodEntryForm";
+import { formatMacro, readNumber } from "../numbers";
 import { type IntakeDay } from "./intakeData";
 import { macroLine } from "./intakeEntryForm";
 import { recipeEntryMacros, toServingsRequest } from "./recipeEntryForm";
@@ -51,8 +50,8 @@ export function RecipeEntryForm({ name, perServing, initial, submitLabel, offlin
     event.preventDefault();
     if (!offline && !save.isPending) save.mutate(servings);
   }
-  const count = parseAmount(servings);
-  const macros = count !== undefined && count > 0 ? recipeEntryMacros(perServing, count) : undefined;
+  const count = readNumber(servings);
+  const macros = count != null && count > 0 ? recipeEntryMacros(perServing, count) : undefined;
   return <form noValidate className="space-y-4" onSubmit={submit}>
     <div>
       <p className="text-lg font-semibold">{name}</p>

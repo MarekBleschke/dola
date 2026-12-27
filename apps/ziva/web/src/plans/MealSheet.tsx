@@ -22,8 +22,8 @@ const servingsFormat: NumberFormat = {
   show: String,
 };
 
-export function MealSheet({ meal, days, dayKey, recipes, types, disabled, problem, onClose, onSave, onCopy, onRemove }: {
-  meal: MealRow; days: DayRow[]; dayKey: number; recipes: RecipeSummary[]; types: MealType[]; disabled: boolean; problem?: string | null;
+export function MealSheet({ meal, days, dayId, recipes, types, disabled, problem, onClose, onSave, onCopy, onRemove }: {
+  meal: MealRow; days: DayRow[]; dayId: number; recipes: RecipeSummary[]; types: MealType[]; disabled: boolean; problem?: string | null;
   onClose: () => void; onSave: (meal: MealRow) => Promise<boolean>; onCopy: (meal: MealRow, targets: ReadonlySet<number>) => Promise<boolean>; onRemove?: () => Promise<boolean>;
 }) {
   // The draft and copy targets remain in memory until this sheet closes.
@@ -81,10 +81,10 @@ export function MealSheet({ meal, days, dayKey, recipes, types, disabled, proble
       {onRemove && <fieldset className="grid gap-1">
         <legend className="text-ui-label font-semibold">Copy to</legend>
         <p className="text-ui-small text-ui-muted">Adds this meal to each selected day.</p>
-        {days.filter(day => day.key !== dayKey).map(day => <Checkbox key={day.key} label={day.label} checked={targets.has(day.key)}
+        {days.filter(day => day.id !== dayId).map(day => <Checkbox key={day.id} label={day.label} checked={targets.has(day.id)}
           onChange={checked => {
             const next = new Set(targets);
-            if (checked) next.add(day.key); else next.delete(day.key);
+            if (checked) next.add(day.id); else next.delete(day.id);
             setTargets(next);
           }} />)}
         <div><Button disabled={!valid || !targets.size} onClick={() => void finish(() => onCopy(edited, targets))}>Copy meal</Button></div>

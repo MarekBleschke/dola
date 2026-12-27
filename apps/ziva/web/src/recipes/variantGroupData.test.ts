@@ -188,9 +188,9 @@ test.each([
 });
 
 test("a meal switched to a variant keeps its meal type and servings", () => {
-  const meal = { key: 1, mealTypeId: 3, recipeId: banana.id, servings: 1.5 };
+  const meal = { id: 1, mealTypeId: 3, recipeId: banana.id, servings: 1.5 };
 
-  expect(switchVariant(meal, apple.id)).toEqual({ key: 1, mealTypeId: 3, recipeId: apple.id, servings: 1.5 });
+  expect(switchVariant(meal, apple.id)).toEqual({ id: 1, mealTypeId: 3, recipeId: apple.id, servings: 1.5 });
 });
 
 const rowNames = (rows: ReturnType<typeof libraryRows>) =>

@@ -1,21 +1,18 @@
 import { formatServings } from "../numbers";
 import type { Plan } from "./planData";
+import { newRowId } from "./rowIds";
 
 export type Meal = Plan["days"][number]["meals"][number];
 
-// A meal has no id of its own, and sorting moves it: its key is what keeps what's
-// typed into a row on that row.
-export type MealRow = Meal & { key: number };
-
-let lastRowKey = 0;
+// A meal's row is known by the meal's ID, because sorting moves it.
+export type MealRow = Meal & { id: number };
 
 export function newMealRow(meal: Meal): MealRow {
-  lastRowKey += 1;
-  return { ...meal, key: lastRowKey };
+  return { ...meal, id: meal.id ?? newRowId() };
 }
 
-export function toMeal({ mealTypeId, recipeId, placeholderName, servings }: MealRow): Meal {
-  return { mealTypeId, recipeId, placeholderName, servings };
+export function copyOfMeal(meal: MealRow): MealRow {
+  return { ...meal, id: newRowId() };
 }
 
 // The type "Add meal" starts from: the first the day doesn't have yet, or the first

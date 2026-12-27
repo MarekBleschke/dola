@@ -108,20 +108,14 @@ func (f *Foods) Get(ctx context.Context, id domain.FoodID) (domain.Food, error) 
 // Create checks draft and stores it as a new food. Repeated under the same key,
 // it returns the food made the first time.
 func (f *Foods) Create(ctx context.Context, key requestkeys.Key, draft domain.Food) (domain.Food, error) {
-	return requestkeys.Do(ctx, f.keys, key, requestkeys.Change[domain.Food]{
-		Operation: "create-food",
-		Content:   draft,
-		Make: func(ctx context.Context) (domain.Food, []int64, error) {
-			food, err := f.create(ctx, draft)
-			return food, []int64{int64(food.ID)}, err
+	return requestkeys.DoCreate(ctx, f.keys, key, requestkeys.Create[domain.Food]{
+		Operation: "create-food", Content: draft,
+		Make: func(ctx context.Context) (domain.Food, error) { return f.create(ctx, draft) },
+		ID:   func(food domain.Food) int64 { return int64(food.ID) },
+		Read: func(ctx context.Context, id int64) (domain.Food, error) {
+			return f.store.Food(ctx, domain.FoodID(id))
 		},
-		Read: func(ctx context.Context, made []int64) (domain.Food, error) {
-			food, err := f.store.Food(ctx, domain.FoodID(made[0]))
-			if errors.Is(err, ErrFoodNotFound) {
-				return domain.Food{}, requestkeys.ErrResultDeleted
-			}
-			return food, err
-		},
+		NotFound: ErrFoodNotFound,
 	})
 }
 

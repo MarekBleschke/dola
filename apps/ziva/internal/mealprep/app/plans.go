@@ -168,20 +168,11 @@ func (p *Plans) Create(ctx context.Context, key requestkeys.Key, name string) (P
 // createOnce runs create, which makes one plan, unless operation already made it
 // from the same content under key.
 func (p *Plans) createOnce(ctx context.Context, key requestkeys.Key, operation string, content any, create func(context.Context) (Plan, error)) (Plan, error) {
-	return requestkeys.Do(ctx, p.keys, key, requestkeys.Change[Plan]{
-		Operation: operation,
-		Content:   content,
-		Make: func(ctx context.Context) (Plan, []int64, error) {
-			plan, err := create(ctx)
-			return plan, []int64{plan.ID}, err
-		},
-		Read: func(ctx context.Context, made []int64) (Plan, error) {
-			plan, err := p.Get(ctx, made[0])
-			if errors.Is(err, ErrPlanNotFound) {
-				return Plan{}, requestkeys.ErrResultDeleted
-			}
-			return plan, err
-		},
+	return requestkeys.DoCreate(ctx, p.keys, key, requestkeys.Create[Plan]{
+		Operation: operation, Content: content, Make: create,
+		ID:       func(plan Plan) int64 { return plan.ID },
+		Read:     p.Get,
+		NotFound: ErrPlanNotFound,
 	})
 }
 

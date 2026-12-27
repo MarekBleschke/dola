@@ -227,20 +227,13 @@ func (r *Recipes) Create(ctx context.Context, key requestkeys.Key, draft RecipeD
 // createOnce runs create, which makes one recipe, unless operation already made
 // it from the same content under key.
 func (r *Recipes) createOnce(ctx context.Context, key requestkeys.Key, operation string, content any, create func(context.Context) (RecipeDocument, error)) (RecipeDocument, error) {
-	return requestkeys.Do(ctx, r.keys, key, requestkeys.Change[RecipeDocument]{
-		Operation: operation,
-		Content:   content,
-		Make: func(ctx context.Context) (RecipeDocument, []int64, error) {
-			document, err := create(ctx)
-			return document, []int64{int64(document.ID)}, err
+	return requestkeys.DoCreate(ctx, r.keys, key, requestkeys.Create[RecipeDocument]{
+		Operation: operation, Content: content, Make: create,
+		ID: func(document RecipeDocument) int64 { return int64(document.ID) },
+		Read: func(ctx context.Context, id int64) (RecipeDocument, error) {
+			return r.store.Recipe(ctx, domain.RecipeID(id))
 		},
-		Read: func(ctx context.Context, made []int64) (RecipeDocument, error) {
-			document, err := r.store.Recipe(ctx, domain.RecipeID(made[0]))
-			if errors.Is(err, ErrRecipeNotFound) {
-				return RecipeDocument{}, requestkeys.ErrResultDeleted
-			}
-			return document, err
-		},
+		NotFound: ErrRecipeNotFound,
 	})
 }
 

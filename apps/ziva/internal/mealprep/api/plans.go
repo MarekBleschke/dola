@@ -24,8 +24,8 @@ type planRow struct {
 }
 
 // planDocument is read and written whole, so a document read can be sent back
-// with its changes. id and current are ignored on the way in: the path names the
-// plan, and the current plan has its own endpoint.
+// with its changes. id, current and addedId are ignored on the way in: the path
+// names the plan, and the current plan has its own endpoint.
 type planDocument struct {
 	ID        int64             `json:"id" readOnly:"true"`
 	Revision  int64             `json:"revision"`
@@ -33,6 +33,7 @@ type planDocument struct {
 	Current   bool              `json:"current" readOnly:"true"`
 	Days      []planDay         `json:"days" nullable:"false"`
 	CookOrder []domain.RecipeID `json:"cookOrder" nullable:"false"`
+	AddedID   int64             `json:"addedId,omitempty" readOnly:"true" doc:"The ID of the day or meal just added, only in the answer to adding one"`
 }
 
 // planDay and planMeal have an ID in every answer. It is optional because a new
@@ -223,9 +224,12 @@ func planError(err error) error {
 		return refused
 	}
 	var invalid *app.InvalidPlanError
+	var missing *app.PlanPartNotFoundError
 	switch {
 	case errors.Is(err, app.ErrPlanNotFound):
 		return huma.Error404NotFound("this plan doesn't exist")
+	case errors.As(err, &missing):
+		return huma.Error404NotFound(missing.Error())
 	case errors.Is(err, app.ErrStalePlan):
 		return huma.Error409Conflict("this plan changed since it was read")
 	case errors.As(err, &invalid):

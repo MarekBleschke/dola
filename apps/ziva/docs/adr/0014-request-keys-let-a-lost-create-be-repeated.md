@@ -2,7 +2,7 @@
 
 When the connection drops during a save, the client can't know whether Ziva saved. Repeating an edit is harmless, because its revision is old by then. Repeating a create makes a second record. So an operation that makes something new accepts a request key: a text the client makes up for one change and sends in the `Request-Key` header. The key is stored in the same transaction as the change, with the operation, a fingerprint of the content and the IDs of what was made.
 
-- **The same key and content** changes nothing and returns the record as it is now. If it has been deleted since, the answer is 410 and nothing is created.
+- **The same key and content** changes nothing and returns the record as it is now. If it has been deleted since, the answer is 410 and nothing is created. For a day or meal added to a plan, that means the day or meal: while the plan has it, wherever it moved, the answer is the plan as it is now.
 - **The same key with other content, or for another operation**, is refused with 409.
 - **A change that fails** leaves no key, as its transaction is rolled back.
 - **Keys last 30 days.** The next request with a key deletes the expired ones.

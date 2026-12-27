@@ -32,7 +32,7 @@ var nouns = []Noun{
 var commands []Command
 
 func init() {
-	commands = slices.Concat(recipeCommands, planCommands, foodCommands, groceryCommands, bookCommands, variantGroupCommands,
+	commands = slices.Concat(recipeCommands, planCommands, planChangeCommands, foodCommands, groceryCommands, bookCommands, variantGroupCommands,
 		mealTypeCommands, intakeCommands, intakeEntryCommands, goalCommands, []Command{versionCommand})
 }
 

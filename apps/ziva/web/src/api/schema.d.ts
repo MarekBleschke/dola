@@ -820,6 +820,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/plans/{id}/days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a day to a plan, with its meals
+         * @description Needs no revision: the change applies to the plan as it is now. It raises the revision, so a whole save of an older one is refused. To duplicate a day, send its label and meals.
+         */
+        post: operations["add-plan-day"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{id}/days/{dayId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a day from a plan, with its meals
+         * @description Needs no revision: the change applies to the plan as it is now. It raises the revision, so a whole save of an older one is refused.
+         */
+        delete: operations["remove-plan-day"];
+        options?: never;
+        head?: never;
+        /**
+         * Give a day of a plan another label
+         * @description Needs no revision: the change applies to the plan as it is now. It raises the revision, so a whole save of an older one is refused.
+         */
+        patch: operations["rename-plan-day"];
+        trace?: never;
+    };
+    "/plans/{id}/days/{dayId}/meals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a meal to a day of a plan, after those of its meal type
+         * @description Needs no revision: the change applies to the plan as it is now. It raises the revision, so a whole save of an older one is refused.
+         */
+        post: operations["add-plan-meal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{id}/days/{dayId}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a day of a plan, with its meals
+         * @description Needs no revision: the change applies to the plan as it is now. It raises the revision, so a whole save of an older one is refused.
+         */
+        post: operations["move-plan-day"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/plans/{id}/duplicate": {
         parameters: {
             query?: never;
@@ -835,6 +919,30 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/plans/{id}/meals/{mealId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a meal from a plan
+         * @description Needs no revision: the change applies to the plan as it is now. It raises the revision, so a whole save of an older one is refused.
+         */
+        delete: operations["remove-plan-meal"];
+        options?: never;
+        head?: never;
+        /**
+         * Change the given fields of a meal, or move it to another meal type or day of its plan
+         * @description Needs no revision: the change applies to the plan as it is now. It raises the revision, so a whole save of an older one is refused.
+         */
+        patch: operations["change-plan-meal"];
         trace?: never;
     };
     "/plans/{id}/view": {
@@ -1259,6 +1367,18 @@ export interface components {
         DailyGoals: {
             /** @description Earliest start first. A day uses the latest version starting on or before it */
             versions: components["schemas"]["DailyGoalVersion"][];
+        };
+        DayPlace: {
+            /**
+             * Format: int64
+             * @description The ID of the day it goes after, with the place after
+             */
+            after?: number;
+            /**
+             * @description Where the day goes: before all days, after them all, or right after the day named by after
+             * @enum {string}
+             */
+            place: "top" | "bottom" | "after";
         };
         DaySummary: {
             /**
@@ -2047,6 +2167,34 @@ export interface components {
             /** @description The food's basis unit (g or ml) or the name of one of its portions */
             unit?: string;
         };
+        NewPlanDay: {
+            /**
+             * Format: int64
+             * @description The ID of the day it goes after, with the place after
+             */
+            after?: number;
+            label: string;
+            /** @description The day's meals. Default: none */
+            meals?: components["schemas"]["NewPlanMeal"][];
+            /**
+             * @description Where the day goes: before all days, after them all, or right after the day named by after. Default: bottom
+             * @enum {string}
+             */
+            place?: "top" | "bottom" | "after";
+        };
+        NewPlanMeal: {
+            /** Format: int64 */
+            mealTypeId: number;
+            /** @description What a meal without a recipe is called */
+            placeholderName?: string;
+            /**
+             * Format: int64
+             * @description Null for a placeholder
+             */
+            recipeId: number | null;
+            /** Format: double */
+            servings: number;
+        };
         NewRecentEntry: {
             /**
              * Format: int64
@@ -2118,6 +2266,11 @@ export interface components {
             planId?: number;
         };
         PlanDocument: {
+            /**
+             * Format: int64
+             * @description The ID of the day or meal just added, only in the answer to adding one
+             */
+            readonly addedId?: number;
             cookOrder: number[];
             readonly current: boolean;
             days: components["schemas"]["PlanDay"][];
@@ -2140,6 +2293,24 @@ export interface components {
             recipeId: number | null;
             /** Format: double */
             servings: number;
+        };
+        PlanMealChange: {
+            /**
+             * Format: int64
+             * @description The day of the plan to move the meal to
+             */
+            dayId?: number;
+            /** Format: int64 */
+            mealTypeId?: number;
+            /** @description Also takes the place of a recipe */
+            placeholderName?: string;
+            /**
+             * Format: int64
+             * @description Also takes the place of a placeholder
+             */
+            recipeId?: number;
+            /** Format: double */
+            servings?: number;
         };
         PlanRow: {
             current: boolean;
@@ -2362,6 +2533,9 @@ export interface components {
             /** @description Makes the rename safe to repeat: a rename with a key already applied to this grocery list leaves it as it is. */
             key?: string;
             name: string;
+        };
+        "Rename-plan-dayRequest": {
+            label: string;
         };
         "Set-grocery-checksRequest": {
             checks: components["schemas"]["GroceryCheck"][] | null;
@@ -5479,6 +5653,313 @@ export interface operations {
             };
         };
     };
+    "add-plan-day": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A unique text the client makes up for this one change, such as a UUID. Repeating the request with the same key and content within 30 days changes nothing and returns what it made as it is now, so a request whose answer was lost can be sent again. Without a key, every request makes the change */
+                "Request-Key"?: string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPlanDay"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanDocument"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Gone */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "remove-plan-day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                dayId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanDocument"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "rename-plan-day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                dayId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Rename-plan-dayRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanDocument"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "add-plan-meal": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A unique text the client makes up for this one change, such as a UUID. Repeating the request with the same key and content within 30 days changes nothing and returns what it made as it is now, so a request whose answer was lost can be sent again. Without a key, every request makes the change */
+                "Request-Key"?: string;
+            };
+            path: {
+                id: number;
+                dayId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPlanMeal"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanDocument"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Gone */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "move-plan-day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                dayId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DayPlace"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanDocument"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "duplicate-plan": {
         parameters: {
             query?: never;
@@ -5526,6 +6007,110 @@ export interface operations {
             };
             /** @description Gone */
             410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "remove-plan-meal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                mealId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanDocument"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "change-plan-meal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                mealId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanMealChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanDocument"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

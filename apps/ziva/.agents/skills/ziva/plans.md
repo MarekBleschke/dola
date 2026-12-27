@@ -17,7 +17,31 @@ A plan is a sequence of days, each with meals in meal-type order. A meal is a re
 5. **Check the macros and warnings.** Compare `plans view --only summary` with the goals, day by day. A meal with `macros: null`, or a placeholder, makes its day's total incomplete, so say so. Then read `plans view --only warnings`. A warning's `location` counts days and meals from 0, in the order of `plans get`. Tell the owner what is off or warned about, and ask before you change the plan to fix it.
 6. **Make it current** with `plans set-current` only when the owner asks. `plans clear-current` leaves none current.
 
-## Edit a plan
+## Change a plan
+
+Use the smallest change that does what was asked:
+
+- **One day or meal: a small command.** To swap a dish, change its servings, or add, move or remove one meal or day, use the commands in the next section. They need no revision and leave everything else as it is, also what the owner is changing in the app at the same time.
+- **Several days or meals, or the cook order: one `plans edit`.** It is saved as a whole or not at all. A row of small commands could stop halfway.
+
+### One day or meal
+
+Read the IDs of days and meals with `plans get`, and the meal types with `meal-types list`. Each command returns the whole plan as it became, except `remove-day`.
+
+- `plans edit-meal` changes only what you name: the recipe, the servings, the meal type or the day. A recipe takes the place of a placeholder, and `--placeholder` that of a recipe. The meal keeps its ID, so move one this way rather than removing and adding it.
+- `plans add-meal` adds a meal to a day. Ziva puts it in meal-type order. `addedId` in the result is its ID.
+- `plans add-day` adds a day with its meals in one go, at the end unless you say where. `addedId` is the day's ID. To copy a day, send its label and meals without their IDs.
+- `plans rename-day` and `plans move-day` leave the day's meals alone.
+- `plans remove-meal` needs no confirmation when the user asked for it.
+- `plans remove-day` takes the day's meals with it. With meals on it, it needs `--yes`: run it with `--dry-run`, tell the owner the day's label and how many meals go, and ask first.
+
+A recipe that no meal uses any more leaves the cook order. One that is new to the plan comes after those in the cook order, until you set the order with `plans edit`.
+
+`not_found` names the day or meal that the plan doesn't have. Someone may have removed it since you read the plan: read it again, and tell the user what is there now.
+
+A small change raises the plan's revision, so read the plan again before a `plans edit` that follows it.
+
+### Several days, or the cook order
 
 `plans edit` changes only the fields you name, among `name`, `days` and `cookOrder`, and needs the `revision` you read. `plans rename` changes the name alone, without a revision. Give an edit the plan's ID rather than `current`: the revision belongs to the plan you read, and another may be current by now.
 

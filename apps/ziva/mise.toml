@@ -88,6 +88,15 @@ run = "npm --prefix web test"
 description = "Run go vet and the Go tests"
 run = ["go vet ./...", "go test ./..."]
 
+[tasks."test:cli"]
+description = "Run go vet and the tests of ziva-cli, against the server built from this checkout"
+# -count=1: Go would reuse old results, as it doesn't see changes outside the CLI's module.
+run = "cd ../../tools/cli && go vet ./... && go test -count=1 ./..."
+
+[tasks."check:cli"]
+description = "Fail if the API has something that ziva-cli neither supports nor leaves out with a reason (part of test:cli)"
+run = "cd ../../tools/cli && go test -count=1 ./internal/apisync"
+
 [tasks."test:e2e"]
 description = "Run Playwright against a real ziva binary with a throwaway database"
 depends = ["build"]
@@ -144,11 +153,11 @@ run = "tools/catalog/install.sh"
 
 [tasks.check]
 description = "Run every quality gate"
-depends = ["check:types", "check:lint", "test:web", "test:go", "test:catalog", "check:openapi"]
+depends = ["check:types", "check:lint", "test:web", "test:go", "test:cli", "test:catalog", "check:openapi"]
 
 [tasks."check:quick"]
-description = "Lint and type-check only: what GitHub runs on a pull request"
-depends = ["check:types", "check:lint"]
+description = "Lint, type-check and compare ziva-cli with the API: what GitHub runs on a pull request"
+depends = ["check:types", "check:lint", "check:cli"]
 
 [tasks."check:all"]
 description = "Run every test, one suite after another; must pass before a pull request (requires Docker)"

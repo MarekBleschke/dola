@@ -60,7 +60,7 @@ func NewServer(frontend fs.FS, db *sql.DB, catalog *mealprepcatalog.Catalog, com
 	mealprepapi.RegisterVariantGroups(server.API, mealprepapp.NewVariantGroups(mealprepstore.NewVariantGroups(db), compare))
 	mealprepapi.RegisterRecipeBooks(server.API, mealprepapp.NewRecipeBooks(mealprepstore.NewRecipeBooks(db), compare))
 	intakeGoals := intakestore.NewGoals(db)
-	intakeDays := intakeapp.NewDays(intakestore.NewMealTypes(db), intakestore.NewEntries(db), intakeGoals, intakestore.NewFoods(db), intakeFoods{foods, transactions}, intakeRecipes{recipes})
+	intakeDays := intakeapp.NewDays(intakestore.NewMealTypes(db), intakestore.NewEntries(db), intakeGoals, intakestore.NewFoods(db), intakeFoods{foods, transactions}, intakeRecipes{recipes}, keys)
 	intakeapi.Register(server.API, intakeDays, intakeapp.NewGoals(intakeGoals))
 	intakeapi.RegisterPlanCopies(server.API, intakeapp.NewPlanCopies(intakeDays, intakePlans{plans, intakeRecipes{recipes}}))
 	return server

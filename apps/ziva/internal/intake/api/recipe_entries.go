@@ -9,6 +9,7 @@ import (
 
 	"github.com/MarekBleschke/dola/apps/ziva/internal/intake/app"
 	"github.com/MarekBleschke/dola/apps/ziva/internal/intake/domain"
+	"github.com/MarekBleschke/dola/apps/ziva/internal/platform/requestkeyapi"
 )
 
 type intakeRecipeEntry struct {
@@ -82,13 +83,14 @@ func registerRecipeEntries(api huma.API, days *app.Days) {
 	huma.Register(api, huma.Operation{
 		OperationID: "add-intake-recipe-entry", Method: http.MethodPost, Path: "/intake-days/{date}/recipe-entries",
 		Summary: "Add a recipe entry, copying the recipe's name and macros per serving, to a meal type of an intake day", Tags: []string{tag},
-		DefaultStatus: http.StatusCreated, Errors: []int{http.StatusUnprocessableEntity},
+		DefaultStatus: http.StatusCreated, Errors: []int{http.StatusConflict, http.StatusGone, http.StatusUnprocessableEntity},
 	}, func(ctx context.Context, input *struct {
+		requestkeyapi.Input
 		Date string `path:"date" doc:"A calendar date, YYYY-MM-DD"`
 		Body newRecipeEntry
 	}) (*dayOutput, error) {
 		body := input.Body
-		return dayResult(days.AddRecipeEntry(ctx, input.Date, domain.MealTypeID(body.MealTypeID), domain.RecipeID(body.RecipeID), body.servings()))
+		return dayResult(days.AddRecipeEntry(ctx, input.Key(), input.Date, domain.MealTypeID(body.MealTypeID), domain.RecipeID(body.RecipeID), body.servings()))
 	})
 
 	huma.Register(api, huma.Operation{

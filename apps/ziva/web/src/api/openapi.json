@@ -5324,6 +5324,16 @@
         "operationId": "copy-intake-day",
         "parameters": [
           {
+            "description": "A unique text the client makes up for this one change, such as a UUID. Repeating the request with the same key and content within 30 days changes nothing and returns what it made as it is now, so a request whose answer was lost can be sent again. Without a key, every request makes the change",
+            "in": "header",
+            "name": "Request-Key",
+            "schema": {
+              "description": "A unique text the client makes up for this one change, such as a UUID. Repeating the request with the same key and content within 30 days changes nothing and returns what it made as it is now, so a request whose answer was lost can be sent again. Without a key, every request makes the change",
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
             "description": "The date to copy onto, YYYY-MM-DD",
             "in": "path",
             "name": "date",
@@ -5354,6 +5364,26 @@
               }
             },
             "description": "Created"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Gone"
           },
           "422": {
             "content": {
@@ -5438,6 +5468,16 @@
         "operationId": "add-intake-entry",
         "parameters": [
           {
+            "description": "A unique text the client makes up for this one change, such as a UUID. Repeating the request with the same key and content within 30 days changes nothing and returns what it made as it is now, so a request whose answer was lost can be sent again. Without a key, every request makes the change",
+            "in": "header",
+            "name": "Request-Key",
+            "schema": {
+              "description": "A unique text the client makes up for this one change, such as a UUID. Repeating the request with the same key and content within 30 days changes nothing and returns what it made as it is now, so a request whose answer was lost can be sent again. Without a key, every request makes the change",
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
             "description": "A calendar date, YYYY-MM-DD",
             "in": "path",
             "name": "date",
@@ -5468,6 +5508,26 @@
               }
             },
             "description": "Created"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Gone"
           },
           "422": {
             "content": {
@@ -5735,6 +5795,16 @@
         "operationId": "add-intake-food-entry",
         "parameters": [
           {
+            "description": "A unique text the client makes up for this one change, such as a UUID. Repeating the request with the same key and content within 30 days changes nothing and returns what it made as it is now, so a request whose answer was lost can be sent again. Without a key, every request makes the change",
+            "in": "header",
+            "name": "Request-Key",
+            "schema": {
+              "description": "A unique text the client makes up for this one change, such as a UUID. Repeating the request with the same key and content within 30 days changes nothing and returns what it made as it is now, so a request whose answer was lost can be sent again. Without a key, every request makes the change",
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
             "description": "A calendar date, YYYY-MM-DD",
             "in": "path",
             "name": "date",
@@ -5765,6 +5835,26 @@
               }
             },
             "description": "Created"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Gone"
           },
           "422": {
             "content": {
@@ -5995,6 +6085,16 @@
         "operationId": "copy-intake-meal",
         "parameters": [
           {
+            "description": "A unique text the client makes up for this one change, such as a UUID. Repeating the request with the same key and content within 30 days changes nothing and returns what it made as it is now, so a request whose answer was lost can be sent again. Without a key, every request makes the change",
+            "in": "header",
+            "name": "Request-Key",
+            "schema": {
+              "description": "A unique text the client makes up for this one change, such as a UUID. Repeating the request with the same key and content within 30 days changes nothing and returns what it made as it is now, so a request whose answer was lost can be sent again. Without a key, every request makes the change",
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
             "description": "The date to copy onto, YYYY-MM-DD",
             "in": "path",
             "name": "date",
@@ -6025,6 +6125,26 @@
               }
             },
             "description": "Created"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Gone"
           },
           "422": {
             "content": {
@@ -6059,6 +6179,16 @@
         "operationId": "copy-plan-into-intake",
         "parameters": [
           {
+            "description": "A unique text the client makes up for this one change, such as a UUID. Repeating the request with the same key and content within 30 days changes nothing and returns what it made as it is now, so a request whose answer was lost can be sent again. Without a key, every request makes the change",
+            "in": "header",
+            "name": "Request-Key",
+            "schema": {
+              "description": "A unique text the client makes up for this one change, such as a UUID. Repeating the request with the same key and content within 30 days changes nothing and returns what it made as it is now, so a request whose answer was lost can be sent again. Without a key, every request makes the change",
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
             "description": "The date the plan's first day goes onto, YYYY-MM-DD",
             "in": "path",
             "name": "date",
@@ -6089,6 +6219,26 @@
               }
             },
             "description": "Created"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Gone"
           },
           "422": {
             "content": {
@@ -6123,6 +6273,16 @@
         "operationId": "copy-plan-day-into-intake",
         "parameters": [
           {
+            "description": "A unique text the client makes up for this one change, such as a UUID. Repeating the request with the same key and content within 30 days changes nothing and returns what it made as it is now, so a request whose answer was lost can be sent again. Without a key, every request makes the change",
+            "in": "header",
+            "name": "Request-Key",
+            "schema": {
+              "description": "A unique text the client makes up for this one change, such as a UUID. Repeating the request with the same key and content within 30 days changes nothing and returns what it made as it is now, so a request whose answer was lost can be sent again. Without a key, every request makes the change",
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
             "description": "A calendar date, YYYY-MM-DD",
             "in": "path",
             "name": "date",
@@ -6153,6 +6313,26 @@
               }
             },
             "description": "Created"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Gone"
           },
           "422": {
             "content": {
@@ -6185,6 +6365,16 @@
       "post": {
         "operationId": "add-intake-recent-entry",
         "parameters": [
+          {
+            "description": "A unique text the client makes up for this one change, such as a UUID. Repeating the request with the same key and content within 30 days changes nothing and returns what it made as it is now, so a request whose answer was lost can be sent again. Without a key, every request makes the change",
+            "in": "header",
+            "name": "Request-Key",
+            "schema": {
+              "description": "A unique text the client makes up for this one change, such as a UUID. Repeating the request with the same key and content within 30 days changes nothing and returns what it made as it is now, so a request whose answer was lost can be sent again. Without a key, every request makes the change",
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
           {
             "description": "A calendar date, YYYY-MM-DD",
             "in": "path",
@@ -6227,6 +6417,26 @@
             },
             "description": "Not Found"
           },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Gone"
+          },
           "422": {
             "content": {
               "application/problem+json": {
@@ -6259,6 +6469,16 @@
         "operationId": "add-intake-recipe-entry",
         "parameters": [
           {
+            "description": "A unique text the client makes up for this one change, such as a UUID. Repeating the request with the same key and content within 30 days changes nothing and returns what it made as it is now, so a request whose answer was lost can be sent again. Without a key, every request makes the change",
+            "in": "header",
+            "name": "Request-Key",
+            "schema": {
+              "description": "A unique text the client makes up for this one change, such as a UUID. Repeating the request with the same key and content within 30 days changes nothing and returns what it made as it is now, so a request whose answer was lost can be sent again. Without a key, every request makes the change",
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
             "description": "A calendar date, YYYY-MM-DD",
             "in": "path",
             "name": "date",
@@ -6289,6 +6509,26 @@
               }
             },
             "description": "Created"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Gone"
           },
           "422": {
             "content": {

@@ -25,7 +25,7 @@ func NewMealTypes(db *sql.DB) *MealTypes {
 // ListMealTypes returns every meal type in list order, with its meal count, which
 // takes in the intake entries of the type as well as plan meals.
 func (s *MealTypes) ListMealTypes(ctx context.Context) ([]app.MealType, error) {
-	rows, err := s.db.QueryContext(ctx, `
+	rows, err := connection(ctx, s.db).QueryContext(ctx, `
 		SELECT t.id, t.name,
 			(SELECT count(*) FROM mealprep_plan_meals m WHERE m.meal_type_id = t.id) +
 			(SELECT count(*) FROM intake_entries e WHERE e.meal_type_id = t.id)

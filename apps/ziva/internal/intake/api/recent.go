@@ -8,6 +8,7 @@ import (
 
 	"github.com/MarekBleschke/dola/apps/ziva/internal/intake/app"
 	"github.com/MarekBleschke/dola/apps/ziva/internal/intake/domain"
+	"github.com/MarekBleschke/dola/apps/ziva/internal/platform/requestkeyapi"
 )
 
 type intakeRecent struct {
@@ -40,12 +41,13 @@ func registerRecent(api huma.API, days *app.Days) {
 	huma.Register(api, huma.Operation{
 		OperationID: "add-intake-recent-entry", Method: http.MethodPost, Path: "/intake-days/{date}/recent-entries",
 		Summary: "Add a recently used entry again to a meal type of an intake day: a food or recipe is copied again from its current state, or from the entry's own copy once deleted", Tags: []string{tag},
-		DefaultStatus: http.StatusCreated, Errors: []int{http.StatusNotFound, http.StatusUnprocessableEntity},
+		DefaultStatus: http.StatusCreated, Errors: []int{http.StatusNotFound, http.StatusConflict, http.StatusGone, http.StatusUnprocessableEntity},
 	}, func(ctx context.Context, input *struct {
+		requestkeyapi.Input
 		Date string `path:"date" doc:"A calendar date, YYYY-MM-DD"`
 		Body newRecentEntry
 	}) (*dayOutput, error) {
 		body := input.Body
-		return dayResult(days.AddRecentAgain(ctx, input.Date, domain.MealTypeID(body.MealTypeID), domain.EntryID(body.EntryID)))
+		return dayResult(days.AddRecentAgain(ctx, input.Key(), input.Date, domain.MealTypeID(body.MealTypeID), domain.EntryID(body.EntryID)))
 	})
 }

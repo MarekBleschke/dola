@@ -25,7 +25,7 @@ func NewGoals(db *sql.DB) *Goals {
 
 // ListGoals returns every version, earliest start first.
 func (s *Goals) ListGoals(ctx context.Context) ([]domain.GoalVersion, error) {
-	rows, err := s.db.QueryContext(ctx, `
+	rows, err := connection(ctx, s.db).QueryContext(ctx, `
 		SELECT start_date, weekday, calories, protein, carbs, fat FROM intake_daily_goals ORDER BY start_date, weekday`)
 	if err != nil {
 		return nil, fmt.Errorf("listing daily goals: %w", err)
@@ -92,7 +92,7 @@ func (s *Goals) setGoal(ctx context.Context, v domain.GoalVersion) error {
 // OneDayGoal returns the goal set for date alone, nil when there is none.
 func (s *Goals) OneDayGoal(ctx context.Context, date domain.Date) (*domain.Macros, error) {
 	var goal domain.Macros
-	err := s.db.QueryRowContext(ctx, `SELECT calories, protein, carbs, fat FROM intake_one_day_goals WHERE date = ?`, date).
+	err := connection(ctx, s.db).QueryRowContext(ctx, `SELECT calories, protein, carbs, fat FROM intake_one_day_goals WHERE date = ?`, date).
 		Scan(&goal.Calories, &goal.Protein, &goal.Carbs, &goal.Fat)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -105,7 +105,7 @@ func (s *Goals) OneDayGoal(ctx context.Context, date domain.Date) (*domain.Macro
 
 // OneDayGoalsBetween returns the one-day goals of the dates from from to to.
 func (s *Goals) OneDayGoalsBetween(ctx context.Context, from, to domain.Date) (map[domain.Date]domain.Macros, error) {
-	rows, err := s.db.QueryContext(ctx, `
+	rows, err := connection(ctx, s.db).QueryContext(ctx, `
 		SELECT date, calories, protein, carbs, fat FROM intake_one_day_goals WHERE date BETWEEN ? AND ?`, from, to)
 	if err != nil {
 		return nil, fmt.Errorf("reading the one-day goals from %s to %s: %w", from, to, err)
@@ -128,7 +128,7 @@ func (s *Goals) OneDayGoalsBetween(ctx context.Context, from, to domain.Date) (m
 
 // SetOneDayGoal stores the goal of date alone, replacing the one it has.
 func (s *Goals) SetOneDayGoal(ctx context.Context, date domain.Date, goal domain.Macros) error {
-	_, err := s.db.ExecContext(ctx, `
+	_, err := connection(ctx, s.db).ExecContext(ctx, `
 		INSERT INTO intake_one_day_goals (date, calories, protein, carbs, fat) VALUES (?, ?, ?, ?, ?)
 		ON CONFLICT (date) DO UPDATE SET
 			calories = excluded.calories, protein = excluded.protein, carbs = excluded.carbs, fat = excluded.fat`,
@@ -142,7 +142,7 @@ func (s *Goals) SetOneDayGoal(ctx context.Context, date domain.Date, goal domain
 // RemoveOneDayGoal deletes the goal of date alone. A date with none is left as
 // it is.
 func (s *Goals) RemoveOneDayGoal(ctx context.Context, date domain.Date) error {
-	if _, err := s.db.ExecContext(ctx, `DELETE FROM intake_one_day_goals WHERE date = ?`, date); err != nil {
+	if _, err := connection(ctx, s.db).ExecContext(ctx, `DELETE FROM intake_one_day_goals WHERE date = ?`, date); err != nil {
 		return fmt.Errorf("removing the one-day goal of %s: %w", date, err)
 	}
 	return nil
@@ -151,7 +151,7 @@ func (s *Goals) RemoveOneDayGoal(ctx context.Context, date domain.Date) error {
 // Tolerances returns those set, nil when none are.
 func (s *Goals) Tolerances(ctx context.Context) (*domain.Tolerances, error) {
 	var t domain.Tolerances
-	err := s.db.QueryRowContext(ctx, `SELECT calories_percent, protein_grams, fat_grams FROM intake_goal_tolerances`).
+	err := connection(ctx, s.db).QueryRowContext(ctx, `SELECT calories_percent, protein_grams, fat_grams FROM intake_goal_tolerances`).
 		Scan(&t.CaloriesPercent, &t.ProteinGrams, &t.FatGrams)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -164,7 +164,7 @@ func (s *Goals) Tolerances(ctx context.Context) (*domain.Tolerances, error) {
 
 // SetTolerances stores them in the table's one row.
 func (s *Goals) SetTolerances(ctx context.Context, t domain.Tolerances) error {
-	_, err := s.db.ExecContext(ctx, `
+	_, err := connection(ctx, s.db).ExecContext(ctx, `
 		INSERT INTO intake_goal_tolerances (id, calories_percent, protein_grams, fat_grams) VALUES (1, ?, ?, ?)
 		ON CONFLICT (id) DO UPDATE SET
 			calories_percent = excluded.calories_percent, protein_grams = excluded.protein_grams, fat_grams = excluded.fat_grams`,

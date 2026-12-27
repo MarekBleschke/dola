@@ -6,6 +6,7 @@ import (
 
 	"github.com/MarekBleschke/dola/apps/ziva/internal/intake/domain"
 	"github.com/MarekBleschke/dola/apps/ziva/internal/platform/diagnostics"
+	"github.com/MarekBleschke/dola/apps/ziva/internal/platform/requestkeys"
 )
 
 // ErrPlanNotFound says no plan has that id.
@@ -34,37 +35,38 @@ func NewPlanCopies(days *Days, plans PlanReader) *PlanCopies {
 
 // CopyDay adds an entry on date for each meal of the plan's day dayID,
 // after what is already there, and returns the day.
-func (c *PlanCopies) CopyDay(ctx context.Context, date string, planID domain.PlanID, dayID domain.PlanDayID) (domain.Day, error) {
-	day, err := domain.ParseDate(date)
-	if err != nil {
-		return domain.Day{}, ErrInvalidDate
-	}
-	plan, err := c.plan(ctx, planID)
-	if err != nil {
-		return domain.Day{}, err
-	}
-	entries, ok := domain.CopyPlanDay(plan, dayID, day)
-	if !ok {
-		return domain.Day{}, invalid("dayId", "Choose a day of the plan.")
-	}
-	return c.add(ctx, day, entries)
+func (c *PlanCopies) CopyDay(ctx context.Context, key requestkeys.Key, date string, planID domain.PlanID, dayID domain.PlanDayID) (domain.Day, error) {
+	asked := struct {
+		Plan domain.PlanID
+		Day  domain.PlanDayID
+	}{planID, dayID}
+	return c.days.addOnce(ctx, key, "copy-plan-day-into-intake", date, asked, func(ctx context.Context, day domain.Date) ([]domain.Entry, error) {
+		plan, err := c.plan(ctx, planID)
+		if err != nil {
+			return nil, err
+		}
+		entries, ok := domain.CopyPlanDay(plan, dayID, day)
+		if !ok {
+			return nil, invalid("dayId", "Choose a day of the plan.")
+		}
+		return c.days.addAll(ctx, entries)
+	})
 }
 
 // CopyPlan adds the plan's days onto consecutive dates from start, after what
 // is already on them, and returns the day of start.
-func (c *PlanCopies) CopyPlan(ctx context.Context, start string, planID domain.PlanID) (domain.Day, error) {
-	day, err := domain.ParseDate(start)
-	if err != nil {
-		return domain.Day{}, ErrInvalidDate
-	}
-	plan, err := c.plan(ctx, planID)
-	if err != nil {
-		return domain.Day{}, err
-	}
-	if len(plan.Days) == 0 {
-		return domain.Day{}, invalid("planId", "This plan has no days to copy.")
-	}
-	return c.add(ctx, day, domain.CopyPlan(plan, day))
+func (c *PlanCopies) CopyPlan(ctx context.Context, key requestkeys.Key, start string, planID domain.PlanID) (domain.Day, error) {
+	asked := struct{ Plan domain.PlanID }{planID}
+	return c.days.addOnce(ctx, key, "copy-plan-into-intake", start, asked, func(ctx context.Context, day domain.Date) ([]domain.Entry, error) {
+		plan, err := c.plan(ctx, planID)
+		if err != nil {
+			return nil, err
+		}
+		if len(plan.Days) == 0 {
+			return nil, invalid("planId", "This plan has no days to copy.")
+		}
+		return c.days.addAll(ctx, domain.CopyPlan(plan, day))
+	})
 }
 
 func (c *PlanCopies) plan(ctx context.Context, id domain.PlanID) (domain.Plan, error) {
@@ -73,13 +75,6 @@ func (c *PlanCopies) plan(ctx context.Context, id domain.PlanID) (domain.Plan, e
 		return domain.Plan{}, invalid("planId", "Choose a plan.")
 	}
 	return plan, err
-}
-
-func (c *PlanCopies) add(ctx context.Context, day domain.Date, entries []domain.Entry) (domain.Day, error) {
-	if err := c.days.entries.AddEntries(ctx, entries); err != nil {
-		return domain.Day{}, mealTypeGone(err)
-	}
-	return c.days.assemble(ctx, day)
 }
 
 func invalid(location, message string) error {

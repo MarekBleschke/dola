@@ -3935,7 +3935,10 @@ export interface operations {
     "copy-intake-day": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description A unique text the client makes up for this one change, such as a UUID. Repeating the request with the same key and content within 30 days changes nothing and returns what it made as it is now, so a request whose answer was lost can be sent again. Without a key, every request makes the change */
+                "Request-Key"?: string;
+            };
             path: {
                 /** @description The date to copy onto, YYYY-MM-DD */
                 date: string;
@@ -3955,6 +3958,24 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IntakeDay"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Gone */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
             /** @description Unprocessable Entity */
@@ -3980,7 +4001,10 @@ export interface operations {
     "add-intake-entry": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description A unique text the client makes up for this one change, such as a UUID. Repeating the request with the same key and content within 30 days changes nothing and returns what it made as it is now, so a request whose answer was lost can be sent again. Without a key, every request makes the change */
+                "Request-Key"?: string;
+            };
             path: {
                 /** @description A calendar date, YYYY-MM-DD */
                 date: string;
@@ -4000,6 +4024,24 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IntakeDay"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Gone */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
             /** @description Unprocessable Entity */
@@ -4227,7 +4269,10 @@ export interface operations {
     "add-intake-food-entry": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description A unique text the client makes up for this one change, such as a UUID. Repeating the request with the same key and content within 30 days changes nothing and returns what it made as it is now, so a request whose answer was lost can be sent again. Without a key, every request makes the change */
+                "Request-Key"?: string;
+            };
             path: {
                 /** @description A calendar date, YYYY-MM-DD */
                 date: string;
@@ -4247,6 +4292,24 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IntakeDay"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Gone */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
             /** @description Unprocessable Entity */
@@ -4413,7 +4476,10 @@ export interface operations {
     "copy-intake-meal": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description A unique text the client makes up for this one change, such as a UUID. Repeating the request with the same key and content within 30 days changes nothing and returns what it made as it is now, so a request whose answer was lost can be sent again. Without a key, every request makes the change */
+                "Request-Key"?: string;
+            };
             path: {
                 /** @description The date to copy onto, YYYY-MM-DD */
                 date: string;
@@ -4433,6 +4499,24 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IntakeDay"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Gone */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
             /** @description Unprocessable Entity */
@@ -4458,7 +4542,10 @@ export interface operations {
     "copy-plan-into-intake": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description A unique text the client makes up for this one change, such as a UUID. Repeating the request with the same key and content within 30 days changes nothing and returns what it made as it is now, so a request whose answer was lost can be sent again. Without a key, every request makes the change */
+                "Request-Key"?: string;
+            };
             path: {
                 /** @description The date the plan's first day goes onto, YYYY-MM-DD */
                 date: string;
@@ -4478,6 +4565,24 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IntakeDay"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Gone */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
             /** @description Unprocessable Entity */
@@ -4503,7 +4608,10 @@ export interface operations {
     "copy-plan-day-into-intake": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description A unique text the client makes up for this one change, such as a UUID. Repeating the request with the same key and content within 30 days changes nothing and returns what it made as it is now, so a request whose answer was lost can be sent again. Without a key, every request makes the change */
+                "Request-Key"?: string;
+            };
             path: {
                 /** @description A calendar date, YYYY-MM-DD */
                 date: string;
@@ -4523,6 +4631,24 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IntakeDay"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Gone */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
             /** @description Unprocessable Entity */
@@ -4548,7 +4674,10 @@ export interface operations {
     "add-intake-recent-entry": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description A unique text the client makes up for this one change, such as a UUID. Repeating the request with the same key and content within 30 days changes nothing and returns what it made as it is now, so a request whose answer was lost can be sent again. Without a key, every request makes the change */
+                "Request-Key"?: string;
+            };
             path: {
                 /** @description A calendar date, YYYY-MM-DD */
                 date: string;
@@ -4579,6 +4708,24 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Gone */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
                 headers: {
@@ -4602,7 +4749,10 @@ export interface operations {
     "add-intake-recipe-entry": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description A unique text the client makes up for this one change, such as a UUID. Repeating the request with the same key and content within 30 days changes nothing and returns what it made as it is now, so a request whose answer was lost can be sent again. Without a key, every request makes the change */
+                "Request-Key"?: string;
+            };
             path: {
                 /** @description A calendar date, YYYY-MM-DD */
                 date: string;
@@ -4622,6 +4772,24 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IntakeDay"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Gone */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
             /** @description Unprocessable Entity */

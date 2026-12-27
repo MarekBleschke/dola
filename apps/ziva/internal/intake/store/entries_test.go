@@ -27,11 +27,11 @@ func open(t *testing.T) *sql.DB {
 
 func add(t *testing.T, entries *store.Entries, entry domain.Entry) domain.Entry {
 	t.Helper()
-	added, err := entries.AddEntry(context.Background(), entry)
+	added, err := entries.AddEntries(context.Background(), []domain.Entry{entry})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return added
+	return added[0]
 }
 
 func coffee(date domain.Date, mealType domain.MealTypeID, name string) domain.Entry {
@@ -111,7 +111,7 @@ func TestCalorieEntriesWithAndWithoutKcalAreStoredAsTheyAre(t *testing.T) {
 	entries := store.NewEntries(open(t))
 	ctx := context.Background()
 	placeholder := domain.Entry{Date: "2026-12-05", MealTypeID: 1, PlanName: "Prep week", Calorie: domain.CalorieEntry{Name: "Eat out"}}
-	if err := entries.AddEntries(ctx, []domain.Entry{placeholder, coffee("2026-12-05", 1, "Coffee")}); err != nil {
+	if _, err := entries.AddEntries(ctx, []domain.Entry{placeholder, coffee("2026-12-05", 1, "Coffee")}); err != nil {
 		t.Fatal(err)
 	}
 

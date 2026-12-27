@@ -321,6 +321,17 @@ func TestGroceriesPreviewAndAddItems(t *testing.T) {
 	}
 	wantItems(t, ziva, id, "2 l milk", "bread")
 
+	var doubtful []struct {
+		Name     string
+		Amount   *float64
+		Warnings []struct{ Code string }
+	}
+	testsupport.RunJSON(t, ziva.BaseURL, `{"text":"1 1/2 cup flour"}`, "groceries", "preview-items", id).Decode(t, &doubtful)
+	if len(doubtful) != 1 || doubtful[0].Name != "1 1/2 cup flour" || doubtful[0].Amount != nil ||
+		len(doubtful[0].Warnings) != 1 || doubtful[0].Warnings[0].Code != "malformed_amount" {
+		t.Errorf("preview = %+v, want the whole line, no amount and a warning", doubtful)
+	}
+
 	testsupport.RunJSON(t, ziva.BaseURL, `{"text":" "}`, "groceries", "add-items", id).Fails(t, 1, "validation_failed")
 	testsupport.RunJSON(t, ziva.BaseURL, input, "groceries", "add-items", "999").Fails(t, 1, "not_found")
 	testsupport.RunJSON(t, ziva.BaseURL, input, "groceries", "preview-items", "999").Fails(t, 1, "not_found")

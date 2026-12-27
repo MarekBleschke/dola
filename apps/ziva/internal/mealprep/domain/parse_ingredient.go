@@ -10,19 +10,26 @@ import (
 	"github.com/MarekBleschke/dola/apps/ziva/internal/platform/diagnostics"
 )
 
-// The warnings a parsed line can raise. Neither stops it being added.
+// The warnings a parsed line can raise. The parser still reads a line it warns
+// about, though an amount of zero is one that can't be saved.
 const (
 	CodeMalformedAmount diagnostics.Code = "malformed_amount"
+	CodeZeroAmount      diagnostics.Code = "zero_amount"
 	CodeUnitLikeName    diagnostics.Code = "unit_like_name"
 )
 
-// parsedNameLocation is where a parse warning applies: both are about what ended
-// up as the ingredient name.
-const parsedNameLocation = "name"
+// The fields of the parsed ingredient a parse warning applies to.
+const (
+	parsedNameLocation   = "name"
+	parsedAmountLocation = "amount"
+)
 
 // malformedAmountFormat explains the amount grammar to an author whose line
-// began with a digit but did not match it.
+// began with a digit or a fraction but did not match it.
 const malformedAmountFormat = `Couldn't read the amount in %q. Try "300g flour" or "2 onions". Saved as a name.`
+
+// zeroAmountFormat explains why an amount that was read still needs fixing.
+const zeroAmountFormat = `The amount in %q is 0, which can't be saved. Give an amount above 0, such as "300g flour".`
 
 // noUnitMark is the spelling that says an amount has no unit, as in "1 x carrot".
 // It carries no unit in the parsed ingredient, so the amount prints as a bare
@@ -53,10 +60,12 @@ var unitLikeWords = map[string]bool{
 //
 // A line with no leading amount is a name with an implicit amount of 1. A
 // leading number is an amount, and a run of letters glued to it is the unit;
-// whitespace between them means the amount has no unit. A line that begins with
-// a digit but does not match the grammar keeps its text as the name, takes an
-// amount of 1, and yields a warning. So does a name that starts with a unit-like
-// word, which is likely a mis-parse such as "500 ml milk".
+// whitespace between them means the amount has no unit. Fractions are not read
+// as amounts. A line that begins with a fraction, or with a digit but does not
+// match the grammar, keeps its text as the name, takes an amount of 1, and
+// yields a warning. So does a name that starts with a unit-like word, which is
+// likely a mis-parse such as "500 ml milk". An amount of zero is read as
+// written and yields a warning.
 //
 // Empty text yields a zero Ingredient and no warning.
 func ParseIngredient(text string) (Ingredient, []diagnostics.Diagnostic[string]) {
@@ -65,6 +74,9 @@ func ParseIngredient(text string) (Ingredient, []diagnostics.Diagnostic[string])
 	report := &diagnostics.Report[string]{}
 	if malformed != "" {
 		report.Warn(CodeMalformedAmount, parsedNameLocation, malformed)
+	}
+	if ingredient.Name != "" && ingredient.Amount == 0 {
+		report.Warn(CodeZeroAmount, parsedAmountLocation, fmt.Sprintf(zeroAmountFormat, strings.TrimSpace(text)))
 	}
 	if word, _ := splitUnit(ingredient.Name); unitLikeWords[strings.ToLower(word)] {
 		report.Warn(CodeUnitLikeName, parsedNameLocation, fmt.Sprintf(unitLikeNameFormat, ingredient.Name, word))
@@ -81,6 +93,9 @@ func parseLine(text string) (Ingredient, string) {
 	}
 
 	if !isASCIIDigit(text[0]) {
+		if startsWithFraction(text) {
+			return malformedIngredient(text)
+		}
 		return Ingredient{Name: text, Amount: 1}, ""
 	}
 
@@ -125,6 +140,10 @@ func parseUnitAndName(text string, amount float64, rest string) (Ingredient, str
 // anything else is part of the name.
 func parseAmountAndName(text string, amount float64, rest string) (Ingredient, string) {
 	name := strings.TrimSpace(rest)
+	// The number before a fraction is only part of the amount, as in "1 1/2".
+	if startsWithFraction(name) {
+		return malformedIngredient(text)
+	}
 	if fields := strings.Fields(name); len(fields) > 0 && strings.EqualFold(fields[0], noUnitMark) {
 		name = strings.TrimSpace(strings.TrimPrefix(name, fields[0]))
 	}
@@ -161,6 +180,24 @@ func splitAmount(s string) (amount float64, rest string, ok bool) {
 		return 0, "", false
 	}
 	return amount, s[end:], true
+}
+
+// startsWithFraction reports whether s starts with a fraction, written as one
+// character such as "½" or as two numbers around a slash or a fraction slash.
+func startsWithFraction(s string) bool {
+	switch first, _ := utf8.DecodeRuneInString(s); {
+	case first >= '¼' && first <= '¾', first >= '⅐' && first <= '⅟', first == '↉':
+		return true
+	}
+	rest := strings.TrimLeft(s, "0123456789")
+	if rest == s {
+		return false
+	}
+	after, found := strings.CutPrefix(rest, "/")
+	if !found {
+		after, found = strings.CutPrefix(rest, "\u2044") // the fraction slash
+	}
+	return found && after != "" && isASCIIDigit(after[0])
 }
 
 // splitUnit reads the leading run of letters from s and returns it with the

@@ -127,9 +127,25 @@ func TestParseIngredient(t *testing.T) {
 			want: domain.Ingredient{Name: "large eggs", Amount: 4},
 		},
 		{
-			name: "zero is an amount like any other",
-			text: "0 carrots",
-			want: domain.Ingredient{Name: "carrots", Amount: 0},
+			name:        "zero is read as an amount, with a warning",
+			text:        "0 carrots",
+			want:        domain.Ingredient{Name: "carrots", Amount: 0},
+			wantWarning: true,
+		},
+		{
+			name: "a second number that starts the name",
+			text: "2 7up",
+			want: domain.Ingredient{Name: "7up", Amount: 2},
+		},
+		{
+			name: "a fraction later in the name",
+			text: "milk 1/2 fat",
+			want: domain.Ingredient{Name: "milk 1/2 fat", Amount: 1},
+		},
+		{
+			name: "a fraction sign later in the name",
+			text: "2 pints ½ fat milk",
+			want: domain.Ingredient{Name: "pints ½ fat milk", Amount: 2},
 		},
 		// Lines that begin with a digit but match no form.
 		{
@@ -206,6 +222,45 @@ func TestParseIngredient(t *testing.T) {
 			}
 			if !tt.wantWarning && len(warnings) != 0 {
 				t.Errorf("ParseIngredient(%q) warned unexpectedly: %+v", tt.text, warnings)
+			}
+		})
+	}
+}
+
+func TestParseIngredientReadsNoAmountFromAFraction(t *testing.T) {
+	for _, text := range []string{
+		"½ cup sugar", "½cup sugar", "⅓ cup oats", "⅞ tsp salt", "⅐ loaf", "↉ lemon",
+		"1½ cup sugar", "1½cup sugar", "1 ½ cup sugar", "1 ½cup sugar",
+		"1/2 cup sugar", "1/2cup sugar", "1 1/2 cup flour", "1  1/2cup flour",
+		"1⁄2 cup sugar", "1⁄2cup sugar", "1 1⁄2 cup sugar",
+		"2 1/2-inch nails",
+	} {
+		t.Run(text, func(t *testing.T) {
+			got, warnings := domain.ParseIngredient(text)
+
+			if want := (domain.Ingredient{Name: text, Amount: 1}); got != want {
+				t.Errorf("ParseIngredient(%q) = %+v, want %+v", text, got, want)
+			}
+			if len(warnings) != 1 || warnings[0].Code != domain.CodeMalformedAmount {
+				t.Errorf("warnings = %+v, want one %q", warnings, domain.CodeMalformedAmount)
+			}
+		})
+	}
+}
+
+func TestParseIngredientWarnsThatZeroCannotBeSaved(t *testing.T) {
+	for _, text := range []string{"0g flour", "0 carrots", "0,0kg rice", "0x lemon"} {
+		t.Run(text, func(t *testing.T) {
+			_, warnings := domain.ParseIngredient(text)
+
+			if len(warnings) != 1 {
+				t.Fatalf("warnings = %+v, want one", warnings)
+			}
+			if warnings[0].Code != domain.CodeZeroAmount || warnings[0].Location != "amount" {
+				t.Errorf("warning = %+v, want %q on the amount", warnings[0], domain.CodeZeroAmount)
+			}
+			if !strings.Contains(warnings[0].Message, "can't be saved") {
+				t.Errorf("warning %q does not say it can't be saved", warnings[0].Message)
 			}
 		})
 	}

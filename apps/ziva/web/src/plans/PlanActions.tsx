@@ -5,6 +5,7 @@ import { useNavigate } from "react-router";
 import { currentPlanKey, deletePlan, duplicatePlan, fetchCurrentPlan, planKey, plansKey, setCurrentPlan, type Plan } from "./planData";
 import { planChangesScope, type PlanChange } from "./planChanges";
 import { useOfflineStatus } from "../offline/offline";
+import { useRequestKey } from "../useRequestKey";
 import { PlanNameSheet } from "./PlanNameSheet";
 import { GenerateGroceryListSheet } from "../groceries/GenerateGroceryListSheet";
 
@@ -22,7 +23,8 @@ export function PlanActions({ plan, onChange, problem }: { plan: Plan; problem: 
     await client.invalidateQueries({ queryKey: plansKey });
     close();
   } });
-  const duplicate = useMutation({ networkMode: "always", scope: planChangesScope(plan.id), mutationFn: () => duplicatePlan(plan.id), onSuccess: async copy => {
+  const sendOnce = useRequestKey();
+  const duplicate = useMutation({ networkMode: "always", scope: planChangesScope(plan.id), mutationFn: () => duplicatePlan(plan.id, sendOnce), onSuccess: async copy => {
     client.setQueryData(planKey(copy.id), copy);
     await client.invalidateQueries({ queryKey: plansKey });
     close(); navigate(`/plans/${copy.id}`);

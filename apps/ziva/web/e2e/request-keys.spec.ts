@@ -55,3 +55,35 @@ test("saves a new food once when its answer is lost and it is sent again", async
   await expect(sheet).toBeHidden();
   expect(await (await request.get("/api/foods")).json()).toHaveLength(1);
 });
+
+test("creates a new plan once when its answer is lost and it is sent again", async ({ page, request }) => {
+  await loseNextAnswer(page, "**/api/plans");
+  await page.goto("/plans");
+  await page.getByRole("button", { name: "New plan" }).click();
+  const sheet = page.getByRole("dialog", { name: "New plan" });
+  await sheet.getByLabel("Plan name").fill("Sample week");
+  await sheet.getByRole("button", { name: "Create plan" }).click();
+  await expect(sheet.getByRole("alert")).toBeVisible();
+  expect(await (await request.get("/api/plans")).json()).toHaveLength(1);
+
+  await sheet.getByRole("button", { name: "Create plan" }).click();
+
+  await expect(page).toHaveURL(/\/plans\/\d+$/);
+  expect(await (await request.get("/api/plans")).json()).toHaveLength(1);
+});
+
+test("duplicates a plan once when the answer is lost and it is sent again", async ({ page, request }) => {
+  const source = await (await request.post("/api/plans", { data: { name: "Sample week" } })).json();
+  await loseNextAnswer(page, "**/duplicate");
+  await page.goto(`/plans/${source.id}`);
+  await page.getByRole("button", { name: "Plan actions" }).click();
+  const menu = page.getByRole("dialog", { name: "Plan actions" });
+  await menu.getByRole("button", { name: "Duplicate" }).click();
+  await expect(menu.getByRole("alert")).toBeVisible();
+
+  await menu.getByRole("button", { name: "Duplicate" }).click();
+
+  await expect(menu).toBeHidden();
+  await expect(page).not.toHaveURL(new RegExp(`/plans/${source.id}$`));
+  expect(await (await request.get("/api/plans")).json()).toHaveLength(2);
+});

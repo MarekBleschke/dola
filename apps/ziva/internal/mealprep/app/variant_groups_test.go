@@ -150,14 +150,14 @@ func TestARecipeJoinsMovesBetweenAndLeavesVariantGroupsThroughItsDocument(t *tes
 	ctx := context.Background()
 	store := newFakeRecipeStore()
 	groups := newVariantGroups(store)
-	recipes := app.NewRecipes(store, knownFoods{}, &fakeLinkMemory{}, noTransactions{}, strings.Compare)
+	recipes := app.NewRecipes(store, knownFoods{}, &fakeLinkMemory{}, noTransactions{}, nil, strings.Compare)
 	owsianka, _ := groups.Create(ctx, "Owsianka")
 	huel, _ := groups.Create(ctx, "Huel")
 
 	draft := lentilSoup()
 	draft.Name = "Owsianka z bananem"
 	draft.VariantGroup = groupID(owsianka.ID)
-	created, err := recipes.Create(ctx, draft)
+	created, err := recipes.Create(ctx, "", draft)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -192,11 +192,11 @@ func TestARecipeJoinsMovesBetweenAndLeavesVariantGroupsThroughItsDocument(t *tes
 }
 
 func TestARecipeCannotJoinAVariantGroupThatIsGone(t *testing.T) {
-	recipes := app.NewRecipes(newFakeRecipeStore(), knownFoods{}, &fakeLinkMemory{}, noTransactions{}, strings.Compare)
+	recipes := app.NewRecipes(newFakeRecipeStore(), knownFoods{}, &fakeLinkMemory{}, noTransactions{}, nil, strings.Compare)
 	draft := lentilSoup()
 	draft.VariantGroup = groupID(404)
 
-	_, err := recipes.Create(context.Background(), draft)
+	_, err := recipes.Create(context.Background(), "", draft)
 
 	if got := locations(problems(t, err)); !slices.Equal(got, []string{"variantGroupId"}) {
 		t.Errorf("problems at %q, want variantGroupId", got)
@@ -207,11 +207,11 @@ func TestRenamingAVariantGroupLeavesItsRecipesNamesAlone(t *testing.T) {
 	ctx := context.Background()
 	store := newFakeRecipeStore()
 	groups := newVariantGroups(store)
-	recipes := app.NewRecipes(store, knownFoods{}, &fakeLinkMemory{}, noTransactions{}, strings.Compare)
+	recipes := app.NewRecipes(store, knownFoods{}, &fakeLinkMemory{}, noTransactions{}, nil, strings.Compare)
 	group, _ := groups.Create(ctx, "Owsianka")
 	draft := lentilSoup()
 	draft.VariantGroup = groupID(group.ID)
-	created, err := recipes.Create(ctx, draft)
+	created, err := recipes.Create(ctx, "", draft)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -230,12 +230,12 @@ func TestAddingARecipeToAVariantGroupMovesItFromAnotherAndKeepsTheRestOfTheRecip
 	ctx := context.Background()
 	store := newFakeRecipeStore()
 	groups := newVariantGroups(store)
-	recipes := app.NewRecipes(store, knownFoods{}, &fakeLinkMemory{}, noTransactions{}, strings.Compare)
+	recipes := app.NewRecipes(store, knownFoods{}, &fakeLinkMemory{}, noTransactions{}, nil, strings.Compare)
 	owsianka, _ := groups.Create(ctx, "Owsianka")
 	huel, _ := groups.Create(ctx, "Huel")
 	draft := lentilSoup()
 	draft.VariantGroup = groupID(owsianka.ID)
-	created, _ := recipes.Create(ctx, draft)
+	created, _ := recipes.Create(ctx, "", draft)
 
 	moved, err := recipes.SetVariantGroup(ctx, created.ID, groupID(huel.ID))
 	if err != nil {
@@ -253,11 +253,11 @@ func TestRemovingTheLastRecipeFromAVariantGroupLeavesTheGroupEmptyAndTheRecipeIn
 	ctx := context.Background()
 	store := newFakeRecipeStore()
 	groups := newVariantGroups(store)
-	recipes := app.NewRecipes(store, knownFoods{}, &fakeLinkMemory{}, noTransactions{}, strings.Compare)
+	recipes := app.NewRecipes(store, knownFoods{}, &fakeLinkMemory{}, noTransactions{}, nil, strings.Compare)
 	owsianka, _ := groups.Create(ctx, "Owsianka")
 	draft := lentilSoup()
 	draft.VariantGroup = groupID(owsianka.ID)
-	created, _ := recipes.Create(ctx, draft)
+	created, _ := recipes.Create(ctx, "", draft)
 
 	left, err := recipes.SetVariantGroup(ctx, created.ID, nil)
 	if err != nil {
@@ -277,11 +277,11 @@ func TestRemovingTheLastRecipeFromAVariantGroupLeavesTheGroupEmptyAndTheRecipeIn
 
 func TestSettingTheGroupOfAMissingRecipeOrIntoAMissingGroupIsRefused(t *testing.T) {
 	ctx := context.Background()
-	recipes := app.NewRecipes(newFakeRecipeStore(), knownFoods{}, &fakeLinkMemory{}, noTransactions{}, strings.Compare)
+	recipes := app.NewRecipes(newFakeRecipeStore(), knownFoods{}, &fakeLinkMemory{}, noTransactions{}, nil, strings.Compare)
 	if _, err := recipes.SetVariantGroup(ctx, 404, nil); !errors.Is(err, app.ErrRecipeNotFound) {
 		t.Errorf("missing recipe: err = %v, want ErrRecipeNotFound", err)
 	}
-	created, _ := recipes.Create(ctx, lentilSoup())
+	created, _ := recipes.Create(ctx, "", lentilSoup())
 	if _, err := recipes.SetVariantGroup(ctx, created.ID, groupID(404)); !errors.Is(err, app.ErrVariantGroupNotFound) {
 		t.Errorf("missing group: err = %v, want ErrVariantGroupNotFound", err)
 	}

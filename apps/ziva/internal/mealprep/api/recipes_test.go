@@ -84,7 +84,7 @@ func newLibraryAPI(t *testing.T, summaries []app.RecipeSummary) humatest.TestAPI
 	mealTypes := &fakeMealTypeStore{}
 	api.Register(testAPI,
 		app.NewMealTypes(mealTypes),
-		app.NewRecipes(&fakeRecipeStore{summaries: summaries}, knownFoods{}, &fakeLinkMemory{}, noTransactions{}, strings.Compare),
+		app.NewRecipes(&fakeRecipeStore{summaries: summaries}, knownFoods{}, &fakeLinkMemory{}, noTransactions{}, nil, strings.Compare),
 		app.NewPlans(&fakePlanStore{}, mealTypes, strings.Compare, time.Now))
 	return testAPI
 }

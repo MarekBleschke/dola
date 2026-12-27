@@ -98,6 +98,9 @@ func TestWrongUsageIsAJSONErrorAndNeverReachesTheServer(t *testing.T) {
 		{args: []string{"recipes", "create"}, input: `["Soup"]`, message: "object"},
 		{args: []string{"recipes", "create"}, input: `null`, message: "object"},
 		{args: []string{"recipes", "create"}, input: `{"name":"Soup"} {"name":"Stew"}`, message: "one JSON object"},
+		{args: []string{"recipes", "create", "--request-key", ""}, input: `{"name":"Soup"}`, message: "--request-key"},
+		{args: []string{"recipes", "duplicate", "1"}, message: "--name"},
+		{args: []string{"recipes", "edit", "1", "--revision", "1", "--request-key", "a"}, input: `{"name":"Soup"}`, message: "--request-key"},
 		{args: []string{"recipes", "delete"}, message: "<id>"},
 		{args: []string{"recipes", "delete", "soup", "--yes"}, message: "soup"},
 		{args: []string{"recipes", "delete", "1", "--yes=false"}, message: "--yes"},
@@ -162,7 +165,8 @@ func TestAnUnreachableServerNamesTheAddress(t *testing.T) {
 	}
 }
 
-func TestALostAnswerToAChangeIsReportedAsUnknownAndNotRepeated(t *testing.T) {
+// A change that takes no request key could be made twice if it were sent again.
+func TestALostAnswerToAChangeWithoutAKeyIsReportedAsUnknownAndNotRepeated(t *testing.T) {
 	for name, answer := range map[string]http.HandlerFunc{
 		"dropped connection": func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) },
 		"gateway error":      func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusBadGateway) },
@@ -171,14 +175,18 @@ func TestALostAnswerToAChangeIsReportedAsUnknownAndNotRepeated(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			requests := 0
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method == http.MethodGet {
+					fmt.Fprint(w, `{"id":1,"revision":1,"name":"Soup","ingredients":[]}`)
+					return
+				}
 				requests++
 				answer(w, r)
 			}))
 			defer server.Close()
-			testsupport.RunJSON(t, server.URL, `{"name":"Soup"}`, "recipes", "create").Fails(t, 1, "outcome_unknown")
+			testsupport.RunJSON(t, server.URL, `{"name":"Stew"}`, "recipes", "edit", "1", "--revision", "1").Fails(t, 1, "outcome_unknown")
 			server.Close()
 			if requests != 1 {
-				t.Errorf("sent %d requests, want 1", requests)
+				t.Errorf("sent the save %d times, want once", requests)
 			}
 		})
 	}

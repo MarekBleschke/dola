@@ -16,7 +16,7 @@ func TestListRecipeGroceries(t *testing.T) {
 		{ID: 2, Name: "Toast", Servings: 1, Tags: []string{}},
 		{ID: 1, Name: "Chili", Servings: 4, Tags: []string{"dinner"}, Ingredients: []domain.Ingredient{{Name: "Beans", Amount: 1, Unit: "kg"}}},
 	}}
-	recipes := app.NewRecipes(source, nil, nil, nil, strings.Compare)
+	recipes := app.NewRecipes(source, nil, nil, nil, nil, strings.Compare)
 	api.Register(a, nil, recipes, nil)
 	got := a.Get("/recipe-groceries")
 	want := `[{"id":1,"name":"Chili","servings":4,"tags":["dinner"],"items":[{"name":"beans","amount":1000,"unit":"g"}]},{"id":2,"name":"Toast","servings":1,"tags":[],"items":[]}]`

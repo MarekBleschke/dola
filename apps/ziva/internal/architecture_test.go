@@ -10,6 +10,6 @@ import (
 func TestDependenciesPointInward(t *testing.T) {
 	layers.Rules{
 		Root: "github.com/MarekBleschke/dola/apps/ziva/internal",
-		Pure: []string{"platform/diagnostics"},
+		Pure: []string{"platform/diagnostics", "platform/requestkeys"},
 	}.Check(t)
 }

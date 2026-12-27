@@ -9,6 +9,7 @@ import (
 
 	"github.com/MarekBleschke/dola/apps/ziva/internal/mealprep/domain"
 	"github.com/MarekBleschke/dola/apps/ziva/internal/platform/diagnostics"
+	"github.com/MarekBleschke/dola/apps/ziva/internal/platform/requestkeys"
 )
 
 // defaultServings is the serving count of a recipe saved without one.
@@ -151,6 +152,7 @@ type Recipes struct {
 	foods        FoodResolver
 	links        IngredientLinkMemory
 	transactions Transactions
+	keys         *requestkeys.Keys
 	compare      domain.CompareNames
 }
 
@@ -166,10 +168,10 @@ type IngredientLinkMemory interface {
 
 // NewRecipes returns the recipe use cases over store. Ingredients link to the
 // Foods their references resolve to through foods, or by name through links
-// when they arrive unlinked. Each save runs in one of transactions, and names
-// sort by compare.
-func NewRecipes(store RecipeStore, foods FoodResolver, links IngredientLinkMemory, transactions Transactions, compare domain.CompareNames) *Recipes {
-	return &Recipes{store: store, foods: foods, links: links, transactions: transactions, compare: compare}
+// when they arrive unlinked. Each save runs in one of transactions, creates are
+// remembered in keys, and names sort by compare.
+func NewRecipes(store RecipeStore, foods FoodResolver, links IngredientLinkMemory, transactions Transactions, keys *requestkeys.Keys, compare domain.CompareNames) *Recipes {
+	return &Recipes{store: store, foods: foods, links: links, transactions: transactions, keys: keys, compare: compare}
 }
 
 // List returns the whole library sorted by name. Recipes whose names compare
@@ -214,8 +216,35 @@ func (r *Recipes) Search(ctx context.Context, query string) ([]RecipeHit, error)
 }
 
 // Create checks draft and stores it as a new recipe, with the Foods its
-// ingredients' references name, in one transaction.
-func (r *Recipes) Create(ctx context.Context, draft RecipeDraft) (RecipeDocument, error) {
+// ingredients' references name, in one transaction. Repeated under the same key,
+// it returns the recipe made the first time.
+func (r *Recipes) Create(ctx context.Context, key requestkeys.Key, draft RecipeDraft) (RecipeDocument, error) {
+	return r.createOnce(ctx, key, "create-recipe", draft, func(ctx context.Context) (RecipeDocument, error) {
+		return r.create(ctx, draft)
+	})
+}
+
+// createOnce runs create, which makes one recipe, unless operation already made
+// it from the same content under key.
+func (r *Recipes) createOnce(ctx context.Context, key requestkeys.Key, operation string, content any, create func(context.Context) (RecipeDocument, error)) (RecipeDocument, error) {
+	return requestkeys.Do(ctx, r.keys, key, requestkeys.Change[RecipeDocument]{
+		Operation: operation,
+		Content:   content,
+		Make: func(ctx context.Context) (RecipeDocument, []int64, error) {
+			document, err := create(ctx)
+			return document, []int64{int64(document.ID)}, err
+		},
+		Read: func(ctx context.Context, made []int64) (RecipeDocument, error) {
+			document, err := r.store.Recipe(ctx, domain.RecipeID(made[0]))
+			if errors.Is(err, ErrRecipeNotFound) {
+				return RecipeDocument{}, requestkeys.ErrResultDeleted
+			}
+			return document, err
+		},
+	})
+}
+
+func (r *Recipes) create(ctx context.Context, draft RecipeDraft) (RecipeDocument, error) {
 	var saved RecipeDocument
 	err := r.transactions.InTransaction(ctx, func(ctx context.Context) error {
 		recipe, err := r.withFoodsAndRememberedLinks(ctx, draft, 0, nil)

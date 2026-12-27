@@ -91,7 +91,9 @@ func (c *Call) Number(name string) int64 {
 }
 
 // Send calls an operation the command lists in Uses. params fills the {name}
-// parts of the path; the others go in the query. A nil body sends none.
+// parts of the path; the others go in the query. A nil body sends none. An
+// operation listed with requestKeyField is sent under a request key, and once
+// more when its answer is lost. Nothing else is ever sent twice.
 func (c *Call) Send(ctx context.Context, operation Operation, params map[string]string, body any) (json.RawMessage, error) {
 	index := slices.IndexFunc(c.command.Uses, func(use Use) bool { return use.Operation == operation })
 	if index < 0 {
@@ -110,6 +112,9 @@ func (c *Call) Send(ctx context.Context, operation Operation, params map[string]
 	}
 	if len(query) > 0 {
 		path += "?" + query.Encode()
+	}
+	if c.command.Uses[index].takesRequestKey() {
+		return c.sendOnce(ctx, operation, path, body)
 	}
 	return c.client.Request(ctx, operation.Method, path, body)
 }

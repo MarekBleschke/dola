@@ -54,6 +54,17 @@ To add one, give the command `Options: withDeleteOptions()`, which takes any opt
 
 Test that without `--yes` and with `--dry-run` nothing changes.
 
+## Send a request key
+
+An operation that makes something new takes a `Request-Key` header, so that it can be sent again without making it twice ([Ziva's ADR 0014](../../apps/ziva/docs/adr/0014-request-keys-let-a-lost-create-be-repeated.md)). For its command:
+
+1. List `requestKeyField` among the operation's fields in `Uses`. `call.Send` then makes a key and, when the answer is lost, sends the same request once more. It returns `outcome_unknown` with the key when that fails too, and gives `key_reused` and `result_deleted` their codes.
+2. Add `requestKeyOption` to the command's `Options`, which lets the key be given to repeat the command. A test fails without it.
+3. Send at most one operation with a key per command: they would share it, and Ziva refuses a key for a second change.
+4. Test it through `ziva.LosingAnswers(t, 1)`, a server address that loses the first answer after Ziva saved.
+
+A change without a key is never sent again.
+
 ## Stay in step with the API
 
 The sync check in [`internal/apisync`](internal/apisync) compares the committed OpenAPI document with the command table. It fails for an operation, parameter or body field that no command lists in its `Uses`, and says what to do:

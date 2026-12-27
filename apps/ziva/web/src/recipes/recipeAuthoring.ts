@@ -3,6 +3,7 @@ import { useState } from "react";
 import { api } from "../api/client";
 import type { components } from "../api/schema";
 import { useReloadHold } from "../useReloadHold";
+import { useRequestKey, type SendOnce } from "../useRequestKey";
 import { currentPlanViewKey } from "../plans/currentPlan";
 import { foodsKey } from "../foods/foods";
 import { planDocumentsKey, plansKey, planViewsKey } from "../plans/planData";
@@ -24,7 +25,7 @@ function partialOverride(draft: RecipeDraft): ApiProblem | undefined {
   };
 }
 
-async function saveRecipe(existing: Pick<RecipeDocument, "id" | "revision"> | undefined, draft: RecipeDraft) {
+async function saveRecipe(existing: Pick<RecipeDocument, "id" | "revision"> | undefined, draft: RecipeDraft, sendOnce: SendOnce) {
   const partial = partialOverride(draft);
   if (partial) throw partial;
   const invalid = [
@@ -45,7 +46,7 @@ async function saveRecipe(existing: Pick<RecipeDocument, "id" | "revision"> | un
         params: { path: { id: existing.id } },
         body: { ...body, revision: existing.revision },
       })
-    : await api.POST("/recipes", { body });
+    : await sendOnce(body, (header) => api.POST("/recipes", { params: { header }, body }));
   if (error) throw error;
   return data;
 }
@@ -79,9 +80,10 @@ export function useRecipeDraft(recipe?: RecipeDocument, onSaved?: (document: Rec
     setDirty(false);
   }
 
+  const sendOnce = useRequestKey();
   const save = useMutation<RecipeDocument, ApiProblem, RecipeDraft>({
     networkMode: "always",
-    mutationFn: (submitted) => saveRecipe(recipe && { id: recipe.id, revision }, submitted),
+    mutationFn: (submitted) => saveRecipe(recipe && { id: recipe.id, revision }, submitted, sendOnce),
     onMutate: () => {
       setFailure(undefined);
     },

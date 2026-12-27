@@ -12,6 +12,21 @@ CREATE TABLE platform_schema (
   version INTEGER NOT NULL
 ) STRICT;
 
+-- The changes made under a request key, so that a repeat changes nothing.
+-- operation is the API's operation ID, fingerprint a hash of the content asked
+-- for, and made a JSON list of the ids of what the change made. A key is saved
+-- with its change and deleted 30 days later. created_at is in UTC, as
+-- 2026-01-31T18:00:00Z.
+CREATE TABLE platform_request_keys (
+  key         TEXT PRIMARY KEY CHECK (key <> ''),
+  operation   TEXT NOT NULL,
+  fingerprint TEXT NOT NULL,
+  made        TEXT NOT NULL CHECK (json_valid(made)),
+  created_at  TEXT NOT NULL
+) STRICT, WITHOUT ROWID;
+
+CREATE INDEX platform_request_keys_created_at ON platform_request_keys (created_at);
+
 -- NOCASE folds ASCII only, so the use case still compares names in full.
 CREATE TABLE mealprep_meal_types (
   id       INTEGER PRIMARY KEY,
@@ -29,8 +44,10 @@ CREATE TABLE mealprep_variant_groups (
 
 -- The override_ columns hold the macro override per serving: all four or none.
 -- variant_group_id is the variant group the recipe belongs to, NULL for none.
+-- AUTOINCREMENT keeps a deleted recipe's id from naming the next recipe made, so
+-- that a request key never leads to another recipe.
 CREATE TABLE mealprep_recipes (
-  id                INTEGER PRIMARY KEY,
+  id                INTEGER PRIMARY KEY AUTOINCREMENT,
   revision          INTEGER NOT NULL DEFAULT 1,
   name              TEXT NOT NULL CHECK (trim(name) <> ''),
   servings          REAL NOT NULL CHECK (servings > 0),

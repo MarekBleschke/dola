@@ -60,6 +60,11 @@ func New(baseURL string) (*Client, error) {
 // *UnreachableError. A change that Ziva may have saved, although its answer was
 // lost, fails with *UnknownOutcomeError. Nothing is sent again.
 func (c *Client) Request(ctx context.Context, method, apiPath string, body any) (json.RawMessage, error) {
+	return c.send(ctx, method, apiPath, "", body)
+}
+
+// send sends one request, with a request key unless it is empty.
+func (c *Client) send(ctx context.Context, method, apiPath, key string, body any) (json.RawMessage, error) {
 	requestURL, err := c.requestURL(apiPath)
 	if err != nil {
 		return nil, err
@@ -82,6 +87,9 @@ func (c *Client) Request(ctx context.Context, method, apiPath string, body any) 
 		return nil, fmt.Errorf("making Ziva API request: %w", err)
 	}
 	request.Header.Set("Accept", "application/json")
+	if key != "" {
+		request.Header.Set(RequestKeyHeader, key)
+	}
 	if body != nil {
 		request.Header.Set("Content-Type", "application/json")
 	}
@@ -164,7 +172,12 @@ func (e *UnreachableError) Error() string {
 }
 
 // UnknownOutcomeError is a change that was sent, but whose answer was lost.
-type UnknownOutcomeError struct{ Address, Reason string }
+type UnknownOutcomeError struct {
+	Address, Reason string
+	// RequestKey is the key the change was sent under, empty for none. Sent
+	// again under it, the change can't be made twice.
+	RequestKey string
+}
 
 func (e *UnknownOutcomeError) Error() string {
 	return fmt.Sprintf("Ziva at %s may have saved the change, but its answer was lost: %s", e.Address, e.Reason)
@@ -173,6 +186,7 @@ func (e *UnknownOutcomeError) Error() string {
 // ResponseError describes an unsuccessful response.
 type ResponseError struct {
 	StatusCode int
+	Type       string // tells apart problems with one status; empty for most
 	Message    string
 	Errors     json.RawMessage // Ziva's validation problems, one per field
 	Address    string
@@ -185,6 +199,7 @@ func (e *ResponseError) Error() string { return e.Message }
 
 func responseError(method, apiPath string, status int, body []byte) *ResponseError {
 	var problem struct {
+		Type   string
 		Title  string
 		Detail string
 		Errors json.RawMessage
@@ -199,5 +214,5 @@ func responseError(method, apiPath string, status int, body []byte) *ResponseErr
 	if message == "" {
 		message = problem.Title
 	}
-	return &ResponseError{StatusCode: status, Message: message, Errors: problem.Errors, Problem: true}
+	return &ResponseError{StatusCode: status, Type: problem.Type, Message: message, Errors: problem.Errors, Problem: true}
 }

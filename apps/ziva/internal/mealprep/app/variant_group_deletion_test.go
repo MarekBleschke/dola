@@ -47,7 +47,7 @@ func TestDeletingAVariantGroupWithItsRecipesTurnsTheirMealsIntoPlaceholdersKeepi
 	owsianka, _ := groups.Create(ctx, "Owsianka")
 	banana := createIn(t, recipes, "Owsianka z bananem", owsianka.ID)
 	apple := createIn(t, recipes, "Owsianka z jabłkiem", owsianka.ID)
-	other, err := recipes.Create(ctx, lentilSoup())
+	other, err := recipes.Create(ctx, "", lentilSoup())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func TestTheDeletionPreviewCountsThePlanMealsThatWouldBecomePlaceholders(t *test
 	owsianka, _ := groups.Create(ctx, "Owsianka")
 	banana := createIn(t, recipes, "Owsianka z bananem", owsianka.ID)
 	createIn(t, recipes, "Owsianka z jabłkiem", owsianka.ID)
-	other, _ := recipes.Create(ctx, lentilSoup())
+	other, _ := recipes.Create(ctx, "", lentilSoup())
 	store.plans = newFakePlanStore(
 		app.Plan{ID: 1, Days: []app.PlanDay{{Meals: []app.PlanMeal{{RecipeID: &banana.ID}, {RecipeID: &other.ID}}}, {Meals: []app.PlanMeal{{RecipeID: &banana.ID}}}}},
 		app.Plan{ID: 2, Days: []app.PlanDay{{Meals: []app.PlanMeal{{RecipeID: &banana.ID}, {PlaceholderName: "Toast"}}}}},
@@ -141,7 +141,7 @@ func TestAVariantGroupWithRecipesIsDeletedOnlyOnceTheirFateIsChosen(t *testing.T
 }
 
 func newRecipes(store *fakeRecipeStore) *app.Recipes {
-	return app.NewRecipes(store, knownFoods{}, &fakeLinkMemory{}, noTransactions{}, strings.Compare)
+	return app.NewRecipes(store, knownFoods{}, &fakeLinkMemory{}, noTransactions{}, nil, strings.Compare)
 }
 
 // createIn saves a recipe named name in the variant group.
@@ -150,7 +150,7 @@ func createIn(t *testing.T, recipes *app.Recipes, name string, group domain.Vari
 	draft := lentilSoup()
 	draft.Name = name
 	draft.VariantGroup = groupID(group)
-	created, err := recipes.Create(context.Background(), draft)
+	created, err := recipes.Create(context.Background(), "", draft)
 	if err != nil {
 		t.Fatal(err)
 	}

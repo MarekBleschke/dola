@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/MarekBleschke/dola/apps/ziva/internal/mealprep/domain"
+	"github.com/MarekBleschke/dola/apps/ziva/internal/platform/requestkeys"
 )
 
 // ErrRecipeNotInVariantGroup says a recipe can't be duplicated as a variant
@@ -14,8 +15,20 @@ var ErrRecipeNotInVariantGroup = errors.New("recipe is not in a variant group")
 // DuplicateAsVariant saves a copy of recipe id under name, in the same variant
 // group, and returns it. The copy has the original's ingredients (with their
 // food links), servings, description, tags and macro override; the original is
-// left alone. The name follows the rules of any recipe's name.
-func (r *Recipes) DuplicateAsVariant(ctx context.Context, id domain.RecipeID, name string) (RecipeDocument, error) {
+// left alone. The name follows the rules of any recipe's name. Repeated under
+// the same key, it returns the copy made the first time, whatever has become of
+// the original.
+func (r *Recipes) DuplicateAsVariant(ctx context.Context, key requestkeys.Key, id domain.RecipeID, name string) (RecipeDocument, error) {
+	content := struct {
+		ID   domain.RecipeID
+		Name string
+	}{id, name}
+	return r.createOnce(ctx, key, "duplicate-recipe-as-variant", content, func(ctx context.Context) (RecipeDocument, error) {
+		return r.duplicateAsVariant(ctx, id, name)
+	})
+}
+
+func (r *Recipes) duplicateAsVariant(ctx context.Context, id domain.RecipeID, name string) (RecipeDocument, error) {
 	original, err := r.store.Recipe(ctx, id)
 	if err != nil {
 		return RecipeDocument{}, err
@@ -41,5 +54,5 @@ func (r *Recipes) DuplicateAsVariant(ctx context.Context, id domain.RecipeID, na
 		}
 		draft.Ingredients = append(draft.Ingredients, copied)
 	}
-	return r.Create(ctx, draft)
+	return r.create(ctx, draft)
 }

@@ -23,6 +23,8 @@ import (
 	"github.com/MarekBleschke/dola/apps/ziva/internal/platform/collation"
 	"github.com/MarekBleschke/dola/apps/ziva/internal/platform/config"
 	"github.com/MarekBleschke/dola/apps/ziva/internal/platform/database"
+	"github.com/MarekBleschke/dola/apps/ziva/internal/platform/requestkeys"
+	"github.com/MarekBleschke/dola/apps/ziva/internal/platform/requestkeystore"
 	"github.com/MarekBleschke/dola/packages/backend/cli"
 	"github.com/MarekBleschke/dola/packages/backend/httpserver"
 )
@@ -45,11 +47,12 @@ func NewServer(frontend fs.FS, db *sql.DB, catalog *mealprepcatalog.Catalog, com
 		Frontend:     frontend,
 		AllowedHosts: allowedHosts,
 	})
+	keys := requestkeys.New(requestkeystore.New(db), time.Now)
 	mealTypes := mealprepstore.NewMealTypes(db)
 	plans := mealprepapp.NewPlans(mealprepstore.NewPlans(db), mealTypes, compare, time.Now)
 	foods := mealprepapp.NewFoods(mealprepstore.NewFoods(db), catalog, compare)
 	transactions := mealprepstore.NewTransactions(db)
-	recipes := mealprepapp.NewRecipes(mealprepstore.NewRecipes(db), foods, mealprepstore.NewIngredientLinks(db), transactions, compare)
+	recipes := mealprepapp.NewRecipes(mealprepstore.NewRecipes(db), foods, mealprepstore.NewIngredientLinks(db), transactions, keys, compare)
 	lists := mealprepapp.NewGroceryLists(mealprepstore.NewGroceryLists(db), plans, time.Now)
 	mealprepapi.RegisterGroceryLists(server.API, lists)
 	mealprepapi.Register(server.API, mealprepapp.NewMealTypes(mealTypes), recipes, plans)

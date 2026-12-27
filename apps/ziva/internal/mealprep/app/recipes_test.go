@@ -151,9 +151,9 @@ func locations(found map[string]string) []string {
 
 func TestACreatedRecipeCanBeReadBackWhole(t *testing.T) {
 	ctx := context.Background()
-	recipes := app.NewRecipes(newFakeRecipeStore(), knownFoods{}, &fakeLinkMemory{}, noTransactions{}, strings.Compare)
+	recipes := app.NewRecipes(newFakeRecipeStore(), knownFoods{}, &fakeLinkMemory{}, noTransactions{}, nil, strings.Compare)
 
-	created, err := recipes.Create(ctx, lentilSoup())
+	created, err := recipes.Create(ctx, "", lentilSoup())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,7 +183,7 @@ func TestServingsDefaultToOne(t *testing.T) {
 	draft := lentilSoup()
 	draft.Servings = nil
 
-	got, err := app.NewRecipes(newFakeRecipeStore(), knownFoods{}, &fakeLinkMemory{}, noTransactions{}, strings.Compare).Create(context.Background(), draft)
+	got, err := app.NewRecipes(newFakeRecipeStore(), knownFoods{}, &fakeLinkMemory{}, noTransactions{}, nil, strings.Compare).Create(context.Background(), "", draft)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -197,7 +197,7 @@ func TestServingsCanBeFractional(t *testing.T) {
 	draft := lentilSoup()
 	draft.Servings = servings(1.5)
 
-	got, err := app.NewRecipes(newFakeRecipeStore(), knownFoods{}, &fakeLinkMemory{}, noTransactions{}, strings.Compare).Create(context.Background(), draft)
+	got, err := app.NewRecipes(newFakeRecipeStore(), knownFoods{}, &fakeLinkMemory{}, noTransactions{}, nil, strings.Compare).Create(context.Background(), "", draft)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,7 +220,7 @@ func TestEveryProblemInARecipeIsReportedAtOnce(t *testing.T) {
 		},
 	}
 
-	_, err := app.NewRecipes(store, knownFoods{}, &fakeLinkMemory{}, noTransactions{}, strings.Compare).Create(context.Background(), draft)
+	_, err := app.NewRecipes(store, knownFoods{}, &fakeLinkMemory{}, noTransactions{}, nil, strings.Compare).Create(context.Background(), "", draft)
 
 	got := problems(t, err)
 	want := []string{
@@ -244,7 +244,7 @@ func TestServingsAndAmountsBelowZeroAreRejected(t *testing.T) {
 	draft.Servings = servings(-1)
 	draft.Ingredients = []app.IngredientDraft{{Amount: -2, Name: "lemons"}}
 
-	_, err := app.NewRecipes(newFakeRecipeStore(), knownFoods{}, &fakeLinkMemory{}, noTransactions{}, strings.Compare).Create(context.Background(), draft)
+	_, err := app.NewRecipes(newFakeRecipeStore(), knownFoods{}, &fakeLinkMemory{}, noTransactions{}, nil, strings.Compare).Create(context.Background(), "", draft)
 
 	got := problems(t, err)
 	if want := []string{"ingredients[0].amount", "servings"}; !slices.Equal(locations(got), want) {
@@ -258,7 +258,7 @@ func TestSavingTidiesTheTextOfARecipe(t *testing.T) {
 	draft.Tags = []string{" soup", "", "vegan", "Soup", "  "}
 	draft.Ingredients = []app.IngredientDraft{{Amount: 2, Unit: " g ", Name: " lemons "}}
 
-	got, err := app.NewRecipes(newFakeRecipeStore(), knownFoods{}, &fakeLinkMemory{}, noTransactions{}, strings.Compare).Create(context.Background(), draft)
+	got, err := app.NewRecipes(newFakeRecipeStore(), knownFoods{}, &fakeLinkMemory{}, noTransactions{}, nil, strings.Compare).Create(context.Background(), "", draft)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -276,8 +276,8 @@ func TestSavingTidiesTheTextOfARecipe(t *testing.T) {
 
 func TestSavingReplacesTheWholeDocument(t *testing.T) {
 	ctx := context.Background()
-	recipes := app.NewRecipes(newFakeRecipeStore(), knownFoods{}, &fakeLinkMemory{}, noTransactions{}, strings.Compare)
-	created, err := recipes.Create(ctx, lentilSoup())
+	recipes := app.NewRecipes(newFakeRecipeStore(), knownFoods{}, &fakeLinkMemory{}, noTransactions{}, nil, strings.Compare)
+	created, err := recipes.Create(ctx, "", lentilSoup())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -311,8 +311,8 @@ func TestSavingReplacesTheWholeDocument(t *testing.T) {
 
 func TestRenamingARecipeKeepsItsIdentity(t *testing.T) {
 	ctx := context.Background()
-	recipes := app.NewRecipes(newFakeRecipeStore(), knownFoods{}, &fakeLinkMemory{}, noTransactions{}, strings.Compare)
-	created, err := recipes.Create(ctx, lentilSoup())
+	recipes := app.NewRecipes(newFakeRecipeStore(), knownFoods{}, &fakeLinkMemory{}, noTransactions{}, nil, strings.Compare)
+	created, err := recipes.Create(ctx, "", lentilSoup())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -332,8 +332,8 @@ func TestRenamingARecipeKeepsItsIdentity(t *testing.T) {
 func TestEverySaveRevalidatesTheWholeDocument(t *testing.T) {
 	ctx := context.Background()
 	store := newFakeRecipeStore()
-	recipes := app.NewRecipes(store, knownFoods{}, &fakeLinkMemory{}, noTransactions{}, strings.Compare)
-	created, err := recipes.Create(ctx, lentilSoup())
+	recipes := app.NewRecipes(store, knownFoods{}, &fakeLinkMemory{}, noTransactions{}, nil, strings.Compare)
+	created, err := recipes.Create(ctx, "", lentilSoup())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -355,8 +355,8 @@ func TestEverySaveRevalidatesTheWholeDocument(t *testing.T) {
 func TestASaveFromAnOldRevisionIsStaleAndChangesNothing(t *testing.T) {
 	ctx := context.Background()
 	store := newFakeRecipeStore()
-	recipes := app.NewRecipes(store, knownFoods{}, &fakeLinkMemory{}, noTransactions{}, strings.Compare)
-	created, err := recipes.Create(ctx, lentilSoup())
+	recipes := app.NewRecipes(store, knownFoods{}, &fakeLinkMemory{}, noTransactions{}, nil, strings.Compare)
+	created, err := recipes.Create(ctx, "", lentilSoup())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -380,8 +380,8 @@ func TestASaveFromAnOldRevisionIsStaleAndChangesNothing(t *testing.T) {
 
 func TestAStaleSaveIsStaleEvenWhenItsDraftIsInvalid(t *testing.T) {
 	ctx := context.Background()
-	recipes := app.NewRecipes(newFakeRecipeStore(), knownFoods{}, &fakeLinkMemory{}, noTransactions{}, strings.Compare)
-	created, err := recipes.Create(ctx, lentilSoup())
+	recipes := app.NewRecipes(newFakeRecipeStore(), knownFoods{}, &fakeLinkMemory{}, noTransactions{}, nil, strings.Compare)
+	created, err := recipes.Create(ctx, "", lentilSoup())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -400,7 +400,7 @@ func TestAStaleSaveIsStaleEvenWhenItsDraftIsInvalid(t *testing.T) {
 
 func TestAnUnknownRecipeIsNotFound(t *testing.T) {
 	ctx := context.Background()
-	recipes := app.NewRecipes(newFakeRecipeStore(), knownFoods{}, &fakeLinkMemory{}, noTransactions{}, strings.Compare)
+	recipes := app.NewRecipes(newFakeRecipeStore(), knownFoods{}, &fakeLinkMemory{}, noTransactions{}, nil, strings.Compare)
 
 	if _, err := recipes.Get(ctx, 99); !errors.Is(err, app.ErrRecipeNotFound) {
 		t.Errorf("Get() error = %v, want ErrRecipeNotFound", err)
@@ -414,7 +414,7 @@ func TestSavingAcceptsARecipeWithNoIngredients(t *testing.T) {
 	draft := lentilSoup()
 	draft.Ingredients = nil
 
-	got, err := app.NewRecipes(newFakeRecipeStore(), knownFoods{}, &fakeLinkMemory{}, noTransactions{}, strings.Compare).Create(context.Background(), draft)
+	got, err := app.NewRecipes(newFakeRecipeStore(), knownFoods{}, &fakeLinkMemory{}, noTransactions{}, nil, strings.Compare).Create(context.Background(), "", draft)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -429,7 +429,7 @@ func TestASaveReportsAStoreFailure(t *testing.T) {
 	store := newFakeRecipeStore()
 	store.err = failure
 
-	_, err := app.NewRecipes(store, knownFoods{}, &fakeLinkMemory{}, noTransactions{}, strings.Compare).Create(context.Background(), lentilSoup())
+	_, err := app.NewRecipes(store, knownFoods{}, &fakeLinkMemory{}, noTransactions{}, nil, strings.Compare).Create(context.Background(), "", lentilSoup())
 
 	if !errors.Is(err, failure) {
 		t.Errorf("Create() error = %v, want %v", err, failure)
@@ -442,9 +442,9 @@ func TestTheLibraryIsSortedByNameInTheLocale(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	recipes := app.NewRecipes(newFakeRecipeStore(), knownFoods{}, &fakeLinkMemory{}, noTransactions{}, polish)
+	recipes := app.NewRecipes(newFakeRecipeStore(), knownFoods{}, &fakeLinkMemory{}, noTransactions{}, nil, polish)
 	for _, name := range []string{"zupa", "śmietana", "Sernik", "tarta", "Omlet"} {
-		if _, err := recipes.Create(ctx, app.RecipeDraft{Name: name}); err != nil {
+		if _, err := recipes.Create(ctx, "", app.RecipeDraft{Name: name}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -466,12 +466,12 @@ func TestTheLibraryIsSortedByNameInTheLocale(t *testing.T) {
 
 func TestRecipesThatCompareEqualKeepAStableOrder(t *testing.T) {
 	ctx := context.Background()
-	recipes := app.NewRecipes(newFakeRecipeStore(), knownFoods{}, &fakeLinkMemory{}, noTransactions{}, func(string, string) int { return 0 })
-	first, err := recipes.Create(ctx, app.RecipeDraft{Name: "Soup"})
+	recipes := app.NewRecipes(newFakeRecipeStore(), knownFoods{}, &fakeLinkMemory{}, noTransactions{}, nil, func(string, string) int { return 0 })
+	first, err := recipes.Create(ctx, "", app.RecipeDraft{Name: "Soup"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := recipes.Create(ctx, app.RecipeDraft{Name: "soup"})
+	second, err := recipes.Create(ctx, "", app.RecipeDraft{Name: "soup"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -491,7 +491,7 @@ func TestListingTheLibraryReportsAStoreFailure(t *testing.T) {
 	store := newFakeRecipeStore()
 	store.err = failure
 
-	_, err := app.NewRecipes(store, knownFoods{}, &fakeLinkMemory{}, noTransactions{}, strings.Compare).List(context.Background())
+	_, err := app.NewRecipes(store, knownFoods{}, &fakeLinkMemory{}, noTransactions{}, nil, strings.Compare).List(context.Background())
 
 	if !errors.Is(err, failure) {
 		t.Errorf("List() error = %v, want %v", err, failure)
@@ -500,8 +500,8 @@ func TestListingTheLibraryReportsAStoreFailure(t *testing.T) {
 
 func TestDeletingARecipeRemovesItFromTheLibrary(t *testing.T) {
 	ctx := context.Background()
-	recipes := app.NewRecipes(newFakeRecipeStore(), knownFoods{}, &fakeLinkMemory{}, noTransactions{}, strings.Compare)
-	created, err := recipes.Create(ctx, lentilSoup())
+	recipes := app.NewRecipes(newFakeRecipeStore(), knownFoods{}, &fakeLinkMemory{}, noTransactions{}, nil, strings.Compare)
+	created, err := recipes.Create(ctx, "", lentilSoup())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -552,8 +552,8 @@ func (f *fakeRecipeStore) DeleteRecipe(ctx context.Context, id domain.RecipeID) 
 func TestDeletedRecipeMealsBecomeNamedPlaceholdersWithWarnings(t *testing.T) {
 	ctx := context.Background()
 	storage := newFakeRecipeStore()
-	recipes := app.NewRecipes(storage, knownFoods{}, &fakeLinkMemory{}, noTransactions{}, strings.Compare)
-	recipe, err := recipes.Create(ctx, lentilSoup())
+	recipes := app.NewRecipes(storage, knownFoods{}, &fakeLinkMemory{}, noTransactions{}, nil, strings.Compare)
+	recipe, err := recipes.Create(ctx, "", lentilSoup())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -104,7 +104,7 @@ func planAPIOver(t *testing.T, plans *fakePlanStore) humatest.TestAPI {
 	mealTypes := &fakeMealTypeStore{mealTypes: []app.MealType{{ID: 2, Name: "Lunch"}}}
 	api.Register(testAPI,
 		app.NewMealTypes(mealTypes),
-		app.NewRecipes(&fakeRecipeStore{}, knownFoods{}, &fakeLinkMemory{}, noTransactions{}, strings.Compare),
+		app.NewRecipes(&fakeRecipeStore{}, knownFoods{}, &fakeLinkMemory{}, noTransactions{}, nil, strings.Compare),
 		app.NewPlans(plans, mealTypes, strings.Compare, func() time.Time { return changed }))
 	return testAPI
 }

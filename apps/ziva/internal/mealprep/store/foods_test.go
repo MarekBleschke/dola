@@ -32,7 +32,7 @@ func TestAFoodIsStoredWhole(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := oatsFood()
-	want.ID = created.ID
+	want.ID, want.Revision = created.ID, 1
 	if !reflect.DeepEqual(created, want) {
 		t.Errorf("CreateFood() = %+v, want %+v", created, want)
 	}
@@ -83,15 +83,24 @@ func TestUpdatingAFoodReplacesItsPortions(t *testing.T) {
 	changed.Barcode = ""
 	changed.Portions = []domain.Portion{{Name: "ŁYŻKA", Amount: 12}}
 
-	updated, err := foods.UpdateFood(ctx, changed)
+	updated, err := foods.UpdateFood(ctx, changed, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
+	changed.Revision = 2
 	if !reflect.DeepEqual(updated, changed) {
 		t.Errorf("UpdateFood() = %+v, want %+v", updated, changed)
 	}
-	if _, err := foods.UpdateFood(ctx, domain.Food{ID: 404, Name: "x", Basis: domain.BasisGrams}); !errors.Is(err, app.ErrFoodNotFound) {
+	if _, err := foods.UpdateFood(ctx, domain.Food{ID: 404, Name: "x", Basis: domain.BasisGrams}, 1); !errors.Is(err, app.ErrFoodNotFound) {
 		t.Errorf("UpdateFood(404) error = %v, want ErrFoodNotFound", err)
+	}
+	stale := changed
+	stale.Portions = nil
+	if _, err := foods.UpdateFood(ctx, stale, 1); !errors.Is(err, app.ErrStaleFood) {
+		t.Errorf("UpdateFood() from revision 1 error = %v, want ErrStaleFood", err)
+	}
+	if read, err := foods.Food(ctx, created.ID); err != nil || !reflect.DeepEqual(read, changed) {
+		t.Errorf("after the refusal Food() = %+v, %v, want %+v", read, err, changed)
 	}
 }
 
@@ -112,7 +121,7 @@ func TestTheDatabaseRefusesASecondFoodWithTheSameBarcode(t *testing.T) {
 		t.Fatal(err)
 	}
 	created.Barcode = "05900259000002"
-	if _, err := foods.UpdateFood(ctx, created); !errors.Is(err, app.ErrFoodBarcodeTaken) {
+	if _, err := foods.UpdateFood(ctx, created, 1); !errors.Is(err, app.ErrFoodBarcodeTaken) {
 		t.Errorf("UpdateFood() error = %v, want ErrFoodBarcodeTaken", err)
 	}
 }

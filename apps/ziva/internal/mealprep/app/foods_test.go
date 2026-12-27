@@ -62,12 +62,12 @@ func (f *fakeFoodStore) CreateFood(_ context.Context, food domain.Food) (domain.
 		return domain.Food{}, app.ErrFoodBarcodeTaken
 	}
 	f.nextID++
-	food.ID = f.nextID
+	food.ID, food.Revision = f.nextID, 1
 	f.foods = append(f.foods, food)
 	return food, nil
 }
 
-func (f *fakeFoodStore) UpdateFood(_ context.Context, food domain.Food) (domain.Food, error) {
+func (f *fakeFoodStore) UpdateFood(_ context.Context, food domain.Food, revision int64) (domain.Food, error) {
 	if f.taken(food) {
 		return domain.Food{}, app.ErrFoodBarcodeTaken
 	}
@@ -75,6 +75,10 @@ func (f *fakeFoodStore) UpdateFood(_ context.Context, food domain.Food) (domain.
 	if at < 0 {
 		return domain.Food{}, app.ErrFoodNotFound
 	}
+	if f.foods[at].Revision != revision {
+		return domain.Food{}, app.ErrStaleFood
+	}
+	food.Revision = revision + 1
 	f.foods[at] = food
 	return food, nil
 }
@@ -102,7 +106,7 @@ func newFoods(t *testing.T) (*app.Foods, *fakeFoodStore) {
 		t.Fatal(err)
 	}
 	store := &fakeFoodStore{}
-	return app.NewFoods(store, (*fakeCatalog)(nil), compare), store
+	return app.NewFoods(store, (*fakeCatalog)(nil), nil, compare), store
 }
 
 func food(name string) domain.Food {
@@ -122,7 +126,7 @@ func TestCreatingAFoodTidiesItAndStoresItsBarcodeAsGTIN14(t *testing.T) {
 	draft := food("  Jogurt ")
 	draft.Barcode = "5900259000002"
 
-	created, err := foods.Create(t.Context(), draft)
+	created, err := foods.Create(t.Context(), "", draft)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +141,7 @@ func TestCreatingAFoodTidiesItAndStoresItsBarcodeAsGTIN14(t *testing.T) {
 
 func TestAnInvalidFoodIsRefusedWithEveryProblem(t *testing.T) {
 	foods, store := newFoods(t)
-	_, err := foods.Create(t.Context(), domain.Food{Basis: domain.BasisGrams, Portions: []domain.Portion{{Name: "szt", Amount: 0}}})
+	_, err := foods.Create(t.Context(), "", domain.Food{Basis: domain.BasisGrams, Portions: []domain.Portion{{Name: "szt", Amount: 0}}})
 
 	var invalid *app.InvalidFoodError
 	if !errors.As(err, &invalid) || len(invalid.Problems) != 2 {
@@ -152,13 +156,13 @@ func TestABarcodeBelongsToAtMostOneFood(t *testing.T) {
 	foods, _ := newFoods(t)
 	first := food("Jogurt naturalny")
 	first.Barcode = "5900259000002"
-	if _, err := foods.Create(t.Context(), first); err != nil {
+	if _, err := foods.Create(t.Context(), "", first); err != nil {
 		t.Fatal(err)
 	}
 	second := food("Jogurt grecki")
 	second.Barcode = "05900259000002"
 
-	_, err := foods.Create(t.Context(), second)
+	_, err := foods.Create(t.Context(), "", second)
 
 	var invalid *app.InvalidFoodError
 	if !errors.As(err, &invalid) {
@@ -174,19 +178,39 @@ func TestAFoodKeepsItsOwnBarcodeWhenUpdated(t *testing.T) {
 	foods, _ := newFoods(t)
 	draft := food("Jogurt")
 	draft.Barcode = "5900259000002"
-	created, err := foods.Create(t.Context(), draft)
+	created, err := foods.Create(t.Context(), "", draft)
 	if err != nil {
 		t.Fatal(err)
 	}
 	draft.Name = "Jogurt naturalny"
 	draft.Portions = []domain.Portion{{Name: "kubek", Amount: 150}}
 
-	updated, err := foods.Update(t.Context(), created.ID, draft)
+	updated, err := foods.Update(t.Context(), created.ID, created.Revision, draft)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if updated.ID != created.ID || updated.Name != "Jogurt naturalny" || len(updated.Portions) != 1 {
 		t.Errorf("Update() = %+v", updated)
+	}
+}
+
+func TestAnUpdateOfAnOldRevisionIsRefusedBeforeItsProblems(t *testing.T) {
+	foods, _ := newFoods(t)
+	created, err := foods.Create(t.Context(), "", food("Kefir"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := foods.Update(t.Context(), created.ID, created.Revision, food("Kefir 2%")); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, name := range []string{"Kefir bio", ""} {
+		if _, err := foods.Update(t.Context(), created.ID, created.Revision, food(name)); !errors.Is(err, app.ErrStaleFood) {
+			t.Errorf("Update(%q) error = %v, want ErrStaleFood", name, err)
+		}
+	}
+	if read, err := foods.Get(t.Context(), created.ID); err != nil || read.Name != "Kefir 2%" {
+		t.Errorf("Get() = %+v, %v; want the first update kept", read, err)
 	}
 }
 
@@ -197,7 +221,7 @@ func TestABarcodeTakenWhileSavingIsRefusedToo(t *testing.T) {
 	// The use case's own check sees no clash when the other food arrives late.
 	racing := &lateBarcodeStore{fakeFoodStore: store}
 
-	_, err := app.NewFoods(racing, (*fakeCatalog)(nil), func(a, b string) int { return 0 }).Create(t.Context(), draft)
+	_, err := app.NewFoods(racing, (*fakeCatalog)(nil), nil, func(a, b string) int { return 0 }).Create(t.Context(), "", draft)
 
 	var invalid *app.InvalidFoodError
 	if !errors.As(err, &invalid) || invalid.Problems[0].Message != "Another food already has this barcode." {
@@ -213,7 +237,7 @@ func (lateBarcodeStore) FoodByBarcode(context.Context, string) (domain.Food, boo
 
 func TestUpdatingOrDeletingAMissingFoodSaysSo(t *testing.T) {
 	foods, _ := newFoods(t)
-	if _, err := foods.Update(t.Context(), 99, food("Kefir")); !errors.Is(err, app.ErrFoodNotFound) {
+	if _, err := foods.Update(t.Context(), 99, 1, food("Kefir")); !errors.Is(err, app.ErrFoodNotFound) {
 		t.Errorf("Update() error = %v, want ErrFoodNotFound", err)
 	}
 	if _, err := foods.RecipesUsing(t.Context(), 99); !errors.Is(err, app.ErrFoodNotFound) {
@@ -226,7 +250,7 @@ func TestUpdatingOrDeletingAMissingFoodSaysSo(t *testing.T) {
 
 func TestDeletingAFoodRemovesItAndSaysHowManyRecipesItUnlinked(t *testing.T) {
 	foods, store := newFoods(t)
-	created, err := foods.Create(t.Context(), food("Kefir"))
+	created, err := foods.Create(t.Context(), "", food("Kefir"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -249,7 +273,7 @@ func TestDeletingAFoodRemovesItAndSaysHowManyRecipesItUnlinked(t *testing.T) {
 func TestSearchingFoodsMatchesWordPrefixesAndSortsByName(t *testing.T) {
 	foods, _ := newFoods(t)
 	for _, name := range []string{"Ser żółty", "Płatki owsiane", "Płatki kukurydziane", "Żurek", "Zupa"} {
-		if _, err := foods.Create(t.Context(), food(name)); err != nil {
+		if _, err := foods.Create(t.Context(), "", food(name)); err != nil {
 			t.Fatal(err)
 		}
 	}

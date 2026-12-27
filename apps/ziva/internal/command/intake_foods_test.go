@@ -2,9 +2,11 @@ package command_test
 
 import (
 	"database/sql"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -34,6 +36,7 @@ func newWiredWithCatalog(t *testing.T) *wired {
 
 type intakeFood struct {
 	ID       int64              `json:"id"`
+	Revision int64              `json:"revision"`
 	Name     string             `json:"name"`
 	Basis    string             `json:"basis"`
 	Macros   map[string]float64 `json:"macros"`
@@ -91,6 +94,32 @@ func TestAFoodEntryOfACatalogProductCopiesItIntoAFoodOnce(t *testing.T) {
 	}
 	if got := day.MealTypes[1].Entries[0].Food.FoodID; got != foods[0].ID {
 		t.Errorf("second entry copies food %d, want %d", got, foods[0].ID)
+	}
+}
+
+// Foods made by recipes and intake entries start at revision 1 like any other,
+// and using a Food again is no save of it, so an open editor stays valid.
+func TestOnlySavingAFoodRaisesItsRevision(t *testing.T) {
+	w := newWiredWithCatalog(t)
+	macros := map[string]any{"calories": 140, "protein": 12, "carbs": 1, "fat": 10}
+	w.json(http.MethodPost, "/recipes", map[string]any{"name": "Omlet", "ingredients": []map[string]any{
+		{"amount": 40, "unit": "g", "name": "Ser", "catalogKey": "off:5901234123457"},
+		{"amount": 100, "unit": "g", "name": "Jajko", "newFood": map[string]any{"name": "Jajko", "basis": "g", "macros": macros}},
+	}}, nil)
+	w.json(http.MethodPost, "/intake-days/2026-12-05/food-entries", map[string]any{"mealTypeId": 1, "catalogKey": "off:5901234123457", "amount": 20, "unit": "g"}, nil)
+	foods := w.foods()
+	if len(foods) != 2 || foods[0].Revision != 1 || foods[1].Revision != 1 {
+		t.Fatalf("foods = %+v, want two at revision 1", foods)
+	}
+
+	egg := foods[slices.IndexFunc(foods, func(food intakeFood) bool { return food.Name == "Jajko" })]
+	w.json(http.MethodPut, fmt.Sprintf("/foods/%d", egg.ID), map[string]any{"revision": 1, "name": "Jajko", "basis": "g", "macros": macros}, &egg)
+	w.json(http.MethodPost, "/intake-days/2026-12-05/food-entries", map[string]any{"mealTypeId": 1, "foodId": egg.ID, "amount": 50, "unit": "g"}, nil)
+	w.json(http.MethodPost, "/recipes", map[string]any{"name": "Jajecznica", "ingredients": []map[string]any{{"amount": 100, "unit": "g", "name": "Jajko", "foodId": egg.ID}}}, nil)
+	for _, food := range w.foods() {
+		if want := map[bool]int64{true: 2, false: 1}[food.ID == egg.ID]; food.Revision != want {
+			t.Errorf("%s is at revision %d, want %d", food.Name, food.Revision, want)
+		}
 	}
 }
 

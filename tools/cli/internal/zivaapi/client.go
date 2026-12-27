@@ -9,12 +9,15 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
 	"path"
-	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 )
+
+const timeout = 30 * time.Second
 
 // Client calls the API under a Ziva server's base URL. BaseURL is the server
 // root, without the /api prefix.
@@ -27,20 +30,21 @@ type Client struct {
 func New(baseURL string) (*Client, error) {
 	parsed, err := url.Parse(strings.TrimSpace(baseURL))
 	if err != nil {
-		return nil, fmt.Errorf("parsing Ziva base URL: %w", err)
+		// The parser's own message repeats the text, which may hold a password.
+		return nil, errors.New("Ziva's address is not a valid URL")
 	}
 	if (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-		return nil, errors.New("Ziva base URL must be an absolute http or https URL")
+		return nil, fmt.Errorf("Ziva's address must be an http or https URL, not %q", parsed.Redacted())
 	}
 	if parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
-		return nil, errors.New("Ziva base URL must not include credentials, a query, or a fragment")
+		return nil, errors.New("Ziva's address must not include credentials, a query or a fragment")
 	}
 	parsed.Path = strings.TrimRight(parsed.Path, "/")
 	parsed.RawPath = ""
 	return &Client{
 		baseURL: parsed,
 		httpClient: &http.Client{
-			Timeout: 30 * time.Second,
+			Timeout: timeout,
 			CheckRedirect: func(*http.Request, []*http.Request) error {
 				return http.ErrUseLastResponse
 			},
@@ -48,41 +52,13 @@ func New(baseURL string) (*Client, error) {
 	}, nil
 }
 
-// ListRecipes reads every recipe summary. Name matching stays with the CLI so
-// it can return every candidate without changing Ziva's API.
-func (c *Client) ListRecipes(ctx context.Context) ([]json.RawMessage, error) {
-	data, err := c.Request(ctx, http.MethodGet, "/recipes", nil)
-	if err != nil {
-		return nil, err
-	}
-	var recipes []json.RawMessage
-	if err := json.Unmarshal(data, &recipes); err != nil {
-		return nil, fmt.Errorf("decoding Ziva recipe list: %w", err)
-	}
-	if recipes == nil {
-		recipes = []json.RawMessage{}
-	}
-	return recipes, nil
-}
-
-// GetRecipe reads a recipe document by its ID.
-func (c *Client) GetRecipe(ctx context.Context, id int64) (json.RawMessage, error) {
-	if id <= 0 {
-		return nil, errors.New("recipe ID must be a positive integer")
-	}
-	return c.Request(ctx, http.MethodGet, "/recipes/"+strconv.FormatInt(id, 10), nil)
-}
-
-// SearchFoods returns Ziva's food-library and Catalog search response as JSON.
-func (c *Client) SearchFoods(ctx context.Context, query string) (json.RawMessage, error) {
-	values := url.Values{}
-	values.Set("q", query)
-	return c.Request(ctx, http.MethodGet, "/food-search?"+values.Encode(), nil)
-}
-
 // Request sends an API request and returns its JSON response. A nil body omits
 // the request body; any other value is JSON encoded. The path is relative to
 // /api, for example /recipes or /recipes/12.
+//
+// A request that Ziva didn't carry out fails with *ResponseError or
+// *UnreachableError. A change that Ziva may have saved, although its answer was
+// lost, fails with *UnknownOutcomeError. Nothing is sent again.
 func (c *Client) Request(ctx context.Context, method, apiPath string, body any) (json.RawMessage, error) {
 	requestURL, err := c.requestURL(apiPath)
 	if err != nil {
@@ -96,6 +72,11 @@ func (c *Client) Request(ctx context.Context, method, apiPath string, body any) 
 			return nil, fmt.Errorf("encoding Ziva API request body: %w", err)
 		}
 	}
+	// Once a connection is there, the request may reach Ziva.
+	var connected atomic.Bool
+	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
+		GotConn: func(httptrace.GotConnInfo) { connected.Store(true) },
+	})
 	request, err := http.NewRequestWithContext(ctx, method, requestURL.String(), bytes.NewReader(encoded))
 	if err != nil {
 		return nil, fmt.Errorf("making Ziva API request: %w", err)
@@ -105,26 +86,53 @@ func (c *Client) Request(ctx context.Context, method, apiPath string, body any) 
 		request.Header.Set("Content-Type", "application/json")
 	}
 
+	// lost is for a request without a usable answer.
+	lost := func(reason string) error {
+		if method == http.MethodGet || !connected.Load() {
+			return &UnreachableError{Address: c.baseURL.String(), Reason: reason}
+		}
+		return &UnknownOutcomeError{Address: c.baseURL.String(), Reason: reason}
+	}
 	response, err := c.httpClient.Do(request)
 	if err != nil {
-		return nil, fmt.Errorf("requesting Ziva API %s %s: %w", method, apiPath, err)
+		return nil, lost(reasonOf(err))
 	}
 	defer response.Body.Close()
 	data, err := io.ReadAll(response.Body)
 	if err != nil {
-		return nil, fmt.Errorf("reading Ziva API response %s %s: %w", method, apiPath, err)
-	}
-	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-		return nil, responseError(method, apiPath, response.StatusCode, data)
+		return nil, lost(reasonOf(err))
 	}
 	data = bytes.TrimSpace(data)
-	if len(data) == 0 {
-		return nil, nil
+	succeeded := response.StatusCode >= http.StatusOK && response.StatusCode < http.StatusMultipleChoices
+	if succeeded && (len(data) == 0 || json.Valid(data)) {
+		return json.RawMessage(data), nil
 	}
-	if !json.Valid(data) {
-		return nil, fmt.Errorf("Ziva API %s %s returned invalid JSON", method, apiPath)
+	failure := responseError(method, apiPath, response.StatusCode, data)
+	failure.Address = c.baseURL.String()
+	if failure.Problem {
+		return nil, failure
 	}
-	return json.RawMessage(data), nil
+	// Not Ziva's own answer. A proxy in front of it gives a 5xx when it can't
+	// reach Ziva or lost its answer.
+	if response.StatusCode >= http.StatusInternalServerError || (succeeded && method != http.MethodGet) {
+		return nil, lost(fmt.Sprintf("the address answered %d without a result", response.StatusCode))
+	}
+	return nil, failure
+}
+
+// reasonOf shortens a transport error to its cause, as the caller names the address.
+func reasonOf(err error) string {
+	var failed *url.Error
+	if errors.As(err, &failed) {
+		if failed.Timeout() {
+			return fmt.Sprintf("no answer within %s", timeout)
+		}
+		err = failed.Err
+	}
+	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+		return "the connection was closed before the answer was complete"
+	}
+	return err.Error()
 }
 
 func (c *Client) requestURL(apiPath string) (*url.URL, error) {
@@ -148,34 +156,48 @@ func (c *Client) requestURL(apiPath string) (*url.URL, error) {
 	return &result, nil
 }
 
-// ResponseError describes an unsuccessful response from Ziva.
+// UnreachableError is a request that Ziva didn't answer and that changed nothing.
+type UnreachableError struct{ Address, Reason string }
+
+func (e *UnreachableError) Error() string {
+	return fmt.Sprintf("could not reach Ziva at %s: %s", e.Address, e.Reason)
+}
+
+// UnknownOutcomeError is a change that was sent, but whose answer was lost.
+type UnknownOutcomeError struct{ Address, Reason string }
+
+func (e *UnknownOutcomeError) Error() string {
+	return fmt.Sprintf("Ziva at %s may have saved the change, but its answer was lost: %s", e.Address, e.Reason)
+}
+
+// ResponseError describes an unsuccessful response.
 type ResponseError struct {
-	StatusCode int             `json:"status"`
-	Message    string          `json:"message"`
-	Errors     json.RawMessage `json:"errors,omitempty"`
+	StatusCode int
+	Message    string
+	Errors     json.RawMessage // Ziva's validation problems, one per field
+	Address    string
+	// Problem reports that the answer is a problem document, as Ziva sends for
+	// every error. Without one, the address is probably not Ziva's.
+	Problem bool
 }
 
 func (e *ResponseError) Error() string { return e.Message }
 
-func responseError(method, apiPath string, status int, body []byte) error {
-	result := &ResponseError{StatusCode: status}
-	message := http.StatusText(status)
+func responseError(method, apiPath string, status int, body []byte) *ResponseError {
 	var problem struct {
-		Title  string          `json:"title"`
-		Detail string          `json:"detail"`
-		Errors json.RawMessage `json:"errors"`
+		Title  string
+		Detail string
+		Errors json.RawMessage
 	}
-	if json.Unmarshal(body, &problem) == nil {
-		result.Errors = problem.Errors
-		if problem.Title != "" {
-			message = problem.Title
+	if json.Unmarshal(body, &problem) != nil || problem.Title == "" {
+		return &ResponseError{
+			StatusCode: status,
+			Message:    fmt.Sprintf("%s /api%s got %d and no answer that Ziva gives", method, apiPath, status),
 		}
-		if problem.Detail != "" {
-			message += ": " + problem.Detail
-		}
-	} else if trimmed := strings.TrimSpace(string(body)); trimmed != "" {
-		message += ": " + trimmed
 	}
-	result.Message = fmt.Sprintf("Ziva API %s %s returned %d %s", method, apiPath, status, message)
-	return result
+	message := problem.Detail
+	if message == "" {
+		message = problem.Title
+	}
+	return &ResponseError{StatusCode: status, Message: message, Errors: problem.Errors, Problem: true}
 }

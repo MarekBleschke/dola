@@ -1,0 +1,240 @@
+package cli
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+var (
+	listRecipes  = Operation{"list-recipes", "GET", "/recipes"}
+	getRecipe    = Operation{"get-recipe", "GET", "/recipes/{id}"}
+	createRecipe = Operation{"create-recipe", "POST", "/recipes"}
+	saveRecipe   = Operation{"save-recipe", "PUT", "/recipes/{id}"}
+)
+
+// recipeFields are the writable fields of a recipe, as JSON input names them.
+var recipeFields = []string{"name", "servings", "tags", "description", "variantGroupId", "macroOverride", "ingredients"}
+
+// recipeBody is recipeFields as the API's innermost fields.
+var recipeBody = []string{
+	"name", "servings", "tags", "description", "variantGroupId",
+	"macroOverride.calories", "macroOverride.protein", "macroOverride.carbs", "macroOverride.fat",
+	"ingredients.amount", "ingredients.unit", "ingredients.name",
+	"ingredients.foodId", "ingredients.catalogKey", "ingredients.uncounted",
+	"ingredients.newFood.name", "ingredients.newFood.basis",
+	"ingredients.newFood.macros.calories", "ingredients.newFood.macros.protein",
+	"ingredients.newFood.macros.carbs", "ingredients.newFood.macros.fat",
+	"ingredients.newFood.portion.name", "ingredients.newFood.portion.amount",
+}
+
+const recipeInput = `Fields:
+  name            text
+  servings        number above 0, default 1
+  tags            list of texts
+  description     text
+  variantGroupId  number, or null for a recipe outside any variant group
+  macroOverride   macros per serving: calories, protein, carbs and fat, all four
+  ingredients     list of rows in order, with amounts for all servings together:
+                  amount, unit, name, and at most one of
+                    foodId      link to a food
+                    catalogKey  link to a Catalog product (product.key in foods search)
+                    newFood     create a food and link to it: name, basis (g or ml),
+                                macros per 100 of the basis, and maybe portion
+                                (name, amount)
+                    uncounted   true keeps the row unlinked
+                  With none of them, Ziva links the name as it was linked last time.`
+
+var recipeID = Param{Name: "id", Kind: Positive, Help: "The recipe's ID, from recipes list"}
+
+var recipeCommands = []Command{
+	{
+		Name:    "recipes list",
+		Summary: "List recipes, sorted by name.",
+		Options: []Param{{Name: "name", Help: "Only recipes whose name has words starting with each of these"}},
+		Examples: []string{
+			`ziva-cli recipes list --name "lentil soup"`,
+			"ziva-cli recipes list",
+		},
+		Uses: []Use{{Operation: listRecipes}},
+		Run:  runRecipesList,
+	},
+	{
+		Name:     "recipes get",
+		Summary:  "Read one recipe in full, with the revision that an edit needs.",
+		Args:     []Param{recipeID},
+		Examples: []string{"ziva-cli recipes get 42"},
+		Uses:     []Use{{getRecipe, []string{"id"}}},
+		Run: func(ctx context.Context, call *Call) (any, error) {
+			return call.Send(ctx, getRecipe, map[string]string{"id": call.Text("id")}, nil)
+		},
+	},
+	{
+		Name:    "recipes create",
+		Summary: "Save a new recipe and return it with its ID.",
+		Input:   recipeInput,
+		Examples: []string{
+			"ziva-cli recipes create < recipe.json",
+			`echo '{"name":"Porridge","ingredients":[{"amount":60,"unit":"g","name":"Oats"}]}' | ziva-cli recipes create`,
+		},
+		Uses: []Use{{createRecipe, recipeBody}},
+		Run: func(ctx context.Context, call *Call) (any, error) {
+			// Ziva checks the draft, so that every problem comes back at once.
+			draft, err := call.ReadObject()
+			if err != nil {
+				return nil, err
+			}
+			return call.Send(ctx, createRecipe, nil, draft)
+		},
+	},
+	{
+		Name:    "recipes edit",
+		Summary: "Change the given fields of a recipe, keep the others, and return the saved recipe.",
+		Args:    []Param{recipeID},
+		Options: []Param{{Name: "revision", Kind: Positive, Required: true, Help: "The revision you read; an older one than Ziva's is refused"}},
+		Input: "Only the fields to change. A given list replaces the whole list. null clears\n" +
+			"macroOverride and variantGroupId, [] clears a list.\n" + recipeInput,
+		Examples: []string{
+			`echo '{"name":"Weeknight lentil soup"}' | ziva-cli recipes edit 42 --revision 3`,
+			"ziva-cli recipes edit 42 --revision 3 < changes.json",
+		},
+		Uses: []Use{
+			{getRecipe, []string{"id"}},
+			{saveRecipe, append([]string{"id", "revision"}, recipeBody...)},
+		},
+		Run: runRecipesEdit,
+	},
+}
+
+func runRecipesList(ctx context.Context, call *Call) (any, error) {
+	data, err := call.Send(ctx, listRecipes, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	recipes := []json.RawMessage{}
+	if err := json.Unmarshal(data, &recipes); err != nil {
+		return nil, fmt.Errorf("reading Ziva's recipe list: %w", err)
+	}
+	return filterRecipes(recipes, call.Text("name"))
+}
+
+func runRecipesEdit(ctx context.Context, call *Call) (any, error) {
+	changes, err := call.ReadObject()
+	if err != nil {
+		return nil, err
+	}
+	if len(changes) == 0 {
+		return nil, call.wrongInput("the changes are empty")
+	}
+	for field := range changes {
+		if !slices.Contains(recipeFields, field) {
+			return nil, call.wrongInput(fmt.Sprintf("a recipe has no field %q to edit; the fields are %s", field, strings.Join(recipeFields, ", ")))
+		}
+	}
+
+	id := map[string]string{"id": call.Text("id")}
+	current, err := call.Send(ctx, getRecipe, id, nil)
+	if err != nil {
+		return nil, err
+	}
+	var read struct{ Revision int64 }
+	if err := json.Unmarshal(current, &read); err != nil {
+		return nil, fmt.Errorf("reading the recipe's revision: %w", err)
+	}
+	if read.Revision != call.Number("revision") {
+		return nil, recipeConflict(call, read.Revision)
+	}
+	document, err := recipeForSave(current)
+	if err != nil {
+		return nil, fmt.Errorf("reading the recipe to edit: %w", err)
+	}
+	for field, value := range changes {
+		document[field] = value
+	}
+	// The API takes no null here: leaving the override out clears it.
+	if string(document["macroOverride"]) == "null" {
+		delete(document, "macroOverride")
+	}
+	document["revision"] = json.RawMessage(strconv.FormatInt(read.Revision, 10))
+	saved, err := call.Send(ctx, saveRecipe, id, document)
+	if isStatus(err, http.StatusConflict) {
+		return nil, recipeConflict(call, 0)
+	}
+	return saved, err
+}
+
+// recipeConflict refuses an edit of an old revision. current is 0 when the
+// recipe changed during the save, so that its revision isn't known.
+func recipeConflict(call *Call, current int64) *Error {
+	details := map[string]any{"id": call.Number("id"), "expectedRevision": call.Number("revision")}
+	if current > 0 {
+		details["currentRevision"] = current
+	}
+	return &Error{
+		Code: codeRevisionConflict, Status: http.StatusConflict, Details: details,
+		Message: fmt.Sprintf("recipe %d is no longer at revision %d; nothing was saved", call.Number("id"), call.Number("revision")),
+		Fix:     fmt.Sprintf("Read it again with `ziva-cli recipes get %d` and check that the change still fits before you save it with the new revision.", call.Number("id")),
+	}
+}
+
+// recipeForSave translates the read-only recipe document to the API's writable
+// fields, preserving order and the actual food reference on each ingredient.
+func recipeForSave(data json.RawMessage) (map[string]json.RawMessage, error) {
+	var current map[string]json.RawMessage
+	if err := json.Unmarshal(data, &current); err != nil {
+		return nil, err
+	}
+	var reply struct {
+		VariantGroup *struct {
+			ID int64 `json:"id"`
+		} `json:"variantGroup"`
+		Ingredients []struct {
+			Amount float64 `json:"amount"`
+			Unit   string  `json:"unit"`
+			Name   string  `json:"name"`
+			Food   *struct {
+				ID int64 `json:"id"`
+			} `json:"food"`
+		} `json:"ingredients"`
+	}
+	if err := json.Unmarshal(data, &reply); err != nil {
+		return nil, err
+	}
+
+	type ingredientDraft struct {
+		Amount    float64 `json:"amount"`
+		Unit      string  `json:"unit,omitempty"`
+		Name      string  `json:"name"`
+		FoodID    *int64  `json:"foodId,omitempty"`
+		Uncounted bool    `json:"uncounted,omitempty"`
+	}
+	ingredients := make([]ingredientDraft, 0, len(reply.Ingredients))
+	for _, row := range reply.Ingredients {
+		draft := ingredientDraft{Amount: row.Amount, Unit: row.Unit, Name: row.Name}
+		if row.Food != nil {
+			draft.FoodID = &row.Food.ID
+		} else {
+			draft.Uncounted = true
+		}
+		ingredients = append(ingredients, draft)
+	}
+	encodedIngredients, err := json.Marshal(ingredients)
+	if err != nil {
+		return nil, err
+	}
+	document := make(map[string]json.RawMessage, len(recipeFields)+1)
+	for _, field := range recipeFields {
+		if value, ok := current[field]; ok {
+			document[field] = value
+		}
+	}
+	document["ingredients"] = encodedIngredients
+	if reply.VariantGroup != nil {
+		document["variantGroupId"] = json.RawMessage(strconv.FormatInt(reply.VariantGroup.ID, 10))
+	}
+	return document, nil
+}

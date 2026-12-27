@@ -11,10 +11,9 @@ import (
 	"github.com/MarekBleschke/dola/tools/cli/internal/testsupport"
 )
 
-func TestFoodSearchThroughTheBuiltCLIKeepsSourceIdentifiersAndCatalogAvailability(t *testing.T) {
+func TestFoodsSearchKeepsSourceIdentifiersAndCatalogAvailability(t *testing.T) {
 	catalog := testsupport.CatalogFixture(t)
 	ziva := testsupport.StartZivaWithCatalog(t, catalog)
-	cli := testsupport.BuildCLI(t)
 
 	created := ziva.Request(t, http.MethodPost, "/foods", map[string]any{
 		"name":   "Ser żółty domowy",
@@ -28,7 +27,7 @@ func TestFoodSearchThroughTheBuiltCLIKeepsSourceIdentifiersAndCatalogAvailabilit
 		t.Fatalf("decoding created food %s: %v", created, err)
 	}
 
-	output := testsupport.RunCLI(t, cli, ziva.BaseURL, "foods", "search", "ser zol")
+	output := testsupport.Run(t, ziva.BaseURL, "foods", "search", "ser zol").Stdout
 	var got struct {
 		CatalogInstalled bool `json:"catalogInstalled"`
 		Results          []struct {
@@ -69,7 +68,7 @@ func TestFoodSearchThroughTheBuiltCLIKeepsSourceIdentifiersAndCatalogAvailabilit
 
 	for _, query := range []string{"ser zol", "", "  "} {
 		t.Run(strconv.Quote(query), func(t *testing.T) {
-			output := testsupport.RunCLI(t, cli, ziva.BaseURL, "foods", "search", query)
+			output := testsupport.Run(t, ziva.BaseURL, "foods", "search", query).Stdout
 			apiResponse := ziva.Request(t, http.MethodGet, "/food-search?q="+url.QueryEscape(query), nil)
 			var apiJSON, cliJSON any
 			if err := json.Unmarshal(apiResponse, &apiJSON); err != nil {
@@ -84,7 +83,7 @@ func TestFoodSearchThroughTheBuiltCLIKeepsSourceIdentifiersAndCatalogAvailabilit
 		})
 	}
 
-	emptyOutput := testsupport.RunCLI(t, cli, ziva.BaseURL, "foods", "search", "quxxxyyyzzz")
+	emptyOutput := testsupport.Run(t, ziva.BaseURL, "foods", "search", "quxxxyyyzzz").Stdout
 	var empty struct {
 		CatalogInstalled bool            `json:"catalogInstalled"`
 		Results          json.RawMessage `json:"results"`
@@ -95,5 +94,4 @@ func TestFoodSearchThroughTheBuiltCLIKeepsSourceIdentifiersAndCatalogAvailabilit
 	if !empty.CatalogInstalled || string(empty.Results) != "[]" {
 		t.Errorf("empty search = %s, want installed Catalog and no results", emptyOutput)
 	}
-
 }

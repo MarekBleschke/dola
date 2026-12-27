@@ -19,6 +19,13 @@ import (
 	"time"
 )
 
+// The versions stamped into the two programs the tests build.
+const (
+	ServerVersion = "test-server"
+	CLIVersion    = "test-cli"
+)
+
+// Ziva is a running disposable server.
 type Ziva struct {
 	BaseURL string
 	client  *http.Client
@@ -46,11 +53,13 @@ var buildOnce = sync.OnceValue(func() binaries {
 	}
 	buildFolder = folder
 	result := binaries{ziva: filepath.Join(folder, "ziva"), cli: filepath.Join(folder, "ziva-cli")}
-	for _, program := range []struct{ module, command, binary string }{
-		{filepath.Join("apps", "ziva"), "./cmd/ziva", result.ziva},
-		{filepath.Join("tools", "cli"), "./cmd/ziva-cli", result.cli},
+	for _, program := range []struct{ module, command, binary, version string }{
+		{filepath.Join("apps", "ziva"), "./cmd/ziva", result.ziva,
+			"github.com/MarekBleschke/dola/apps/ziva/internal/command.version=" + ServerVersion},
+		{filepath.Join("tools", "cli"), "./cmd/ziva-cli", result.cli,
+			"github.com/MarekBleschke/dola/tools/cli/internal/cli.version=" + CLIVersion},
 	} {
-		build := exec.Command("go", "build", "-o", program.binary, program.command)
+		build := exec.Command("go", "build", "-ldflags", "-X "+program.version, "-o", program.binary, program.command)
 		build.Dir = filepath.Join(repositoryRoot(), program.module)
 		if output, err := build.CombinedOutput(); err != nil {
 			result.err = fmt.Errorf("building %s: %w\n%s", program.command, err, output)
@@ -178,28 +187,6 @@ func CatalogFixture(t *testing.T) string {
 	return path
 }
 
-// BuildCLI returns the normal ziva-cli executable for integration tests to invoke
-// as an agent would.
-func BuildCLI(t *testing.T) string {
-	t.Helper()
-	return built(t).cli
-}
-
-// RunCLI invokes the built command with ZIVA_BASE_URL set to a disposable
-// server. Extra arguments are passed to the executable unchanged.
-func RunCLI(t *testing.T, binary, baseURL string, args ...string) string {
-	t.Helper()
-	command := exec.Command(binary, args...)
-	command.Env = envWithBaseURL(os.Environ(), baseURL)
-	var stdout, stderr bytes.Buffer
-	command.Stdout = &stdout
-	command.Stderr = &stderr
-	if err := command.Run(); err != nil {
-		t.Fatalf("ziva-cli %s: %v\nstdout: %s\nstderr: %s", strings.Join(args, " "), err, stdout.String(), stderr.String())
-	}
-	return stdout.String()
-}
-
 // Request sends an optional JSON body to the disposable server and returns the
 // response body. It is shared by integration tests that seed or verify data.
 func (z *Ziva) Request(t *testing.T, method, path string, body any) json.RawMessage {
@@ -258,15 +245,4 @@ func repositoryRoot() string {
 	}
 	moduleDir := filepath.Clean(filepath.Join(filepath.Dir(file), "../.."))
 	return filepath.Clean(filepath.Join(moduleDir, "../.."))
-}
-
-func envWithBaseURL(environment []string, baseURL string) []string {
-	result := make([]string, 0, len(environment)+1)
-	for _, entry := range environment {
-		if strings.HasPrefix(entry, "ZIVA_BASE_URL=") {
-			continue
-		}
-		result = append(result, entry)
-	}
-	return append(result, fmt.Sprintf("ZIVA_BASE_URL=%s", baseURL))
 }

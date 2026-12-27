@@ -246,6 +246,13 @@ func recipeConflict(call *Call, current int64) *Error {
 	}
 }
 
+// recipeUse is a plan with meals that use a recipe.
+type recipeUse struct {
+	PlanID    int64  `json:"planId"`
+	PlanName  string `json:"planName"`
+	MealCount int    `json:"mealCount"`
+}
+
 // readRecipeDeletion reads what deleting the recipe affects: the plans that use
 // it, whose meals with it become placeholders.
 func readRecipeDeletion(ctx context.Context, call *Call) (Deletion, error) {
@@ -255,11 +262,7 @@ func readRecipeDeletion(ctx context.Context, call *Call) (Deletion, error) {
 	}
 	var recipe struct {
 		Name   string
-		UsedBy []struct {
-			PlanID    int64  `json:"planId"`
-			PlanName  string `json:"planName"`
-			MealCount int    `json:"mealCount"`
-		}
+		UsedBy []recipeUse
 	}
 	if err := json.Unmarshal(data, &recipe); err != nil {
 		return Deletion{}, fmt.Errorf("reading the recipe to delete: %w", err)

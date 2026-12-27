@@ -114,6 +114,14 @@ func TestWrongUsageIsAJSONErrorAndNeverReachesTheServer(t *testing.T) {
 		{args: []string{"goals", "set-day", "2026-12-05", "--calories", "many", "--protein", "1", "--carbs", "1", "--fat", "1"}, message: "--calories"},
 		{args: []string{"goals", "set-day", "2026-12-05", "--calories", "NaN", "--protein", "1", "--carbs", "1", "--fat", "1"}, message: "--calories"},
 		{args: []string{"goals", "set-tolerances", "--calories-percent", "5"}, message: "--protein-grams"},
+		{args: []string{"books", "create"}, message: "--name"},
+		{args: []string{"books", "add-recipe", "1"}, message: "--recipe"},
+		{args: []string{"books", "add-variant-group", "1", "--variant-group", "soups"}, message: "soups"},
+		{args: []string{"variant-groups", "delete", "1", "--recipes", "drop", "--yes"}, message: "drop"},
+		{args: []string{"meal-types", "reorder"}, message: "--ids"},
+		{args: []string{"meal-types", "reorder", "--ids", "1,,2"}, message: "--ids"},
+		{args: []string{"meal-types", "reorder", "--ids", "1,lunch"}, message: "lunch"},
+		{args: []string{"meal-types", "delete", "1", "--reassign-to", "1", "--yes"}, message: "--reassign-to"},
 		{args: []string{"--base-url", "ziva", "recipes", "list"}, message: "ziva"},
 	} {
 		t.Run(strings.Join(test.args, " ")+test.input, func(t *testing.T) {

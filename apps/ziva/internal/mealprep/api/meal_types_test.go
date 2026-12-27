@@ -124,24 +124,24 @@ func TestAddingAMealTypeAnswersCreatedWithTheNewEntry(t *testing.T) {
 	}
 }
 
-func TestADuplicateNameIsAValidationProblemAtTheName(t *testing.T) {
+func TestATakenNameIsAConflictAtTheName(t *testing.T) {
 	testAPI := serve(t, app.MealType{ID: 3, Name: "Lunch"}, app.MealType{ID: 4, Name: "Dinner"})
 
-	assertNameProblem(t, testAPI.Post("/meal-types", map[string]any{"name": "LUNCH"}), app.ErrMealTypeNameTaken)
-	assertNameProblem(t, testAPI.Patch("/meal-types/4", map[string]any{"name": "lunch"}), app.ErrMealTypeNameTaken)
+	assertNameProblem(t, testAPI.Post("/meal-types", map[string]any{"name": "LUNCH"}), http.StatusConflict, app.ErrMealTypeNameTaken)
+	assertNameProblem(t, testAPI.Patch("/meal-types/4", map[string]any{"name": "lunch"}), http.StatusConflict, app.ErrMealTypeNameTaken)
 }
 
 func TestABlankNameIsAValidationProblemAtTheName(t *testing.T) {
 	testAPI := serve(t, app.MealType{ID: 3, Name: "Lunch"})
 
-	assertNameProblem(t, testAPI.Post("/meal-types", map[string]any{"name": "  "}), app.ErrMealTypeNameEmpty)
-	assertNameProblem(t, testAPI.Patch("/meal-types/3", map[string]any{"name": ""}), app.ErrMealTypeNameEmpty)
+	assertNameProblem(t, testAPI.Post("/meal-types", map[string]any{"name": "  "}), http.StatusUnprocessableEntity, app.ErrMealTypeNameEmpty)
+	assertNameProblem(t, testAPI.Patch("/meal-types/3", map[string]any{"name": ""}), http.StatusUnprocessableEntity, app.ErrMealTypeNameEmpty)
 }
 
-func assertNameProblem(t *testing.T, response *httptest.ResponseRecorder, want error) {
+func assertNameProblem(t *testing.T, response *httptest.ResponseRecorder, status int, want error) {
 	t.Helper()
-	if response.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("status = %d, want 422: %s", response.Code, response.Body)
+	if response.Code != status {
+		t.Fatalf("status = %d, want %d: %s", response.Code, status, response.Body)
 	}
 	got := readProblem(t, response.Body.Bytes())
 	if len(got.Errors) != 1 || got.Errors[0].Location != "name" || got.Errors[0].Message != want.Error() {

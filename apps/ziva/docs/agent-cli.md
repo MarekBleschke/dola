@@ -1,6 +1,6 @@
 # Agent CLI setup
 
-The standalone Go CLI finds, reads, saves and deletes recipes, searches foods, reads intake and sets daily goals through Ziva's HTTP API. Its source lives in [`tools/cli`](../../../tools/cli).
+The standalone Go CLI finds, reads, saves and deletes recipes, searches foods, keeps recipe books, variant groups and meal types, reads intake and sets daily goals through Ziva's HTTP API. Its source lives in [`tools/cli`](../../../tools/cli).
 
 Results are JSON on standard output, and errors are JSON on standard error with a code, a message and a suggested fix. The exit code is 0 for success, 1 for failure and 2 for wrong usage. `ziva-cli --help` lists the commands and error codes, and `--help` after any command shows its syntax.
 

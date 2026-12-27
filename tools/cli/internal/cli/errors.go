@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 
 	"github.com/MarekBleschke/dola/tools/cli/internal/zivaapi"
 )
@@ -24,6 +25,7 @@ const (
 	codeValidationFailed = "validation_failed"
 	codeRevisionConflict = "revision_conflict"
 	codeConflict         = "conflict"
+	codeNameTaken        = "name_taken"
 	codeRefused          = "refused"
 	codeKeyReused        = "key_reused"
 	codeResultDeleted    = "result_deleted"
@@ -37,11 +39,12 @@ const (
 )
 
 var errorCodes = []struct{ code, meaning string }{
-	{codeWrongUsage, "the command line or its JSON input is wrong; nothing was sent"},
+	{codeWrongUsage, "the command line or its JSON input is wrong; nothing was changed"},
 	{codeNotFound, "Ziva has no such record"},
 	{codeValidationFailed, "Ziva refused the values; errors lists each one"},
 	{codeRevisionConflict, "the record changed since it was read"},
 	{codeConflict, "Ziva refused the change because of other data"},
+	{codeNameTaken, "another record of the kind has that name, ignoring case"},
 	{codeRefused, "Ziva refused the request"},
 	{codeKeyReused, "the request key was used for a different change; nothing was changed"},
 	{codeResultDeleted, "the request key's change was saved, and what it made was deleted since; nothing was changed"},
@@ -134,6 +137,9 @@ func responseError(response *zivaapi.ResponseError) *Error {
 	case status == http.StatusUnprocessableEntity || status == http.StatusBadRequest:
 		result.Code = codeValidationFailed
 		result.Fix = "Correct the values named in errors and run the command again."
+	case status == http.StatusConflict && refusesName(response.Errors):
+		result.Code = codeNameTaken
+		result.Fix = "Choose another name, or use the record that has this one: find it with the noun's list command."
 	case status == http.StatusConflict:
 		result.Code = codeConflict
 		result.Fix = "Read the records involved, then decide on another change."
@@ -145,4 +151,23 @@ func responseError(response *zivaapi.ResponseError) *Error {
 		result.Fix = fmt.Sprintf("Ziva answered %d. Follow the message, or ask the owner.", status)
 	}
 	return result
+}
+
+// refusesName reports whether Ziva's problems are about a name. Ziva answers a
+// conflict at the name only when another record has it.
+func refusesName(problems json.RawMessage) bool {
+	var list []struct{ Location string }
+	if json.Unmarshal(problems, &list) != nil {
+		return false
+	}
+	return slices.ContainsFunc(list, func(problem struct{ Location string }) bool { return problem.Location == "name" })
+}
+
+// notFound is for a record that a command looks up in a list, so that Ziva
+// doesn't get to answer 404 itself.
+func notFound(kind string, id int64) *Error {
+	return &Error{
+		Code: codeNotFound, Message: fmt.Sprintf("there is no %s %d", kind, id),
+		Fix: "Check the ID with the noun's list command.",
+	}
 }

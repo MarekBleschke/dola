@@ -289,3 +289,52 @@ func TestGroceriesCheckAndUncheck(t *testing.T) {
 		t.Errorf("details = %v, want no key", problem.Details)
 	}
 }
+
+func TestGroceriesMoveItems(t *testing.T) {
+	ziva := testsupport.StartZiva(t)
+	id := groceryList(t, ziva, "milk\nbread\ntea\nsoap")
+	milk, tea, soap := itemID(t, ziva, id, "milk"), itemID(t, ziva, id, "tea"), itemID(t, ziva, id, "soap")
+
+	testsupport.Run(t, ziva.BaseURL, "groceries", "move-items", id, "--items", tea+","+soap, "--top").Object(t)
+	wantItems(t, ziva, id, "tea", "soap", "milk", "bread")
+	testsupport.Run(t, ziva.BaseURL, "groceries", "move-items", id, "--items", tea, "--bottom").Object(t)
+	wantItems(t, ziva, id, "soap", "milk", "bread", "tea")
+	testsupport.Run(t, ziva.LosingAnswers(t, 1), "groceries", "move-items", id, "--items", tea, "--after", milk).Object(t)
+	wantItems(t, ziva, id, "soap", "milk", "tea", "bread")
+
+	testsupport.Run(t, ziva.BaseURL, "groceries", "move-items", id, "--items", "999", "--top").Fails(t, 1, "not_found")
+	testsupport.Run(t, ziva.BaseURL, "groceries", "move-items", id, "--items", tea, "--after", "999").Fails(t, 1, "not_found")
+	wantItems(t, ziva, id, "soap", "milk", "tea", "bread")
+}
+
+func TestGroceriesRemoveAnItemAndUndo(t *testing.T) {
+	ziva := testsupport.StartZiva(t)
+	id := groceryList(t, ziva, "milk\nbread")
+
+	// The answer lost and the removal repeated, the token of the first send comes back.
+	removed := testsupport.Run(t, ziva.LosingAnswers(t, 1), "groceries", "remove-item", id, "--item", itemID(t, ziva, id, "milk")).Object(t)
+	wantItems(t, ziva, id, "bread")
+	token, _ := removed["undoToken"].(string)
+	if token == "" || removed["list"].(map[string]any)["appliedKeys"] != nil {
+		t.Fatalf("removed = %v, want an undo token and the list", removed)
+	}
+	testsupport.Run(t, ziva.LosingAnswers(t, 1), "groceries", "undo-removal", id, "--token", token).Object(t)
+	wantItems(t, ziva, id, "milk", "bread")
+
+	problem := testsupport.Run(t, ziva.BaseURL, "groceries", "undo-removal", id, "--token", token).Fails(t, 1, "refused")
+	if !strings.Contains(problem.Fix, "add-items") {
+		t.Errorf("fix = %q, want how to put the item back", problem.Fix)
+	}
+	testsupport.Run(t, ziva.BaseURL, "groceries", "remove-item", id, "--item", "999").Fails(t, 1, "not_found")
+}
+
+func TestARemovalRepeatedWithItsKeyAnswersTheSameToken(t *testing.T) {
+	ziva := testsupport.StartZiva(t)
+	id := groceryList(t, ziva, "milk")
+	milk := itemID(t, ziva, id, "milk")
+	problem := testsupport.Run(t, ziva.LosingAnswers(t, 2), "groceries", "remove-item", id, "--item", milk).Fails(t, 1, "outcome_unknown")
+
+	removed := testsupport.Run(t, ziva.BaseURL, "groceries", "remove-item", id, "--item", milk, "--request-key", fmt.Sprint(problem.Details["requestKey"])).Object(t)
+	testsupport.Run(t, ziva.BaseURL, "groceries", "undo-removal", id, "--token", fmt.Sprint(removed["undoToken"])).Object(t)
+	wantItems(t, ziva, id, "milk")
+}

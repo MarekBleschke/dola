@@ -3,9 +3,12 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
+
+	"github.com/MarekBleschke/dola/tools/cli/internal/zivaapi"
 )
 
 // Grocery lists have keys of their own (ADR 0006), which ownKey declares. Ziva
@@ -22,6 +25,10 @@ var (
 	changeGroceryItem   = ownKey(keyInBody, Operation{"change-grocery-item", "POST", "/grocery-lists/{id}/item-changes"})
 	// Checks take no key, so a lost answer is never repeated.
 	setGroceryChecks = Operation{"set-grocery-checks", "PUT", "/grocery-lists/{id}/checks"}
+
+	moveGroceryItems   = ownKey(keyInBody, Operation{"move-grocery-items", "POST", "/grocery-lists/{id}/moves"})
+	removeGroceryItem  = ownKey(keyInQuery, Operation{"remove-grocery-item", "DELETE", "/grocery-lists/{id}/items/{itemId}"})
+	undoGroceryRemoval = ownKey(keyInBody, Operation{"undo-grocery-removal", "POST", "/grocery-lists/{id}/undo"})
 )
 
 // groceryKeyOption is requestKeyOption for the grocery lists' keys.
@@ -192,6 +199,118 @@ var groceryCommands = []Command{
 		Uses:     []Use{{getGroceryList, []string{"id"}}, {setGroceryChecks, []string{"id", "checks.id", "checks.checked"}}},
 		Run:      runGroceriesCheck(false),
 	},
+	{
+		Name:    "groceries move-items",
+		Summary: "Move items to the top, the bottom or after an item, and return the list.",
+		Args:    []Param{listID},
+		Options: []Param{
+			{Name: "items", Kind: PositiveList, Required: true, Help: "IDs of the items to move, in the order they land"},
+			{Name: "top", Kind: Switch, Help: "To the top"},
+			{Name: "bottom", Kind: Switch, Help: "To the bottom"},
+			{Name: "after", Kind: Positive, Help: "Right after the item with this ID"},
+			groceryKeyOption(sameChangeOnce),
+		},
+		Examples: []string{
+			"ziva-cli groceries move-items 7 --items 31,32 --top",
+			"ziva-cli groceries move-items 7 --items 31 --after 40",
+		},
+		Uses: []Use{{getGroceryList, []string{"id"}}, {moveGroceryItems, []string{"id", "ids", "place", "after", ownKeyField}}},
+		Run:  runGroceriesMoveItems,
+	},
+	{
+		Name:     "groceries remove-item",
+		Summary:  "Remove an item; return the list and the token that undoes it. Needs no --yes.",
+		Args:     []Param{listID},
+		Options:  []Param{oneItem, groceryKeyOption("The list takes the removal once per key, and returns the token of the first one")},
+		Examples: []string{"ziva-cli groceries remove-item 7 --item 31"},
+		Uses:     []Use{{getGroceryList, []string{"id"}}, {removeGroceryItem, []string{"id", "itemId", ownKeyField}}},
+		Run:      runGroceriesRemoveItem,
+	},
+	{
+		Name:    "groceries undo-removal",
+		Summary: "Put back a removed item, within 10 minutes of removing it, and return the list.",
+		Args:    []Param{listID},
+		Options: []Param{{Name: "token", Required: true, Help: "The undoToken that remove-item returned"}, groceryKeyOption(sameChangeOnce)},
+		Examples: []string{
+			"ziva-cli groceries undo-removal 7 --token 4f9a1c0b7d2e8a63",
+		},
+		Uses: []Use{{undoGroceryRemoval, []string{"id", "token", ownKeyField}}},
+		Run:  runGroceriesUndoRemoval,
+	},
+}
+
+func runGroceriesMoveItems(ctx context.Context, call *Call) (any, error) {
+	places := []string{}
+	for _, place := range []string{"top", "bottom", "after"} {
+		if call.Has(place) {
+			places = append(places, place)
+		}
+	}
+	if len(places) != 1 {
+		return nil, wrongUsage(call.command, "give one of --top, --bottom and --after", "Follow the usage. See `ziva-cli groceries move-items --help`.")
+	}
+
+	// Ziva skips the items it doesn't know, so look first.
+	list, err := readGroceryList(ctx, call)
+	if err != nil {
+		return nil, err
+	}
+	if list.has(call) {
+		return groceryListResult(list.document, nil)
+	}
+	ids := call.Numbers("items")
+	body := map[string]any{"ids": ids, "place": places[0]}
+	needed := ids
+	if call.Has("after") {
+		body["after"] = call.Number("after")
+		needed = append(slices.Clone(ids), call.Number("after"))
+	}
+	if err := list.require(call, needed...); err != nil {
+		return nil, err
+	}
+	return groceryListResult(call.Send(ctx, moveGroceryItems, map[string]string{"id": call.Text("id")}, body))
+}
+
+func runGroceriesRemoveItem(ctx context.Context, call *Call) (any, error) {
+	list, err := readGroceryList(ctx, call)
+	if err != nil {
+		return nil, err
+	}
+	// A removal the list already has is sent again, for its undo token.
+	if !list.has(call) {
+		if err := list.require(call, call.Number("item")); err != nil {
+			return nil, err
+		}
+	}
+	data, err := call.Send(ctx, removeGroceryItem, map[string]string{"id": call.Text("id"), "itemId": call.Text("item")}, nil)
+	if err != nil {
+		return nil, err
+	}
+	var removal struct {
+		List      json.RawMessage `json:"list"`
+		UndoToken string          `json:"undoToken"`
+	}
+	if err := json.Unmarshal(data, &removal); err != nil {
+		return nil, fmt.Errorf("reading the removal: %w", err)
+	}
+	remaining, err := groceryListResult(removal.List, nil)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"list": remaining, "undoToken": removal.UndoToken}, nil
+}
+
+func runGroceriesUndoRemoval(ctx context.Context, call *Call) (any, error) {
+	list, err := call.Send(ctx, undoGroceryRemoval, map[string]string{"id": call.Text("id")}, map[string]any{"token": call.Text("token")})
+	// Ziva's 422 without refused fields: it no longer keeps this removal.
+	var response *zivaapi.ResponseError
+	if errors.As(err, &response) && isStatus(err, http.StatusUnprocessableEntity) && response.Errors == nil {
+		return nil, &Error{
+			Code: codeRefused, Status: response.StatusCode, Message: response.Message,
+			Fix: "Ziva keeps a removal for 10 minutes and until it restarts, and undoes it once. Read the list, and if the item is still missing, ask the owner whether to add it again with `ziva-cli groceries add-items`.",
+		}
+	}
+	return groceryListResult(list, err)
 }
 
 // readItemsText reads the input of the commands that take items as text.
@@ -314,7 +433,7 @@ func groceryListResult(data json.RawMessage, err error) (any, error) {
 
 // readGroceryListDeletion reads what goes with a list: its items.
 func readGroceryListDeletion(ctx context.Context, call *Call) (Deletion, error) {
-	record := map[string]any{"type": "grocery_list", "id": call.Number("id")}
+	record := map[string]any{"type": "grocery-list", "id": call.Number("id")}
 	list, err := readGroceryList(ctx, call)
 	// Repeated under its key, a delete that already happened still succeeds.
 	if isStatus(err, http.StatusNotFound) && call.Has(requestKeyOption.Name) && !call.Has(dryRunOption) {

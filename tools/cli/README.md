@@ -65,6 +65,8 @@ An operation that makes something new takes a `Request-Key` header, so that it c
 
 A change without a key is never sent again.
 
+The grocery lists' operations have older keys of their own, a `key` in the body or the query (Ziva's ADR 0006). Declare such an operation with `ownKey`, which says where the key goes, and list `key` among its fields in `Uses` instead of `requestKeyField`; the rest is the same, and a test fails if `key` is missing. A body that takes a key is a `map[string]any`. Ziva doesn't compare what comes with these keys, so give the command its own help for `--request-key`, as [`groceries.go`](internal/cli/groceries.go) does, and check what a repeat does before you add one: a repeated add of items sets their checks again, so the command looks at the list instead of sending it.
+
 ## Stay in step with the API
 
 The sync check in [`internal/apisync`](internal/apisync) compares the committed OpenAPI document with the command table. It fails for an operation, parameter or body field that no command lists in its `Uses`, and says what to do:

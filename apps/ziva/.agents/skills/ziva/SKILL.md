@@ -1,6 +1,6 @@
 ---
 name: ziva
-description: Find, read, create, duplicate, edit and delete recipes, read ingredient lines, search foods, keep recipe books, variant groups and meal types, review what was eaten and set daily goals in the user's Ziva through ziva-cli.
+description: Find, read, create, duplicate, edit and delete recipes, read ingredient lines, search foods, keep recipe books, variant groups and meal types and grocery lists, review what was eaten and set daily goals in the user's Ziva through ziva-cli.
 ---
 
 # Ziva
@@ -15,12 +15,13 @@ Read the file for the area you work in:
 - [Meal types](meal-types.md): the slots of a day that plans and intake use.
 - [Intake](intake.md): read what was eaten and review a period against the goals.
 - [Daily goals](goals.md): read or set the goals and tolerances.
+- [Grocery lists](groceries.md): make a shopping list, and add, change, check, move or remove its items.
 
 ## Rules for every command
 
 - **Name records by ID.** Find the ID with a list or search command. When more than one record could be the one the user means, ask, giving names and IDs.
 - **A clear request authorizes the save.** Ask first when the record, the change or a needed value is unclear.
-- **Always ask the owner before deleting.** Run the delete command with `--dry-run`, tell them the record's name and ID and what `effects` says it affects, and add `--yes` only once they agree. A request to delete doesn't skip this: they may not know the effects.
+- **Always ask the owner before deleting.** (Removing one grocery item needs no confirmation.) Run the delete command with `--dry-run`, tell them the record's name and ID and what `effects` says it affects, and add `--yes` only once they agree. A request to delete doesn't skip this: they may not know the effects.
 - **Verify each save.** Read the record again by its ID, compare it with what you sent, and report its name, ID and the verified result in the requesting chat.
 - **Verify each delete.** Reading the record again must answer `not_found`.
 

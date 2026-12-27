@@ -88,6 +88,58 @@ test("the Food library creates, edits, searches and deletes Foods on the device"
   await expect(list.getByRole("button")).toHaveCount(2);
 });
 
+test("a food changed elsewhere keeps what was typed and offers the latest version", async ({ page, request }) => {
+  const kefir = { name: "Kefir", basis: "ml", macros: { calories: 50, protein: 3, carbs: 5, fat: 2 } };
+  const { id, revision } = await (await request.post("/api/foods", { data: kefir })).json() as { id: number; revision: number };
+  await page.goto("/food-library");
+  const list = page.getByRole("list", { name: "Foods" });
+  await list.getByRole("button", { name: /^Kefir/ }).click();
+  const edit = page.getByRole("dialog", { name: "Edit food" });
+  await edit.getByLabel("Food name").fill("Kefir naturalny");
+  const newer = { ...kefir, revision, macros: { ...kefir.macros, protein: 3.4 }, portions: [{ name: "szklanka", amount: 250 }] };
+  expect((await request.put(`/api/foods/${id}`, { data: newer })).ok()).toBeTruthy();
+
+  // Saving again is refused too: nothing overwrites the newer version unseen.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const refused = page.waitForResponse((response) => response.request().method() === "PUT");
+    await edit.getByRole("button", { name: "Save food" }).click();
+    expect((await refused).status()).toBe(409);
+    await expect(edit.getByRole("alert")).toContainText("This food changed elsewhere, so your changes weren't saved.");
+    await expect(edit.getByLabel("Food name")).toHaveValue("Kefir naturalny");
+  }
+  expect(await (await request.get(`/api/foods/${id}`)).json()).toMatchObject({ name: "Kefir", macros: { protein: 3.4 } });
+  expect(await violations(page, "[role=dialog]")).toEqual([]);
+
+  await edit.getByRole("button", { name: "Show the latest version" }).click();
+  await expect(edit.getByLabel("Food name")).toHaveValue("Kefir");
+  await expect(edit.getByLabel("Protein")).toHaveValue("3.4");
+  await expect(edit.getByLabel("Portion 1 name")).toHaveValue("szklanka");
+  await expect(edit.getByRole("alert")).toBeHidden();
+
+  await edit.getByLabel("Food name").fill("Kefir naturalny");
+  await edit.getByRole("button", { name: "Save food" }).click();
+  await expect(edit).toBeHidden();
+  await expect(list.getByRole("button", { name: /^Kefir naturalny/ })).toBeVisible();
+  expect(await (await request.get(`/api/foods/${id}`)).json()).toMatchObject({ name: "Kefir naturalny", macros: { protein: 3.4 } });
+});
+
+test("a food changed elsewhere stays as typed when the latest version can't be loaded", async ({ page, request }) => {
+  const kefir = { name: "Kefir", basis: "ml", macros: { calories: 50, protein: 3, carbs: 5, fat: 2 } };
+  const { id } = await (await request.post("/api/foods", { data: kefir })).json() as { id: number };
+  await page.goto("/food-library");
+  await page.getByRole("list", { name: "Foods" }).getByRole("button", { name: /^Kefir/ }).click();
+  const edit = page.getByRole("dialog", { name: "Edit food" });
+  await edit.getByLabel("Food name").fill("Kefir naturalny");
+  await request.put(`/api/foods/${id}`, { data: { ...kefir, revision: 1, name: "Kefir 2%" } });
+  await edit.getByRole("button", { name: "Save food" }).click();
+  await request.delete(`/api/foods/${id}`);
+
+  await edit.getByRole("button", { name: "Show the latest version" }).click();
+
+  await expect(edit.getByText("There is no such food.")).toBeVisible();
+  await expect(edit.getByLabel("Food name")).toHaveValue("Kefir naturalny");
+});
+
 test.describe("with a Catalog", () => {
   test.use({ catalog: true });
 

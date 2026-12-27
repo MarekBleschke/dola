@@ -5,10 +5,11 @@ import { problemMessage } from "../api/client";
 import type { components } from "../api/schema";
 import { emptyFoodForm, foodMacroFields, foodProblems, newPortionRow, portionField, toFoodForm, toFoodRequest, type Basis, type Food, type FoodForm } from "./foodForm";
 import { currentPlanViewKey } from "../plans/currentPlan";
-import { deleteFood, deletionImpact, foodsKey, saveFood } from "./foods";
+import { deleteFood, deletionImpact, fetchFood, foodsKey, saveFood } from "./foods";
 import { plansKey, planViewsKey } from "../plans/planData";
 import { recipesKey } from "../recipes/recipeList";
 import { useReloadHold } from "../useReloadHold";
+import { useRequestKey } from "../useRequestKey";
 import { useOfflineStatus } from "../offline/offline";
 
 type ApiProblem = components["schemas"]["ErrorModel"];
@@ -31,19 +32,22 @@ const foodNumberFormat: NumberFormat = {
 
 // A new food starts from seed (a scanned barcode, say), and note says why.
 // onSaved gets the food as saved, before the sheet closes.
-export function FoodSheet({ food, seed, note, onSaved, onClose }: { food?: Food; seed?: Partial<FoodForm>; note?: string; onSaved?: (food: Food) => void; onClose: () => void }) {
+export function FoodSheet({ food: opened, seed, note, onSaved, onClose }: { food?: Food; seed?: Partial<FoodForm>; note?: string; onSaved?: (food: Food) => void; onClose: () => void }) {
   const client = useQueryClient();
   const { offline } = useOfflineStatus();
+  // The version the form was filled from, whose revision a save must send.
+  const [food, setFood] = useState(opened);
   const [form, setForm] = useState<FoodForm>(() => (food ? toFoodForm(food) : emptyFoodForm(seed)));
   const [problems, setProblems] = useState<Record<string, string>>({});
   const [dirty, setDirty] = useState(seed !== undefined);
   const [deleting, setDeleting] = useState(false);
+  const sendOnce = useRequestKey();
   const save = useMutation<Food, ApiProblem, FoodForm>({
     networkMode: "always",
     mutationFn: async (submitted) => {
       const request = toFoodRequest(submitted);
       if ("problems" in request) throw { type: "about:blank", status: 422, detail: "Check the highlighted values.", errors: Object.entries(request.problems).map(([location, message]) => ({ location, message })) } satisfies ApiProblem;
-      return saveFood(food?.id, request.body);
+      return saveFood(food, request.body, sendOnce);
     },
     onMutate: () => setProblems({}),
     onSuccess: async (saved) => {
@@ -51,7 +55,24 @@ export function FoodSheet({ food, seed, note, onSaved, onClose }: { food?: Food;
       onSaved?.(saved);
       onClose();
     },
-    onError: (error, submitted) => setProblems(foodProblems(error.errors ?? [], submitted.portions)),
+    onError: (error, submitted) => {
+      setProblems(foodProblems(error.errors ?? [], submitted.portions));
+      // The list behind the sheet is as old as the form.
+      if (error.status === 409) void client.invalidateQueries({ queryKey: foodsKey });
+    },
+  });
+  const changedElsewhere = food !== undefined && save.error?.status === 409;
+  // Replaces what was typed, so only when asked.
+  const latest = useMutation<Food, ApiProblem>({
+    networkMode: "always",
+    mutationFn: () => fetchFood(food?.id ?? 0),
+    onSuccess: (newer) => {
+      setFood(newer);
+      setForm(toFoodForm(newer));
+      setProblems({});
+      setDirty(false);
+      save.reset();
+    },
   });
   // Asked afresh each time Delete food is pressed, so the count is current.
   const impact = useQuery({
@@ -78,7 +99,7 @@ export function FoodSheet({ food, seed, note, onSaved, onClose }: { food?: Food;
     setDirty(true);
   }
   const unit = form.basis;
-  const disabled = offline || save.isPending || remove.isPending;
+  const disabled = offline || save.isPending || latest.isPending || remove.isPending;
 
   return <Popup title={food ? "Edit food" : "New food"} closeLabel={food ? "Close food editor" : "Close new food"}
     onClose={onClose} onSubmit={() => { if (!disabled && !deleting) save.mutate(form); }}
@@ -112,7 +133,11 @@ export function FoodSheet({ food, seed, note, onSaved, onClose }: { food?: Food;
         </div>)}
       </div>
     </ListSection>
-    {save.isError && Object.keys(problems).length === 0 && <Message kind="error">{problemMessage(save.error, "Couldn't save the food.")}</Message>}
+    {changedElsewhere && <Message kind="error" actions={<Button disabled={disabled} onClick={() => latest.mutate()}>Show the latest version</Button>}>
+      This food changed elsewhere, so your changes weren't saved. The latest version replaces what you typed.
+    </Message>}
+    {changedElsewhere && latest.isError && <Message kind="error">{problemMessage(latest.error, "Couldn't load the latest version.")}</Message>}
+    {save.isError && !changedElsewhere && Object.keys(problems).length === 0 && <Message kind="error">{problemMessage(save.error, "Couldn't save the food.")}</Message>}
     {food && deleting && <DeletePopup title="Delete food" deleteLabel="Delete food" cancelLabel="Cancel" closeLabel="Close confirmation"
       disabled={disabled || !impact.isSuccess} onDelete={() => remove.mutate()} onClose={() => setDeleting(false)}>
       <p>Delete {food.name}? This can't be undone.</p>

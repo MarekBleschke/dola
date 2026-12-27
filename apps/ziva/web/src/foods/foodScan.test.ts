@@ -5,7 +5,7 @@ import { resolveScan } from "./foodScan";
 
 vi.mock("./foods", () => ({ findScannedBarcode: vi.fn() }));
 
-const oats: Food = { id: 3, name: "Płatki", basis: "g", macros: { calories: 372, protein: 13.5, carbs: 58.7, fat: 7 }, barcode: "05900259000002", portions: [] };
+const oats: Food = { id: 3, revision: 1, name: "Płatki", basis: "g", macros: { calories: 372, protein: 13.5, carbs: 58.7, fat: 7 }, barcode: "05900259000002", portions: [] };
 const gouda: CatalogProduct = { key: "off:5901234123457", name: "Ser żółty Gouda", foodName: "Ser żółty Gouda (Mlekovita)", brand: "Mlekovita", basis: "g", macros: { calories: 350, protein: 26, carbs: 1, fat: 27 }, barcode: "05901234123457", portions: [] };
 
 function found(body: Partial<FoodBarcode>) {

@@ -4,7 +4,7 @@ import { emptyFoodForm, foodProblems, newPortionRow, toFoodForm, toFoodRequest }
 describe("the food form", () => {
   it("fills in from a stored food and sends it back the same", () => {
     const form = toFoodForm({
-      id: 3, name: "Płatki owsiane", basis: "g",
+      id: 3, revision: 2, name: "Płatki owsiane", basis: "g",
       macros: { calories: 372, protein: 13.5, carbs: 58.7, fat: 7 },
       barcode: "05900259000002",
       portions: [{ name: "łyżka", amount: 10 }],

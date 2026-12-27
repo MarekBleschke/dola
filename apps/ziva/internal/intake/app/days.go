@@ -446,7 +446,11 @@ func (d *Days) assemble(ctx context.Context, date domain.Date) (domain.Day, erro
 	if err != nil {
 		return domain.Day{}, err
 	}
-	return domain.AssembleDay(date, mealTypes, entries).WithGoal(versions, oneDay), nil
+	tolerances, err := currentTolerances(ctx, d.goals)
+	if err != nil {
+		return domain.Day{}, err
+	}
+	return domain.AssembleDay(date, mealTypes, entries).WithGoal(versions, oneDay, tolerances), nil
 }
 
 // checkMealType reports a meal type that isn't on the list.

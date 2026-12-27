@@ -76,6 +76,9 @@ type Day struct {
 	// Remaining is Goal minus Totals, negative where the day is over. It is nil
 	// exactly when Goal is.
 	Remaining *Macros
+	// Status says where Totals are against the goal ranges around Goal. It is
+	// nil exactly when Goal is.
+	Status *GoalStatus
 }
 
 // AssembleDay groups a date's entries by meal type, in the order of

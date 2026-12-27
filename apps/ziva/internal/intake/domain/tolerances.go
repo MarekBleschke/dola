@@ -31,3 +31,44 @@ func (t Tolerances) Validate() *diagnostics.Report[string] {
 	}
 	return report
 }
+
+// RangeStatus says where an eaten value is against its Goal range.
+type RangeStatus string
+
+const (
+	Below RangeStatus = "below"
+	In    RangeStatus = "in"
+	Above RangeStatus = "above"
+)
+
+// GoalStatus is the RangeStatus of each value of a Daily goal that has a Goal
+// range. Carbs have none. Protein is never Above.
+type GoalStatus struct {
+	Calories RangeStatus
+	Protein  RangeStatus
+	Fat      RangeStatus
+}
+
+// Judge says where what was eaten is against the goal ranges around goal.
+func (t Tolerances) Judge(eaten, goal Macros) GoalStatus {
+	calories := goal.Calories * t.CaloriesPercent / 100
+	return GoalStatus{
+		Calories: judge(eaten.Calories, goal.Calories-calories, goal.Calories+calories),
+		Protein:  judge(eaten.Protein, goal.Protein-t.ProteinGrams, math.Inf(1)),
+		Fat:      judge(eaten.Fat, goal.Fat-t.FatGrams, goal.Fat+t.FatGrams),
+	}
+}
+
+// judge places eaten against a range that includes its edges. Eaten values are
+// sums of decimals, which land a hair off an exact edge.
+func judge(eaten, lowest, highest float64) RangeStatus {
+	const slack = 1e-6
+	switch {
+	case eaten < lowest-slack:
+		return Below
+	case eaten > highest+slack:
+		return Above
+	default:
+		return In
+	}
+}

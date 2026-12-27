@@ -1298,6 +1298,10 @@
             "$ref": "#/components/schemas/IntakeMacros",
             "description": "The Daily goal in force on the date; left out before any goal"
           },
+          "goalStatus": {
+            "$ref": "#/components/schemas/IntakeGoalStatus",
+            "description": "Where the totals are against the goal ranges, within the tolerances as they are now; carbs have no range. Left out with the goal"
+          },
           "mealTypes": {
             "description": "Every meal type, in the meal types' order",
             "items": {
@@ -1457,6 +1461,41 @@
           "portions",
           "amount",
           "unit"
+        ],
+        "type": "object"
+      },
+      "IntakeGoalStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "calories": {
+            "enum": [
+              "below",
+              "in",
+              "above"
+            ],
+            "type": "string"
+          },
+          "fat": {
+            "enum": [
+              "below",
+              "in",
+              "above"
+            ],
+            "type": "string"
+          },
+          "protein": {
+            "description": "Protein is a minimum: no amount over the goal counts against the day",
+            "enum": [
+              "below",
+              "in"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "calories",
+          "protein",
+          "fat"
         ],
         "type": "object"
       },

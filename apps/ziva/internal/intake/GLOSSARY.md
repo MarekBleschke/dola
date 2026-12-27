@@ -50,7 +50,7 @@ A daily goal set for a single date, past or future, used on that date instead of
 _Avoid_: goal exception, override, day goal
 
 **Goal range**:
-The amounts that count as hitting a value of the daily goal, since the exact number is rarely eaten. Calories and fat are hit within a tolerance either side of the goal. Protein is a minimum: it is hit from a little under the goal, and no amount over it counts against the day. Carbs have no goal range: they are what is left of the calories, shown but never hit or missed.
+The amounts that count as hitting a value of the daily goal, since the exact number is rarely eaten. Calories and fat are hit within a tolerance either side of the goal. Protein is a minimum: it is hit from a little under the goal, and no amount over it counts against the day. Carbs have no goal range: they are what is left of the calories, shown but never hit or missed. A day with a daily goal says for calories and fat whether they are below, in or above their range, and for protein whether it is below or in. A day without one says nothing.
 _Avoid_: margin, buffer, limit
 
 **Tolerance**:

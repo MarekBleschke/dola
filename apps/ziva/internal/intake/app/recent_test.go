@@ -31,6 +31,10 @@ func (noGoals) OneDayGoal(context.Context, domain.Date) (*domain.Macros, error) 
 	return nil, nil
 }
 
+func (noGoals) Tolerances(context.Context) (*domain.Tolerances, error) {
+	return nil, nil
+}
+
 // fakeEntries keeps entries in memory in the order they were added. It holds
 // only what re-adding recent entries uses; anything else panics.
 type fakeEntries struct {

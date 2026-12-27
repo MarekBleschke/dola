@@ -47,7 +47,8 @@ export function MealSheet({ meal, days, dayId, recipes, types, disabled, problem
   async function finish(action: () => Promise<boolean>) {
     setSaving(true);
     if (await action()) onClose();
-    else setFailed(true);
+    // What was typed to add a meal stays, and can be sent again as it is.
+    else setFailed(!!onRemove);
     setSaving(false);
   }
   return <Popup title={onRemove ? "Edit meal" : "Add meal"} closeLabel="Close" onClose={onClose}

@@ -15,7 +15,7 @@ import { GenerateGroceryListSheet } from "../groceries/GenerateGroceryListSheet"
 import { ZivaPage } from "../ZivaPage";
 
 function OpenPlan({ id }: { id: number }) {
-  const { change, withUnsaved, problem, attempt } = usePlanChanges(id);
+  const { change, withUnsaved, problem } = usePlanChanges(id);
   const { offline } = useOfflineStatus();
   const plan = useQuery({ queryKey: planKey(id), queryFn: () => fetchPlan(id), refetchOnWindowFocus: false, refetchOnReconnect: false, retry: (failures, error) => !isApiError(error, 404) && failures < 3 });
   const current = useQuery({ queryKey: currentPlanKey, queryFn: fetchCurrentPlan });
@@ -30,7 +30,7 @@ function OpenPlan({ id }: { id: number }) {
       {offline && <p className="text-ui-small text-ui-muted">Editing needs the server.</p>}
       <Tabs label="Plan views" tabs={[
         { id: "guide", label: "Guide", content: view.data ? <PrepGuideContent view={view.data} /> : viewStatus("prep guide") },
-        { id: "days", label: "Days", content: <PlanDays plan={withUnsaved(plan.data)} onChange={change} disabled={offline} problem={problem} attempt={attempt} /> },
+        { id: "days", label: "Days", content: <PlanDays plan={withUnsaved(plan.data)} onChange={change} disabled={offline} problem={problem} /> },
         { id: "cook-order", label: "Cook order", content: view.data ? <CookOrder plan={withUnsaved(plan.data)} view={view.data} onChange={change} disabled={offline} /> : viewStatus("prep guide") },
         { id: "macros", label: "Macros", content: view.data ? <PlanMacros summary={view.data.summary} /> : viewStatus("macros") },
       ]} />

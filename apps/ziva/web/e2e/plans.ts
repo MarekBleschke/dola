@@ -21,6 +21,9 @@ export async function savePlan(request: APIRequestContext, plan: PlanDocument): 
   return response.json();
 }
 
+// Matches every address that changes a plan: its own, and those of its days and meals.
+export const planChanges = (id: number) => new RegExp(`/api/plans/${id}(/(days|meals)(/.*)?)?$`);
+
 // Keeps saves from reaching the server until the returned function is called, so
 // that the changes made in the meantime queue up behind the first.
 export async function holdSaves(page: Page, id: number) {
@@ -28,8 +31,8 @@ export async function holdSaves(page: Page, id: number) {
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route(`**/api/plans/${id}`, async (route) => {
-    if (route.request().method() === "PUT") await held;
+  await page.route(planChanges(id), async (route) => {
+    if (route.request().method() !== "GET") await held;
     await route.continue();
   });
   return release;

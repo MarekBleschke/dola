@@ -1,6 +1,6 @@
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { test } from "./own-server";
-import { createPlan, firstMealTypeId, holdSaves, savePlan, type PlanDocument } from "./plans";
+import { createPlan, firstMealTypeId, holdSaves, planChanges, savePlan, type PlanDocument } from "./plans";
 import { installRetryClock, untilRetriesGiveUp } from "./retries";
 
 type Meal = PlanDocument["days"][number]["meals"][number];
@@ -75,8 +75,8 @@ test("a day's and a meal's macros change before the save is answered, and go bac
   const plan = await planWith(request, ["Monday", [soup(1)]]);
   let refuse = () => {};
   const held = new Promise<void>((resolve) => { refuse = resolve; });
-  await page.route(`**/api/plans/${plan.id}`, async (route) => {
-    if (route.request().method() !== "PUT") return route.continue();
+  await page.route(planChanges(plan.id), async (route) => {
+    if (route.request().method() === "GET") return route.continue();
     await held;
     await route.fulfill({ status: 500, contentType: "application/problem+json", body: `{"detail":"Out of disk"}` });
   });

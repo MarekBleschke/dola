@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { newDayRow, toDays } from "./dayRows";
-import { dayMacros, firstFreeMealType, inMealTypeOrder, inPlanLabel, isDayIncomplete, mealKcal } from "./mealRows";
+import { dayMacros, firstFreeMealType, inMealTypeOrder, inPlanLabel, isDayIncomplete, mealMacros } from "./mealRows";
 
 const breakfast = { id: 1, name: "Breakfast", mealCount: 0 };
 const lunch = { id: 2, name: "Lunch", mealCount: 0 };
@@ -89,13 +89,13 @@ test("a day row gives its meals keys that never reach the document", () => {
 });
 
 test.each([
-  ["a recipe's kcal scaled by the servings", recipeMeal(5, 1.5), 600],
-  ["exact, not rounded", recipeMeal(6, 0.125), 37.5],
+  ["a recipe's macros scaled by the servings", recipeMeal(5, 1.5), { calories: 600, protein: 45, carbs: 30, fat: 15 }],
+  ["exact, not rounded", recipeMeal(6, 0.125), { calories: 37.5, protein: 1.25, carbs: 6.25, fat: 0.625 }],
   ["a placeholder", meal(1), "placeholder"],
   ["a recipe with unknown macros", recipeMeal(8, 2), "unknown"],
   ["a recipe that isn't loaded", recipeMeal(7, 1), "unknown"],
-])("a meal's kcal: %s", (_name, meal, expected) => {
-  expect(mealKcal(meal, macroRecipes)).toBe(expected);
+])("a meal's macros: %s", (_name, meal, expected) => {
+  expect(mealMacros(meal, macroRecipes)).toEqual(expected);
 });
 
 test.each([

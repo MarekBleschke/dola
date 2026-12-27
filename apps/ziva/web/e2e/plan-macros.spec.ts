@@ -45,7 +45,7 @@ async function setServings(page: Page, name: string, servings: string) {
   await sheet.getByRole("button", { name: "Save meal", exact: true }).click();
 }
 
-test("a collapsed day shows its macros, and each meal its kcal or why it has none", async ({ page, request }) => {
+test("a collapsed day shows its macros, and each meal its own or why it has none", async ({ page, request }) => {
   const { soup, mystery, takeaway } = await setup(request);
   const plan = await planWith(request, ["Monday", [soup(1), soup(1.5)]], ["Tuesday", [soup(1), mystery, takeaway]], ["Rest", []]);
   await page.goto(`/plans/${plan.id}`);
@@ -59,15 +59,18 @@ test("a collapsed day shows its macros, and each meal its kcal or why it has non
   await expect(card(page, "Rest")).not.toContainText("Incomplete");
 
   await page.getByText("Monday", { exact: true }).click();
-  await expect(meal(page, "Soup").last().locator("xpath=ancestor::li[1]")).toContainText("1.5 servings · 601 kcal");
+  await expect(meal(page, "Soup").last().locator("xpath=ancestor::li[1]")).toContainText("601 kcal · 46 g protein · 16 g fat · 31 g carbs");
+  await expect(meal(page, "Soup").last().locator("xpath=ancestor::li[1]")).toContainText("1.5 servings");
   await page.getByText("Monday", { exact: true }).click();
   await page.getByText("Tuesday", { exact: true }).click();
-  await expect(meal(page, "Mystery").locator("xpath=ancestor::li[1]")).toContainText("1 serving · unknown");
-  await expect(meal(page, "Takeaway").locator("xpath=ancestor::li[1]")).toContainText("1 serving · placeholder");
+  await expect(meal(page, "Mystery").locator("xpath=ancestor::li[1]")).toContainText("unknown");
+  await expect(meal(page, "Mystery").locator("xpath=ancestor::li[1]")).toContainText("1 serving");
+  await expect(meal(page, "Takeaway").locator("xpath=ancestor::li[1]")).toContainText("placeholder");
+  await expect(meal(page, "Takeaway").locator("xpath=ancestor::li[1]")).toContainText("1 serving");
   await expect(meal(page, "Takeaway").locator("xpath=ancestor::li[1]")).not.toContainText("kcal");
 });
 
-test("a day's macros and a meal's kcal change before the save is answered, and go back when it is refused", async ({ page, request }) => {
+test("a day's and a meal's macros change before the save is answered, and go back when it is refused", async ({ page, request }) => {
   const { soup } = await setup(request);
   const plan = await planWith(request, ["Monday", [soup(1)]]);
   let refuse = () => {};
@@ -82,11 +85,13 @@ test("a day's macros and a meal's kcal change before the save is answered, and g
   await page.getByText("Monday", { exact: true }).click();
   await setServings(page, "Soup", "2");
   await expect(card(page, "Monday")).toContainText("801 kcal · 61 g protein · 21 g fat · 41 g carbs");
-  await expect(page.locator("li").filter({ has: page.locator('button[aria-label="Edit Soup"]') }).last()).toContainText("2 servings · 801 kcal");
+  await expect(page.locator("li").filter({ has: page.locator('button[aria-label="Edit Soup"]') }).last()).toContainText("801 kcal · 61 g protein · 21 g fat · 41 g carbs");
+  await expect(page.locator("li").filter({ has: page.locator('button[aria-label="Edit Soup"]') }).last()).toContainText("2 servings");
   refuse();
   await expect(page.getByRole("dialog").getByRole("alert")).toHaveText("Out of disk");
   await expect(card(page, "Monday")).toContainText("400 kcal · 30 g protein · 10 g fat · 20 g carbs");
-  await expect(page.locator("li").filter({ has: page.locator('button[aria-label="Edit Soup"]') }).last()).toContainText("1 serving · 400 kcal");
+  await expect(page.locator("li").filter({ has: page.locator('button[aria-label="Edit Soup"]') }).last()).toContainText("400 kcal · 30 g protein · 10 g fat · 20 g carbs");
+  await expect(page.locator("li").filter({ has: page.locator('button[aria-label="Edit Soup"]') }).last()).toContainText("1 serving");
 });
 
 test("the Macros tab lists every day in plan order with an average, marking what is incomplete", async ({ page, request }) => {

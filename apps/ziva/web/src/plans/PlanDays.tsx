@@ -5,7 +5,7 @@ import { Fragment, useRef, useState, type ReactNode } from "react";
 import type { Plan } from "./planData";
 import type { PlanChange } from "./planChanges";
 import { copyMeals, newDayRow, nextWeekday, toDays, type DayRow } from "./dayRows";
-import { dayMacros, firstFreeMealType, inMealTypeOrder, isDayIncomplete, mealKcal, newMealRow, type MealRow } from "./mealRows";
+import { dayMacros, firstFreeMealType, inMealTypeOrder, isDayIncomplete, mealMacros, newMealRow, type Macros, type MealRow } from "./mealRows";
 import { fetchMealTypes, mealTypesKey } from "./mealTypeData";
 import { fetchRecipes, recipesKey, type RecipeSummary } from "../recipes/recipeList";
 import { formatMacroWhole, formatServings } from "../numbers";
@@ -22,16 +22,15 @@ function restoreRows(plan: Plan, rows: DayRow[]) {
   });
 }
 
-function DayTotals({ meals, recipes }: { meals: MealRow[]; recipes: RecipeSummary[] }) {
-  const { calories, protein, fat, carbs } = dayMacros(meals, recipes);
+function MacrosLine({ macros: { calories, protein, fat, carbs } }: { macros: Macros }) {
   const parts = [`${formatMacroWhole(calories)} kcal`, `${formatMacroWhole(protein)} g protein`, `${formatMacroWhole(fat)} g fat`, `${formatMacroWhole(carbs)} g carbs`];
   // A line breaks between two macros, never inside one.
   return <span className="block tabular-nums">{parts.map((part, index) => <Fragment key={index}>{index > 0 && " · "}<span className="whitespace-nowrap">{part}</span></Fragment>)}</span>;
 }
 
-function kcalLabel(meal: MealRow, recipes: RecipeSummary[]) {
-  const kcal = mealKcal(meal, recipes);
-  return typeof kcal === "number" ? `${formatMacroWhole(kcal)} kcal` : kcal;
+function MealMacros({ meal, recipes }: { meal: MealRow; recipes: RecipeSummary[] }) {
+  const macros = mealMacros(meal, recipes);
+  return typeof macros === "string" ? <span className="block">{macros}</span> : <MacrosLine macros={macros} />;
 }
 
 type LabelDraft = { text: string; original: string; state: "editing" | "saving" | "failed" };
@@ -86,7 +85,7 @@ function DayCard({ row, recipes, children }: { row: DayRow; recipes: RecipeSumma
   const [expanded, setExpanded] = useState(false);
   return <SortableRow id={row.key} gripLabel={`Move ${row.label}`} name={row.label} openLabel={row.label}
     onOpen={() => setExpanded(!expanded)} isExpanded={expanded}
-    detail={<><DayTotals meals={row.meals} recipes={recipes} />{isDayIncomplete(row.meals, recipes) && <IncompleteMark />}</>}
+    detail={<><MacrosLine macros={dayMacros(row.meals, recipes)} />{isDayIncomplete(row.meals, recipes) && <IncompleteMark />}</>}
     notes={expanded && children} />;
 }
 
@@ -157,8 +156,8 @@ export function PlanDays({ plan, onChange, disabled, problem, attempt = 0 }: Pla
           <List label={`Meals on ${day.label}`}>{day.meals.map(meal => {
             const name = recipeList.find(recipe => recipe.id === meal.recipeId)?.name ?? meal.placeholderName ?? "Placeholder";
             return <Row key={meal.key} name={name} openLabel={`Edit ${name}`} openDisabled={disabled} onOpen={() => setEditing({ dayKey: day.key, meal })}
-              detail={mealTypes.find(type => type.id === meal.mealTypeId)?.name}
-              secondValue={`${formatServings(meal.servings)} ${meal.servings === 1 ? "serving" : "servings"} · ${kcalLabel(meal, recipeList)}`} />;
+              detail={<>{mealTypes.find(type => type.id === meal.mealTypeId)?.name}<MealMacros meal={meal} recipes={recipeList} /></>}
+              secondValue={`${formatServings(meal.servings)} ${meal.servings === 1 ? "serving" : "servings"}`} />;
           })}</List>
           <div className="flex flex-wrap items-center gap-2">
             <Button icon={<PlusIcon size="small" />} disabled={!mealTypes.length} onClick={() => {

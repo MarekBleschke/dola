@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"net/http"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/MarekBleschke/dola/tools/cli/internal/testsupport"
@@ -137,5 +139,153 @@ func TestAGroceryListChangeCanBeRepeatedWithItsKey(t *testing.T) {
 	deleted := repeat("groceries", "delete", id, "--yes")
 	if deleted["status"] != "deleted" || len(groceryLists(t, ziva)) != 0 {
 		t.Errorf("deleted %v, lists %v", deleted, groceryLists(t, ziva))
+	}
+}
+
+// items reads a list's items as "amount unit name", checked ones with "[x]".
+func items(t *testing.T, ziva *testsupport.Ziva, listID string) []string {
+	t.Helper()
+	var list struct {
+		Items []struct {
+			ID      int64
+			Name    string
+			Amount  *float64
+			Unit    string
+			Checked bool
+		}
+	}
+	if err := json.Unmarshal(ziva.Request(t, http.MethodGet, "/grocery-lists/"+listID, nil), &list); err != nil {
+		t.Fatal(err)
+	}
+	lines := []string{}
+	for _, item := range list.Items {
+		parts := []string{}
+		if item.Checked {
+			parts = append(parts, "[x]")
+		}
+		if item.Amount != nil {
+			parts = append(parts, fmt.Sprint(*item.Amount))
+		}
+		if item.Unit != "" {
+			parts = append(parts, item.Unit)
+		}
+		lines = append(lines, strings.Join(append(parts, item.Name), " "))
+	}
+	return lines
+}
+
+// itemID is the ID of the item with a name.
+func itemID(t *testing.T, ziva *testsupport.Ziva, listID, name string) string {
+	t.Helper()
+	list := decodeObject(t, ziva.Request(t, http.MethodGet, "/grocery-lists/"+listID, nil))
+	for _, item := range list["items"].([]any) {
+		if item := item.(map[string]any); item["name"] == name {
+			return fmt.Sprint(item["id"])
+		}
+	}
+	t.Fatalf("list %s has no item %q: %v", listID, name, list["items"])
+	return ""
+}
+
+func wantItems(t *testing.T, ziva *testsupport.Ziva, listID string, want ...string) {
+	t.Helper()
+	if got := items(t, ziva, listID); !slices.Equal(got, want) {
+		t.Errorf("items = %q, want %q", got, want)
+	}
+}
+
+func TestGroceriesPreviewAndAddItems(t *testing.T) {
+	ziva := testsupport.StartZiva(t)
+	id := groceryList(t, ziva, "")
+	const input = `{"text":"2l milk\nbread"}`
+
+	var preview []map[string]any
+	testsupport.RunJSON(t, ziva.BaseURL, input, "groceries", "preview-items", id).Decode(t, &preview)
+	if len(preview) != 2 || preview[0]["name"] != "milk" || preview[0]["amount"] != float64(2) || preview[0]["unit"] != "l" {
+		t.Errorf("preview = %v", preview)
+	}
+	wantItems(t, ziva, id)
+
+	added := testsupport.RunJSON(t, ziva.BaseURL, input, "groceries", "add-items", id).Object(t)
+	if len(added["items"].([]any)) != 2 || added["items"].([]any)[0].(map[string]any)["addKeys"] != nil {
+		t.Errorf("added = %v, want two items without add keys", added)
+	}
+	wantItems(t, ziva, id, "2 l milk", "bread")
+
+	testsupport.RunJSON(t, ziva.BaseURL, `{"text":" "}`, "groceries", "add-items", id).Fails(t, 1, "validation_failed")
+	testsupport.RunJSON(t, ziva.BaseURL, input, "groceries", "add-items", "999").Fails(t, 1, "not_found")
+	testsupport.RunJSON(t, ziva.BaseURL, input, "groceries", "preview-items", "999").Fails(t, 1, "not_found")
+}
+
+func TestItemsAreAddedOnceWhenTheAnswerIsLost(t *testing.T) {
+	ziva := testsupport.StartZiva(t)
+	id := groceryList(t, ziva, "")
+	testsupport.RunJSON(t, ziva.LosingAnswers(t, 1), `{"text":"2l milk"}`, "groceries", "add-items", id).Object(t)
+	wantItems(t, ziva, id, "2 l milk")
+}
+
+// Ziva's own repeat of an add sets its items' checks again, which would uncheck
+// what was checked since.
+func TestRepeatingAnAddKeepsChecksMadeSince(t *testing.T) {
+	ziva := testsupport.StartZiva(t)
+	id := groceryList(t, ziva, "")
+	const input = `{"text":"2l milk"}`
+	problem := testsupport.RunJSON(t, ziva.LosingAnswers(t, 2), input, "groceries", "add-items", id).Fails(t, 1, "outcome_unknown")
+	testsupport.Run(t, ziva.BaseURL, "groceries", "check", id, "--items", itemID(t, ziva, id, "milk")).Object(t)
+
+	testsupport.RunJSON(t, ziva.BaseURL, input, "groceries", "add-items", id, "--request-key", fmt.Sprint(problem.Details["requestKey"])).Object(t)
+	wantItems(t, ziva, id, "[x] 2 l milk")
+}
+
+func TestGroceriesEditItem(t *testing.T) {
+	ziva := testsupport.StartZiva(t)
+	id := groceryList(t, ziva, "2l milk")
+	milk := itemID(t, ziva, id, "milk")
+	edit := func(baseURL string, args ...string) testsupport.Result {
+		t.Helper()
+		return testsupport.Run(t, baseURL, append([]string{"groceries", "edit-item", id, "--item", milk}, args...)...)
+	}
+
+	edit(ziva.BaseURL, "--amount", "1.5", "--name", "oat milk").Object(t)
+	wantItems(t, ziva, id, "1.5 l oat milk")
+	edit(ziva.BaseURL, "--unit=", "--no-amount").Object(t)
+	wantItems(t, ziva, id, "oat milk")
+	edit(ziva.LosingAnswers(t, 1), "--text", "3l soy milk").Object(t)
+	wantItems(t, ziva, id, "3 l soy milk")
+
+	testsupport.Run(t, ziva.BaseURL, "groceries", "edit-item", id, "--item", "999", "--name", "tea").Fails(t, 1, "not_found")
+	testsupport.Run(t, ziva.BaseURL, "groceries", "edit-item", "999", "--item", milk, "--name", "tea").Fails(t, 1, "not_found")
+	edit(ziva.BaseURL, "--name", " ").Fails(t, 1, "validation_failed")
+
+	// Repeated under its key, a change is not made again over a later one, even
+	// though the item it names may be gone by then.
+	problem := edit(ziva.LosingAnswers(t, 2), "--name", "rice milk").Fails(t, 1, "outcome_unknown")
+	edit(ziva.BaseURL, "--name", "almond milk").Object(t)
+	ziva.Request(t, http.MethodPost, "/grocery-lists/"+id+"/item-changes", map[string]any{"key": "other", "itemId": json.Number(milk), "name": "cream"})
+	edit(ziva.BaseURL, "--name", "rice milk", "--request-key", fmt.Sprint(problem.Details["requestKey"])).Object(t)
+	wantItems(t, ziva, id, "3 l cream")
+}
+
+func TestGroceriesCheckAndUncheck(t *testing.T) {
+	ziva := testsupport.StartZiva(t)
+	id := groceryList(t, ziva, "milk\nbread\ntea")
+	milk, bread := itemID(t, ziva, id, "milk"), itemID(t, ziva, id, "bread")
+
+	testsupport.Run(t, ziva.BaseURL, "groceries", "check", id, "--items", milk+","+bread).Object(t)
+	wantItems(t, ziva, id, "[x] milk", "[x] bread", "tea")
+	testsupport.Run(t, ziva.BaseURL, "groceries", "uncheck", id, "--items", milk).Object(t)
+	wantItems(t, ziva, id, "milk", "[x] bread", "tea")
+
+	// An unknown item stops the whole change, which Ziva would half make.
+	problem := testsupport.Run(t, ziva.BaseURL, "groceries", "check", id, "--items", milk+",999").Fails(t, 1, "not_found")
+	if problem.Details["itemId"] != float64(999) {
+		t.Errorf("details = %v, want the missing item", problem.Details)
+	}
+	wantItems(t, ziva, id, "milk", "[x] bread", "tea")
+
+	// A check takes no key, so it is never sent again by itself.
+	problem = testsupport.Run(t, ziva.LosingAnswers(t, 1), "groceries", "check", id, "--items", milk).Fails(t, 1, "outcome_unknown")
+	if problem.Details["requestKey"] != nil {
+		t.Errorf("details = %v, want no key", problem.Details)
 	}
 }

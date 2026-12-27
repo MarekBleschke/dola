@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 )
 
 // Grocery lists have keys of their own (ADR 0006), which ownKey declares. Ziva
@@ -15,6 +16,12 @@ var (
 	createGroceryList = ownKey(keyInBody, Operation{"create-grocery-list", "POST", "/grocery-lists"})
 	renameGroceryList = ownKey(keyInBody, Operation{"rename-grocery-list", "PATCH", "/grocery-lists/{id}"})
 	deleteGroceryList = ownKey(keyInQuery, Operation{"delete-grocery-list", "DELETE", "/grocery-lists/{id}"})
+
+	previewGroceryItems = Operation{"preview-grocery-items", "POST", "/grocery-lists/{id}/items/preview"}
+	addGroceryItems     = ownKey(keyInBody, Operation{"add-grocery-items", "POST", "/grocery-lists/{id}/items"})
+	changeGroceryItem   = ownKey(keyInBody, Operation{"change-grocery-item", "POST", "/grocery-lists/{id}/item-changes"})
+	// Checks take no key, so a lost answer is never repeated.
+	setGroceryChecks = Operation{"set-grocery-checks", "PUT", "/grocery-lists/{id}/checks"}
 )
 
 // groceryKeyOption is requestKeyOption for the grocery lists' keys.
@@ -24,7 +31,15 @@ func groceryKeyOption(help string) Param {
 
 const sameChangeOnce = "The list takes the change once per key, and ignores the input of a repeat"
 
-var listID = Param{Name: "id", Kind: Positive, Help: "The grocery list's ID"}
+const itemsInput = "Fields:\n" +
+	"  text  one item per line, such as \"2l milk\", the unit against its amount;\n" +
+	"        Ziva removes list markers"
+
+var (
+	listID  = Param{Name: "id", Kind: Positive, Help: "The grocery list's ID"}
+	oneItem = Param{Name: "item", Kind: Positive, Required: true, Help: "The item's ID, from groceries get"}
+	items   = Param{Name: "items", Kind: PositiveList, Required: true, Help: "IDs of items, from groceries get"}
+)
 
 var groceryCommands = []Command{
 	{
@@ -107,6 +122,167 @@ var groceryCommands = []Command{
 			return err
 		}),
 	},
+	{
+		Name:    "groceries preview-items",
+		Summary: "Show the items Ziva reads from text, with warnings. Saves nothing.",
+		Args:    []Param{listID},
+		Input:   itemsInput,
+		Examples: []string{
+			`printf '%s' '{"text":"2l milk\nbread"}' | ziva-cli groceries preview-items 7`,
+		},
+		Uses: []Use{{previewGroceryItems, []string{"id", "text"}}},
+		Run: func(ctx context.Context, call *Call) (any, error) {
+			body, err := readItemsText(call)
+			if err != nil {
+				return nil, err
+			}
+			return call.Send(ctx, previewGroceryItems, map[string]string{"id": call.Text("id")}, body)
+		},
+	},
+	{
+		Name:    "groceries add-items",
+		Summary: "Add items written as text to the top of a list, and return the list.",
+		Args:    []Param{listID},
+		Input:   itemsInput,
+		Options: []Param{groceryKeyOption("The list takes the add once per key")},
+		Examples: []string{
+			`printf '%s' '{"text":"2l milk\nbread"}' | ziva-cli groceries add-items 7`,
+		},
+		Uses: []Use{{getGroceryList, []string{"id"}}, {addGroceryItems, []string{"id", "text", ownKeyField}}},
+		Run:  runGroceriesAddItems,
+	},
+	{
+		Name:    "groceries edit-item",
+		Summary: "Change the given parts of an item, keep the others, and return the list.",
+		Args:    []Param{listID},
+		Options: []Param{
+			oneItem,
+			{Name: "name", Help: "The new name"},
+			{Name: "amount", Kind: Decimal, Help: "The new amount; an item's recipe shares scale with it"},
+			{Name: "unit", Help: "The new unit; --unit= removes it"},
+			{Name: "no-amount", Kind: Switch, Help: "Remove the amount; an item from a recipe needs one"},
+			{Name: "text", Help: "Rewrite the whole item, read as add-items reads a line; not with the options above"},
+			groceryKeyOption(sameChangeOnce),
+		},
+		Examples: []string{
+			"ziva-cli groceries edit-item 7 --item 31 --amount 1.5",
+			`ziva-cli groceries edit-item 7 --item 31 --text "3l oat milk"`,
+		},
+		Uses: []Use{
+			{getGroceryList, []string{"id"}},
+			{changeGroceryItem, []string{"id", "itemId", "name", "amount", "unit", "clearAmount", "text", ownKeyField}},
+		},
+		Run: runGroceriesEditItem,
+	},
+	{
+		Name:     "groceries check",
+		Summary:  "Check items off, and return the list.",
+		Args:     []Param{listID},
+		Options:  []Param{items},
+		Examples: []string{"ziva-cli groceries check 7 --items 31,32"},
+		Uses:     []Use{{getGroceryList, []string{"id"}}, {setGroceryChecks, []string{"id", "checks.id", "checks.checked"}}},
+		Run:      runGroceriesCheck(true),
+	},
+	{
+		Name:     "groceries uncheck",
+		Summary:  "Put checked items back among those to buy, and return the list.",
+		Args:     []Param{listID},
+		Options:  []Param{items},
+		Examples: []string{"ziva-cli groceries uncheck 7 --items 31"},
+		Uses:     []Use{{getGroceryList, []string{"id"}}, {setGroceryChecks, []string{"id", "checks.id", "checks.checked"}}},
+		Run:      runGroceriesCheck(false),
+	},
+}
+
+// readItemsText reads the input of the commands that take items as text.
+func readItemsText(call *Call) (map[string]any, error) {
+	input, err := call.ReadObject()
+	if err != nil {
+		return nil, err
+	}
+	var text string
+	if len(input) != 1 || json.Unmarshal(input["text"], &text) != nil {
+		return nil, call.wrongInput("the input must have one field, text, with the items as text")
+	}
+	return map[string]any{"text": text}, nil
+}
+
+func runGroceriesAddItems(ctx context.Context, call *Call) (any, error) {
+	body, err := readItemsText(call)
+	if err != nil {
+		return nil, err
+	}
+	// Ziva takes a repeated add as the device's: it sets the added items' checks
+	// again, and would uncheck what was checked since. So an add that the list
+	// already has isn't sent.
+	if call.Has(requestKeyOption.Name) {
+		list, err := readGroceryList(ctx, call)
+		if err != nil {
+			return nil, err
+		}
+		if list.has(call) {
+			return groceryListResult(list.document, nil)
+		}
+	}
+	return groceryListResult(call.Send(ctx, addGroceryItems, map[string]string{"id": call.Text("id")}, body))
+}
+
+func runGroceriesEditItem(ctx context.Context, call *Call) (any, error) {
+	body := map[string]any{"itemId": call.Number("item")}
+	for _, name := range []string{"text", "name", "unit"} {
+		if call.Has(name) {
+			body[name] = call.Text(name)
+		}
+	}
+	if call.Has("amount") {
+		body["amount"] = call.Decimal("amount")
+	}
+	if call.Has("no-amount") {
+		body["clearAmount"] = true
+	}
+	refuse := func(message string) error {
+		return wrongUsage(call.command, message, "Follow the usage. See `ziva-cli groceries edit-item --help`.")
+	}
+	switch {
+	case len(body) == 1:
+		return nil, refuse("nothing to change: give --name, --amount, --unit, --no-amount or --text")
+	case call.Has("text") && len(body) > 2:
+		return nil, refuse("--text rewrites the whole item, so it takes no other change")
+	case call.Has("amount") && call.Has("no-amount"):
+		return nil, refuse("--amount and --no-amount contradict each other")
+	}
+
+	// Ziva skips a change of an item that isn't there, so look first.
+	list, err := readGroceryList(ctx, call)
+	if err != nil {
+		return nil, err
+	}
+	if list.has(call) {
+		return groceryListResult(list.document, nil)
+	}
+	if err := list.require(call, call.Number("item")); err != nil {
+		return nil, err
+	}
+	return groceryListResult(call.Send(ctx, changeGroceryItem, map[string]string{"id": call.Text("id")}, body))
+}
+
+func runGroceriesCheck(checked bool) func(context.Context, *Call) (any, error) {
+	return func(ctx context.Context, call *Call) (any, error) {
+		list, err := readGroceryList(ctx, call)
+		if err != nil {
+			return nil, err
+		}
+		// Ziva skips the items it doesn't know, so refuse them all together.
+		ids := call.Numbers("items")
+		if err := list.require(call, ids...); err != nil {
+			return nil, err
+		}
+		checks := make([]map[string]any, 0, len(ids))
+		for _, id := range ids {
+			checks = append(checks, map[string]any{"id": id, "checked": checked})
+		}
+		return groceryListResult(call.Send(ctx, setGroceryChecks, map[string]string{"id": call.Text("id")}, map[string]any{"checks": checks}))
+	}
 }
 
 // groceryListResult is a list as the commands print it: without the keys that
@@ -165,6 +341,30 @@ type savedList struct {
 		Checked bool
 	}
 	AppliedKeys []string `json:"appliedKeys"`
+	document    json.RawMessage
+}
+
+// has reports whether the list already took the change of the given key.
+func (l savedList) has(call *Call) bool {
+	return call.Has(requestKeyOption.Name) && slices.Contains(l.AppliedKeys, call.Text(requestKeyOption.Name))
+}
+
+// require fails for the first ID that is no item of the list.
+func (l savedList) require(call *Call, ids ...int64) error {
+	for _, id := range ids {
+		found := false
+		for _, item := range l.Items {
+			found = found || item.ID == id
+		}
+		if !found {
+			return &Error{
+				Code: codeNotFound, Details: map[string]any{"listId": call.Number("id"), "itemId": id},
+				Message: fmt.Sprintf("grocery list %d has no item %d; nothing was changed", call.Number("id"), id),
+				Fix:     fmt.Sprintf("Read the list with `ziva-cli groceries get %d`. Items with the same name and unit are one item, under the oldest ID.", call.Number("id")),
+			}
+		}
+	}
+	return nil
 }
 
 // readGroceryList reads the list the command names.
@@ -177,5 +377,6 @@ func readGroceryList(ctx context.Context, call *Call) (savedList, error) {
 	if err := json.Unmarshal(data, &list); err != nil {
 		return list, fmt.Errorf("reading the grocery list: %w", err)
 	}
+	list.document = data
 	return list, nil
 }

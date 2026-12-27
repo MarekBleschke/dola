@@ -9,6 +9,7 @@ import { addDays, dayPath, isCalendarDate, longDateLabel } from "./intakeDates";
 import { MealTypeChoice } from "./IntakeMealTypeChoice";
 import { useOfflineStatus } from "../offline/offline";
 import { useReloadHold } from "../useReloadHold";
+import { useRequestKey } from "../useRequestKey";
 
 type ApiProblem = components["schemas"]["ErrorModel"];
 type Target = { date: string; mealTypeId: number };
@@ -22,11 +23,12 @@ export function IntakeCopySheet({ day, meal, today, offlineReason, onClose }: { 
   const [target, setTarget] = useState<Target>(() => ({ date: addDays(day.date, 1), mealTypeId: meal?.mealTypeId ?? 0 }));
   const [problems, setProblems] = useState<Record<string, string>>({});
   const [dirty, setDirty] = useState(false);
+  const sendOnce = useRequestKey();
   const run = useMutation<IntakeDay, ApiProblem, Target>({
     networkMode: "always",
     mutationFn: (submitted) => {
       if (!isCalendarDate(submitted.date)) throw { type: "about:blank", status: 422, detail: "Choose a date.", errors: [{ location: "date", message: "Choose a date." }] } satisfies ApiProblem;
-      return meal ? copyIntakeMeal(submitted.date, submitted.mealTypeId, day.date, meal.mealTypeId) : copyIntakeDay(submitted.date, day.date);
+      return meal ? copyIntakeMeal(submitted.date, submitted.mealTypeId, day.date, meal.mealTypeId, sendOnce) : copyIntakeDay(submitted.date, day.date, sendOnce);
     },
     onMutate: () => setProblems({}),
     onSuccess: (copied) => {

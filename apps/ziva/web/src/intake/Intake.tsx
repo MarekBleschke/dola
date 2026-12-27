@@ -14,6 +14,7 @@ import { dayOfMonth, dayPath, isCalendarDate, longDateLabel, toCalendarDate, wee
 import { emptyCalorieEntryFields, macroLine, needsKcal, toCalorieEntryFields, toCalorieEntryRequest, type CalorieEntryFields, type IntakeEntry } from "./intakeEntryForm";
 import { servingsLabel, type IntakeRecipe, type IntakeRecipeEntry } from "./recipeEntryForm";
 import { useReloadHold } from "../useReloadHold";
+import { useRequestKey } from "../useRequestKey";
 import { FoodSearch, type FoodSection } from "../foods/FoodSearch";
 import { IntakeCopySheet } from "./IntakeCopy";
 import { CustomFoodForm } from "./IntakeCustomFood";
@@ -68,12 +69,13 @@ function CalorieEntryForm({ date, editing, mealTypes, name = "", caloriesRef, on
   const [mealTypeId, setMealTypeId] = useState(entry?.mealTypeId ?? 0);
   const [problems, setProblems] = useState<Record<string, string>>({});
   const [dirty, setDirty] = useState(false);
+  const sendOnce = useRequestKey();
   const save = useMutation<IntakeDay, ApiProblem, CalorieEntryFields>({
     networkMode: "always",
     mutationFn: async (submitted) => {
       const request = toCalorieEntryRequest(submitted);
       if ("problems" in request) throw { type: "about:blank", status: 422, detail: "Enter calories.", errors: Object.entries(request.problems).map(([location, message]) => ({ location, message })) } satisfies ApiProblem;
-      if (editing.mode === "add") return addEntry(date, editing.group.mealTypeId, request.body);
+      if (editing.mode === "add") return addEntry(date, editing.group.mealTypeId, request.body, sendOnce);
       if (editing.mode === "byHand") return typeRecipeEntryByHand(date, editing.entry.id, request.body);
       const saved = await saveEntry(date, editing.entry.id, request.body);
       return mealTypeId === editing.entry.mealTypeId ? saved : moveEntry(date, editing.entry.id, mealTypeId);
@@ -212,6 +214,7 @@ function EntrySheet({ date, editing, mealTypes, onClose }: { date: string; editi
   const [section, setSection] = useState<FoodSection>("foods");
   const [byHand, setByHand] = useState(false);
   const calories = useRef<HTMLInputElement>(null);
+  const sendOnce = useRequestKey();
   const done = (day: IntakeDay) => {
     client.setQueryData(intakeDayKey(date), day);
     onClose();
@@ -260,15 +263,15 @@ function EntrySheet({ date, editing, mealTypes, onClose }: { date: string; editi
       "food" in step
         ? <FoodEntryForm key={step.food.id} name={step.food.name} copy={copyOfFood(step.food)} initial={{ amount: "", unit: step.food.basis }}
           submitLabel="Add entry" offlineReason={offlineReason} secondaryAction={chooseAnotherFood} changed onSaved={done}
-          save={(amount) => addFoodEntry(date, group.mealTypeId, { foodId: step.food.id }, amount)} />
+          save={(amount) => addFoodEntry(date, group.mealTypeId, { foodId: step.food.id }, amount, sendOnce)} />
         : "product" in step
           ? <FoodEntryForm key={step.product.key} name={step.product.foodName} copy={copyOfProduct(step.product)} initial={{ amount: "", unit: step.product.basis }}
             submitLabel="Add entry" offlineReason={offlineReason} secondaryAction={chooseAnotherFood} changed onSaved={doneWithNewFood}
-            save={(amount) => addFoodEntry(date, group.mealTypeId, { catalogKey: step.product.key }, amount)} />
+            save={(amount) => addFoodEntry(date, group.mealTypeId, { catalogKey: step.product.key }, amount, sendOnce)} />
           : <RecipeEntryForm key={step.recipe.id} name={step.recipe.name} perServing={step.recipe.macros} initial="1"
             submitLabel="Add entry" offlineReason={offlineReason} changed onSaved={done}
             secondaryAction={<Button onClick={() => setStep("search")}>Choose another recipe</Button>}
-            save={(servings) => addRecipeEntry(date, group.mealTypeId, step.recipe.id, servings)} />
+            save={(servings) => addRecipeEntry(date, group.mealTypeId, step.recipe.id, servings, sendOnce)} />
     )}
   </Popup>;
 }

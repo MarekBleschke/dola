@@ -19,17 +19,19 @@ const (
 // Error codes are part of the CLI's interface: agents decide on them. errorCodes
 // describes each one in the help.
 const (
-	codeWrongUsage         = "wrong_usage"
-	codeNotFound           = "not_found"
-	codeValidationFailed   = "validation_failed"
-	codeRevisionConflict   = "revision_conflict"
-	codeConflict           = "conflict"
-	codeRefused            = "refused"
-	codeServerUnreachable  = "server_unreachable"
-	codeOutcomeUnknown     = "outcome_unknown"
-	codeServerError        = "server_error"
-	codeUnexpectedResponse = "unexpected_response"
-	codeInternal           = "internal_error"
+	codeWrongUsage       = "wrong_usage"
+	codeNotFound         = "not_found"
+	codeValidationFailed = "validation_failed"
+	codeRevisionConflict = "revision_conflict"
+	codeConflict         = "conflict"
+	codeRefused          = "refused"
+	// codeConfirmationRequired is a deletion without --yes.
+	codeConfirmationRequired = "confirmation_required"
+	codeServerUnreachable    = "server_unreachable"
+	codeOutcomeUnknown       = "outcome_unknown"
+	codeServerError          = "server_error"
+	codeUnexpectedResponse   = "unexpected_response"
+	codeInternal             = "internal_error"
 )
 
 var errorCodes = []struct{ code, meaning string }{
@@ -39,6 +41,7 @@ var errorCodes = []struct{ code, meaning string }{
 	{codeRevisionConflict, "the record changed since it was read"},
 	{codeConflict, "Ziva refused the change because of other data"},
 	{codeRefused, "Ziva refused the request"},
+	{codeConfirmationRequired, "a deletion needs --yes; nothing was changed"},
 	{codeServerUnreachable, "no answer from the server; nothing was changed"},
 	{codeOutcomeUnknown, "the answer to a change was lost; it may be saved"},
 	{codeServerError, "Ziva failed"},

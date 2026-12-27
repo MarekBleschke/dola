@@ -1,6 +1,6 @@
 # Agent CLI setup
 
-The standalone Go CLI reads and saves recipes and searches foods through Ziva's HTTP API. Its source lives in [`tools/cli`](../../../tools/cli).
+The standalone Go CLI finds, reads, saves and deletes recipes and searches foods through Ziva's HTTP API. Its source lives in [`tools/cli`](../../../tools/cli).
 
 Results are JSON on standard output, and errors are JSON on standard error with a code, a message and a suggested fix. The exit code is 0 for success, 1 for failure and 2 for wrong usage. `ziva-cli --help` lists the commands and error codes, and `--help` after any command shows its syntax.
 
@@ -29,7 +29,7 @@ Use an address the agent's machine can reach. Loopback works when the agent and 
 Use `--base-url` to supply the address for one command.
 
 ```sh
-ziva-cli --base-url "http://127.0.0.1:8580" recipes list --name "lentil soup"
+ziva-cli --base-url "http://127.0.0.1:8580" recipes list --query "lentil soup"
 ```
 
 ## Install the general skill
@@ -53,10 +53,10 @@ ziva-cli version
 The command prints the CLI's version as `cli` and the server's as `server`. If it can't reach Ziva, the error names the address it tried. Then look up a recipe that is already in the library.
 
 ```sh
-ziva-cli recipes list --name "lentil soup"
+ziva-cli recipes list --query "lentil soup"
 ```
 
-The command should print a JSON array, including the candidate IDs. Name search keeps every matching candidate so the agent can ask which recipe the user means. To verify a specific record, read one of those IDs.
+The command should print a JSON array, including the candidate IDs. The search keeps every matching candidate so the agent can ask which recipe the user means. To verify a specific record, read one of those IDs.
 
 ```sh
 ziva-cli recipes get 42

@@ -86,7 +86,7 @@ func nounHelp(out io.Writer, noun *Noun) {
 func programHelp(out io.Writer) {
 	fmt.Fprintf(out, "Usage: %s\n\nWork with a Ziva server: its recipes and foods.\n", programUsage)
 	examples(out, []string{
-		`ziva-cli recipes list --name "lentil soup"`,
+		`ziva-cli recipes list --query "lentil soup"`,
 		"ziva-cli recipes get 42",
 		"ziva-cli recipes edit --help",
 	})

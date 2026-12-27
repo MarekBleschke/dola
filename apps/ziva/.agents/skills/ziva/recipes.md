@@ -2,7 +2,7 @@
 
 ## Find a recipe
 
-Use `recipes list` with a few words of the name. Each word must start a word of the recipe's name, in any order, ignoring case and diacritics: `plat ows` finds `Płatki owsiane`. The result has every match, also recipes with the same name. Without a match, try another part of the name or ask.
+Use `recipes list` with a few words of the name as the query. It searches as the app does: each word must start a word of the recipe's name, or each a word of its variant group's name, in any order, ignoring case and diacritics: `plat ows` finds `Płatki owsiane`. The result has every match, also recipes with the same name, as short rows. Without a match, try another part of the name or ask.
 
 Then read the recipe with `recipes get`. Its `revision` identifies the version you read, and an edit needs it.
 
@@ -29,3 +29,14 @@ Compare the serving count, ingredient amounts and order, food links, macro overr
 - Ziva trims tags, drops empty ones and keeps the first of those that differ only in case.
 - A draft's `variantGroupId` comes back as `variantGroup.id`, and `null` as `variantGroup: null`.
 - A draft's `foodId` comes back as `food.id`, and an unlinked row has `food: null`.
+
+## Read ingredients from text
+
+When the user pastes ingredients, let Ziva read them instead of splitting them yourself: `recipes parse-ingredient` for one line, `recipes parse-ingredient-list` for a list. Neither saves anything. Ziva expects the unit against its amount, such as `200ml milk`. Check every `warnings` entry, correct the row or ask, then use the rows as the draft's `ingredients`. They have no food link yet.
+
+## Delete a recipe
+
+1. Find the recipe's ID, and ask if more than one could be meant.
+2. Run `recipes delete` with `--dry-run`. `effects` names the plans that use the recipe, and `placeholderMeals` counts the meals that would become placeholders, which keep the recipe's name but no macros or groceries.
+3. Tell the owner and ask. Once they agree, run it with `--yes`.
+4. Verify: `recipes get` answers `not_found`.

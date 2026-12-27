@@ -5550,7 +5550,10 @@ export interface operations {
     "create-recipe": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description A unique text the client makes up for this one change, such as a UUID. Repeating the request with the same key and content within 30 days changes nothing and returns what it made as it is now, so a request whose answer was lost can be sent again. Without a key, every request makes the change */
+                "Request-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -5567,6 +5570,24 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecipeDocument"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Gone */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
             /** @description Unprocessable Entity */
@@ -5750,7 +5771,10 @@ export interface operations {
     "duplicate-recipe-as-variant": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description A unique text the client makes up for this one change, such as a UUID. Repeating the request with the same key and content within 30 days changes nothing and returns what it made as it is now, so a request whose answer was lost can be sent again. Without a key, every request makes the change */
+                "Request-Key"?: string;
+            };
             path: {
                 id: number;
             };
@@ -5782,6 +5806,15 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Gone */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };

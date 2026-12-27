@@ -77,7 +77,7 @@ func serve(t *testing.T, mealTypes ...app.MealType) humatest.TestAPI {
 	store := &fakeMealTypeStore{mealTypes: mealTypes}
 	api.Register(testAPI,
 		app.NewMealTypes(store),
-		app.NewRecipes(&fakeRecipeStore{}, knownFoods{}, &fakeLinkMemory{}, noTransactions{}, strings.Compare),
+		app.NewRecipes(&fakeRecipeStore{}, knownFoods{}, &fakeLinkMemory{}, noTransactions{}, nil, strings.Compare),
 		app.NewPlans(&fakePlanStore{}, store, strings.Compare, time.Now))
 	return testAPI
 }

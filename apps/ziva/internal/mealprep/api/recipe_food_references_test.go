@@ -39,7 +39,7 @@ func serveMealPrepWithCatalog(t *testing.T) humatest.TestAPI {
 	mealTypes := store.NewMealTypes(db)
 	api.Register(testAPI,
 		app.NewMealTypes(mealTypes),
-		app.NewRecipes(store.NewRecipes(db), foods, store.NewIngredientLinks(db), store.NewTransactions(db), compare),
+		app.NewRecipes(store.NewRecipes(db), foods, store.NewIngredientLinks(db), store.NewTransactions(db), nil, compare),
 		app.NewPlans(store.NewPlans(db), mealTypes, compare, time.Now))
 	api.RegisterFoods(testAPI, foods)
 	return testAPI

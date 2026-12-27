@@ -10,11 +10,11 @@ import (
 )
 
 func TestSearchFindsRecipesWhoseNameHasEveryWordInNameOrder(t *testing.T) {
-	recipes := app.NewRecipes(newFakeRecipeStore(), knownFoods{}, &fakeLinkMemory{}, noTransactions{}, strings.Compare)
+	recipes := app.NewRecipes(newFakeRecipeStore(), knownFoods{}, &fakeLinkMemory{}, noTransactions{}, nil, strings.Compare)
 	for _, name := range []string{"Żurek", "Chili con carne", "Zupa ogórkowa", "Carrot cake", "Lentil soup"} {
 		draft := lentilSoup()
 		draft.Name = name
-		if _, err := recipes.Create(context.Background(), draft); err != nil {
+		if _, err := recipes.Create(context.Background(), "", draft); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -51,7 +51,7 @@ func TestSearchFindsRecipesByTheirVariantGroupsNameAndSaysWhichMatchedByTheirOwn
 	ctx := context.Background()
 	store := newFakeRecipeStore()
 	groups := newVariantGroups(store)
-	recipes := app.NewRecipes(store, knownFoods{}, &fakeLinkMemory{}, noTransactions{}, strings.Compare)
+	recipes := app.NewRecipes(store, knownFoods{}, &fakeLinkMemory{}, noTransactions{}, nil, strings.Compare)
 	owsianka, _ := groups.Create(ctx, "Owsianka")
 	for _, recipe := range []struct {
 		name  string
@@ -62,7 +62,7 @@ func TestSearchFindsRecipesByTheirVariantGroupsNameAndSaysWhichMatchedByTheirOwn
 		if recipe.group {
 			draft.VariantGroup = groupID(owsianka.ID)
 		}
-		if _, err := recipes.Create(ctx, draft); err != nil {
+		if _, err := recipes.Create(ctx, "", draft); err != nil {
 			t.Fatal(err)
 		}
 	}

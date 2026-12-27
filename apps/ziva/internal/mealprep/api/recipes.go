@@ -12,6 +12,7 @@ import (
 
 	"github.com/MarekBleschke/dola/apps/ziva/internal/mealprep/app"
 	"github.com/MarekBleschke/dola/apps/ziva/internal/mealprep/domain"
+	"github.com/MarekBleschke/dola/apps/ziva/internal/platform/requestkeyapi"
 )
 
 type macros struct {
@@ -269,6 +270,9 @@ func overrideOf(m *domain.Macros) nullableMacros {
 
 // recipeResult maps what a use case returned onto the API's answer.
 func recipeResult(document app.RecipeDocument, err error) (*recipeOutput, error) {
+	if refused := requestkeyapi.Problem(err); refused != nil {
+		return nil, refused
+	}
 	var invalid *app.InvalidRecipeError
 	switch {
 	case err == nil:
@@ -340,11 +344,12 @@ func registerRecipes(api huma.API, recipes *app.Recipes) {
 		Summary:       "Create a recipe",
 		Tags:          []string{tag},
 		DefaultStatus: http.StatusCreated,
-		Errors:        []int{http.StatusUnprocessableEntity},
+		Errors:        []int{http.StatusConflict, http.StatusGone, http.StatusUnprocessableEntity},
 	}, func(ctx context.Context, input *struct {
+		requestkeyapi.Input
 		Body RecipeDraft
 	}) (*recipeOutput, error) {
-		return recipeResult(recipes.Create(ctx, input.Body.toApp()))
+		return recipeResult(recipes.Create(ctx, input.Key(), input.Body.toApp()))
 	})
 
 	huma.Register(api, huma.Operation{
@@ -355,14 +360,15 @@ func registerRecipes(api huma.API, recipes *app.Recipes) {
 		Description:   "The copy has the original's ingredients with their food links, servings, description, tags and macro override, and joins its group. A recipe in no group answers 409.",
 		Tags:          []string{tag},
 		DefaultStatus: http.StatusCreated,
-		Errors:        []int{http.StatusNotFound, http.StatusConflict, http.StatusUnprocessableEntity},
+		Errors:        []int{http.StatusNotFound, http.StatusConflict, http.StatusGone, http.StatusUnprocessableEntity},
 	}, func(ctx context.Context, input *struct {
+		requestkeyapi.Input
 		ID   int64 `path:"id"`
 		Body struct {
 			Name string `json:"name"`
 		}
 	}) (*recipeOutput, error) {
-		document, err := recipes.DuplicateAsVariant(ctx, domain.RecipeID(input.ID), input.Body.Name)
+		document, err := recipes.DuplicateAsVariant(ctx, input.Key(), domain.RecipeID(input.ID), input.Body.Name)
 		if errors.Is(err, app.ErrRecipeNotInVariantGroup) {
 			return nil, huma.Error409Conflict("This recipe is not in a variant group.")
 		}

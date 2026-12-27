@@ -49,9 +49,9 @@ func porridgeDraft(link domain.FoodID) app.RecipeDraft {
 // A draft names a food by id only; the saved recipe holds the whole food, so
 // its computed macros follow.
 func TestSavingALinkedIngredientLinksItsWholeFood(t *testing.T) {
-	recipes := app.NewRecipes(newFakeRecipeStore(), knownFoods{rolledOats.ID: rolledOats}, &fakeLinkMemory{}, noTransactions{}, strings.Compare)
+	recipes := app.NewRecipes(newFakeRecipeStore(), knownFoods{rolledOats.ID: rolledOats}, &fakeLinkMemory{}, noTransactions{}, nil, strings.Compare)
 
-	got, err := recipes.Create(context.Background(), porridgeDraft(rolledOats.ID))
+	got, err := recipes.Create(context.Background(), "", porridgeDraft(rolledOats.ID))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,9 +65,9 @@ func TestSavingALinkedIngredientLinksItsWholeFood(t *testing.T) {
 }
 
 func TestLinkingAFoodThatIsGoneIsAProblem(t *testing.T) {
-	recipes := app.NewRecipes(newFakeRecipeStore(), knownFoods{}, &fakeLinkMemory{}, noTransactions{}, strings.Compare)
+	recipes := app.NewRecipes(newFakeRecipeStore(), knownFoods{}, &fakeLinkMemory{}, noTransactions{}, nil, strings.Compare)
 
-	_, err := recipes.Create(context.Background(), porridgeDraft(99))
+	_, err := recipes.Create(context.Background(), "", porridgeDraft(99))
 
 	want := map[string]string{"ingredients[1].foodId": "That food no longer exists. Search for another, or choose Don't count."}
 	if got := problems(t, err); !reflect.DeepEqual(got, want) {
@@ -96,12 +96,12 @@ func (f *fakeLinkMemory) RememberLinks(_ context.Context, links []domain.Ingredi
 
 func TestATypedIngredientLinksToTheFoodItsNameWasLinkedTo(t *testing.T) {
 	memory := &fakeLinkMemory{links: domain.RememberedLinks{"oats": rolledOats.ID}}
-	recipes := app.NewRecipes(newFakeRecipeStore(), knownFoods{rolledOats.ID: rolledOats}, memory, noTransactions{}, strings.Compare)
+	recipes := app.NewRecipes(newFakeRecipeStore(), knownFoods{rolledOats.ID: rolledOats}, memory, noTransactions{}, nil, strings.Compare)
 	draft := porridgeDraft(0)
 	draft.Ingredients[1].Name = "Oats"
 	draft.Ingredients[1].Food = app.FoodReference{}
 
-	got, err := recipes.Create(context.Background(), draft)
+	got, err := recipes.Create(context.Background(), "", draft)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,8 +117,8 @@ func TestATypedIngredientLinksToTheFoodItsNameWasLinkedTo(t *testing.T) {
 func TestSavingRemembersNewLinksAndUnlinkingByHandSticks(t *testing.T) {
 	ctx := context.Background()
 	memory := &fakeLinkMemory{}
-	recipes := app.NewRecipes(newFakeRecipeStore(), knownFoods{rolledOats.ID: rolledOats}, memory, noTransactions{}, strings.Compare)
-	created, err := recipes.Create(ctx, porridgeDraft(rolledOats.ID))
+	recipes := app.NewRecipes(newFakeRecipeStore(), knownFoods{rolledOats.ID: rolledOats}, memory, noTransactions{}, nil, strings.Compare)
+	created, err := recipes.Create(ctx, "", porridgeDraft(rolledOats.ID))
 	if err != nil {
 		t.Fatal(err)
 	}

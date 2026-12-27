@@ -17,14 +17,14 @@ func groupedPorridge(t *testing.T) (*app.Recipes, *fakeRecipeStore, app.RecipeDo
 	t.Helper()
 	store := newFakeRecipeStore()
 	store.groups[5] = "Owsianka"
-	recipes := app.NewRecipes(store, knownFoods{rolledOats.ID: rolledOats}, &fakeLinkMemory{}, noTransactions{}, strings.Compare)
+	recipes := app.NewRecipes(store, knownFoods{rolledOats.ID: rolledOats}, &fakeLinkMemory{}, noTransactions{}, nil, strings.Compare)
 	group := domain.VariantGroupID(5)
 	draft := porridgeDraft(rolledOats.ID)
 	draft.Tags = []string{"breakfast", "Meal prep"}
 	draft.Description = "Cook the oats."
 	draft.MacroOverride = &domain.Macros{Calories: 400, Protein: 20, Carbs: 50, Fat: 10}
 	draft.VariantGroup = &group
-	original, err := recipes.Create(context.Background(), draft)
+	original, err := recipes.Create(context.Background(), "", draft)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +35,7 @@ func TestADuplicateVariantCopiesTheRecipeUnderTheNewNameInTheSameGroup(t *testin
 	ctx := context.Background()
 	recipes, _, original := groupedPorridge(t)
 
-	copied, err := recipes.DuplicateAsVariant(ctx, original.ID, "  Porridge with banana ")
+	copied, err := recipes.DuplicateAsVariant(ctx, "", original.ID, "  Porridge with banana ")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,7 @@ func TestDuplicatingAVariantLeavesTheOriginalAsItWas(t *testing.T) {
 	ctx := context.Background()
 	recipes, _, original := groupedPorridge(t)
 
-	if _, err := recipes.DuplicateAsVariant(ctx, original.ID, "Porridge with banana"); err != nil {
+	if _, err := recipes.DuplicateAsVariant(ctx, "", original.ID, "Porridge with banana"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -83,7 +83,7 @@ func TestDuplicatingAVariantLeavesTheOriginalAsItWas(t *testing.T) {
 func TestADuplicateVariantNeedsAName(t *testing.T) {
 	recipes, _, original := groupedPorridge(t)
 
-	_, err := recipes.DuplicateAsVariant(context.Background(), original.ID, "   ")
+	_, err := recipes.DuplicateAsVariant(context.Background(), "", original.ID, "   ")
 
 	if got := problems(t, err); !reflect.DeepEqual(got, map[string]string{"name": "Enter a recipe name."}) {
 		t.Errorf("problems = %v, want the name one", got)
@@ -93,15 +93,15 @@ func TestADuplicateVariantNeedsAName(t *testing.T) {
 func TestOnlyARecipeInAGroupCanBeDuplicatedAsAVariant(t *testing.T) {
 	ctx := context.Background()
 	recipes, _, _ := groupedPorridge(t)
-	alone, err := recipes.Create(ctx, lentilSoup())
+	alone, err := recipes.Create(ctx, "", lentilSoup())
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if _, err := recipes.DuplicateAsVariant(ctx, alone.ID, "Soup 2"); !errors.Is(err, app.ErrRecipeNotInVariantGroup) {
+	if _, err := recipes.DuplicateAsVariant(ctx, "", alone.ID, "Soup 2"); !errors.Is(err, app.ErrRecipeNotInVariantGroup) {
 		t.Errorf("error = %v, want ErrRecipeNotInVariantGroup", err)
 	}
-	if _, err := recipes.DuplicateAsVariant(ctx, 999, "Soup 2"); !errors.Is(err, app.ErrRecipeNotFound) {
+	if _, err := recipes.DuplicateAsVariant(ctx, "", 999, "Soup 2"); !errors.Is(err, app.ErrRecipeNotFound) {
 		t.Errorf("error = %v, want ErrRecipeNotFound", err)
 	}
 }

@@ -38,9 +38,9 @@ An option must take a value in every command that has it, or in none, because op
 
 ## Edit a whole document
 
-A command that edits a record with a revision uses `runEdit` in [`edit.go`](internal/cli/edit.go). It reads the changes from standard input, refuses unknown fields, sends back every field that wasn't named as Ziva holds it, and answers an old revision with `revision_conflict`. Give the command `revisionOption` and an `edit` with the record's read and save operations and its writable fields. `forSave` turns the document that Ziva returns into the one it takes: [`foods.go`](internal/cli/foods.go) picks the fields, and [`recipes.go`](internal/cli/recipes.go) also rebuilds the food links.
+A command that edits a record with a revision uses `runEdit` in [`edit.go`](internal/cli/edit.go). It reads the changes from standard input, refuses unknown fields, sends back every field that wasn't named as Ziva holds it, and answers an old revision with `revision_conflict`. It also refuses `null` before any request, except for the fields in the record's `clearable`, as Ziva would take some as left out and empty the field. Give the command `revisionOption` and an `edit` with the record's read and save operations and its writable fields. `empties` says what empties a field instead, such as `[]`, and the command's help says what `null` clears. `forSave` turns the document that Ziva returns into the one it takes: [`foods.go`](internal/cli/foods.go) picks the fields, and [`recipes.go`](internal/cli/recipes.go) also rebuilds the food links.
 
-Test that the fields left out stay, and that an old revision saves nothing.
+Test that the fields left out stay, that an old revision saves nothing, and add the fields that refuse `null` to the test in [`contract_test.go`](integration/contract_test.go).
 
 ## Delete a record
 

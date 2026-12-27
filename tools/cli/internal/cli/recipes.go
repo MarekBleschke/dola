@@ -36,14 +36,8 @@ var recipeBody = []string{
 	"ingredients.newFood.portion.name", "ingredients.newFood.portion.amount",
 }
 
-const recipeInput = `Fields:
-  name            text, required
-  servings        number above 0, default 1
-  tags            list of texts
-  description     text
-  variantGroupId  number, or null for a recipe outside any variant group
-  macroOverride   macros per serving: calories, protein, carbs and fat, all four
-  ingredients     list of rows in order, with amounts for all servings together:
+// recipeRows describes a row of ingredients, below the line that names them.
+const recipeRows = `
                   amount, unit, name, and at most one of
                     foodId      link to a food
                     catalogKey  link to a Catalog product (product.key in foods search)
@@ -52,6 +46,28 @@ const recipeInput = `Fields:
                                 (name, amount)
                     uncounted   true keeps the row unlinked
                   With none of them, Ziva links the name as it was linked last time.`
+
+const recipeInput = `Fields:
+  name            text, required
+  servings        number above 0, default 1
+  tags            list of texts
+  description     text
+  variantGroupId  number, or null for a recipe outside any variant group
+  macroOverride   macros per serving: calories, protein, carbs and fat, all four
+  ingredients     list of rows in order, with amounts for all servings together:` + recipeRows
+
+const recipeEditInput = `Only the fields to change: one left out stays as it is, and a given list
+replaces the whole list. null clears macroOverride and variantGroupId, and is
+refused for the other fields: [] empties a list, "" the description.
+Fields:
+  name            text, not empty
+  servings        number above 0
+  tags            list of texts
+  description     text
+  variantGroupId  number of a variant group, or null for none
+  macroOverride   macros per serving: calories, protein, carbs and fat, all
+                  four; or null for none
+  ingredients     every row in order, with amounts for all servings together:` + recipeRows
 
 var recipeID = Param{Name: "id", Kind: Positive, Help: "The recipe's ID, from recipes list"}
 
@@ -114,8 +130,7 @@ var recipeCommands = []Command{
 		Summary: "Change the given fields of a recipe, keep the others, and return the saved recipe.",
 		Args:    []Param{recipeID},
 		Options: []Param{revisionOption},
-		Input: "Only the fields to change. A given list replaces the whole list. null clears\n" +
-			"macroOverride and variantGroupId, [] clears a list.\n" + recipeInput,
+		Input:   recipeEditInput,
 		Examples: []string{
 			`printf '%s' '{"name":"Weeknight lentil soup"}' | ziva-cli recipes edit 42 --revision 3`,
 			"ziva-cli recipes edit 42 --revision 3 < changes.json",
@@ -126,7 +141,9 @@ var recipeCommands = []Command{
 		},
 		Run: runEdit(edit{
 			record: "recipe", get: getRecipe, save: saveRecipe,
-			fields: recipeFields, clearable: []string{"macroOverride"}, forSave: recipeForSave,
+			fields: recipeFields, clearable: []string{"macroOverride", "variantGroupId"},
+			empties: map[string]string{"tags": "[]", "description": `""`, "ingredients": "[]"},
+			forSave: recipeForSave,
 		}),
 	},
 	{

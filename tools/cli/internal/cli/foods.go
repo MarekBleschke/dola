@@ -122,7 +122,7 @@ var foodCommands = []Command{
 		Args:    []Param{foodID},
 		Options: []Param{revisionOption},
 		Input: "Only the fields to change. A given macros or portions replaces all of it. null\n" +
-			"clears barcode, [] clears portions.\n" + foodInput,
+			"clears barcode, and is refused for the other fields: [] empties portions.\n" + foodInput,
 		Examples: []string{
 			`printf '%s' '{"name":"Rolled oats"}' | ziva-cli foods edit 42 --revision 3`,
 			"ziva-cli foods edit 42 --revision 3 < changes.json",
@@ -134,6 +134,7 @@ var foodCommands = []Command{
 		Run: runEdit(edit{
 			record: "food", get: getFood, save: saveFood,
 			fields: foodFields, clearable: []string{"barcode"},
+			empties: map[string]string{"portions": "[]"},
 			forSave: func(food json.RawMessage) (map[string]json.RawMessage, error) { return pickFields(food, foodFields) },
 		}),
 	},

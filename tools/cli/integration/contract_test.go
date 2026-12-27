@@ -338,3 +338,50 @@ func TestAnInterruptedChangeStillReportsItsKey(t *testing.T) {
 		}
 	}
 }
+
+// There is no server, so a refusal shows that no request was sent.
+func TestEditRefusesNullForAFieldThatItDoesNotClear(t *testing.T) {
+	baseURL := noServer(t)
+	for _, test := range []struct{ noun, field, empty string }{
+		{"recipes", "name", ""},
+		{"recipes", "servings", ""},
+		{"recipes", "tags", "[]"},
+		{"recipes", "description", `""`},
+		{"recipes", "ingredients", "[]"},
+		{"foods", "name", ""},
+		{"foods", "basis", ""},
+		{"foods", "macros", ""},
+		{"foods", "portions", "[]"},
+		{"plans", "name", ""},
+		{"plans", "days", "[]"},
+		{"plans", "cookOrder", "[]"},
+	} {
+		t.Run(test.noun+" "+test.field, func(t *testing.T) {
+			id := "1"
+			if test.noun == "plans" {
+				id = "current" // which would need a request to look up
+			}
+			// Beside a change that is fine: nothing of it is saved either.
+			input := fmt.Sprintf(`{%q:null}`, test.field)
+			if test.field != "name" {
+				input = fmt.Sprintf(`{"name":"Soup",%q:null}`, test.field)
+			}
+			problem := testsupport.RunJSON(t, baseURL, input, test.noun, "edit", id, "--revision", "1").Fails(t, 2, "wrong_usage")
+			if !strings.Contains(problem.Message, "null") || !strings.Contains(problem.Message, test.field) {
+				t.Errorf("message %q does not name null and %q", problem.Message, test.field)
+			}
+			if !strings.Contains(problem.Fix, "Leave "+test.field+" out to keep it") || !strings.Contains(problem.Fix, test.empty) {
+				t.Errorf("fix %q does not say to leave %s out, or to send %s", problem.Fix, test.field, test.empty)
+			}
+		})
+	}
+}
+
+func TestRecipesEditHelpDescribesAnEdit(t *testing.T) {
+	help := testsupport.Run(t, noServer(t), "recipes", "edit", "--help").Stdout
+	for _, ofCreate := range []string{"text, required", "default 1"} {
+		if strings.Contains(help, ofCreate) {
+			t.Errorf("the help says %q, as for a new recipe:\n%s", ofCreate, help)
+		}
+	}
+}

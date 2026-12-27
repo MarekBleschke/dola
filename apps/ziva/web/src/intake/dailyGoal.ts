@@ -1,5 +1,6 @@
 import { api } from "../api/client";
 import type { components } from "../api/schema";
+import { readNumber } from "../numbers";
 import type { IntakeDay } from "./intakeData";
 import { weekOf } from "./intakeDates";
 
@@ -27,13 +28,17 @@ export function toGoalForm(goal: Macros | undefined): GoalForm {
   return { calories: String(goal.calories), protein: String(goal.protein), carbs: String(goal.carbs), fat: String(goal.fat) };
 }
 
-const filled = (...values: string[]) => values.every((value) => value.trim() !== "");
+// The form's values as numbers, each null when blank and undefined when it can't be read.
+function readGoalForm(form: GoalForm) {
+  return { calories: readNumber(form.calories), protein: readNumber(form.protein), carbs: readNumber(form.carbs), fat: readNumber(form.fat) };
+}
 
 // The calories left after protein and fat, as whole grams of carbs. Empty until
-// all three are typed.
-export function restCarbs({ calories, protein, fat }: GoalForm): string {
-  if (!filled(calories, protein, fat)) return "";
-  return String(Math.max(0, Math.round((Number(calories) - 4 * Number(protein) - 9 * Number(fat)) / 4)));
+// all three can be read.
+export function restCarbs(form: GoalForm): string {
+  const { calories, protein, fat } = readGoalForm(form);
+  if (calories == null || protein == null || fat == null) return "";
+  return String(Math.max(0, Math.round((calories - 4 * protein - 9 * fat) / 4)));
 }
 
 // Carbs follow the other values while they are empty or equal to the rest.
@@ -48,21 +53,25 @@ export function changeGoalForm(form: GoalForm, field: keyof GoalForm, value: str
 
 // How far the macros are from the calories, when it is more than rounding and
 // label figures explain.
-export function macroMismatch({ calories, protein, carbs, fat }: GoalForm) {
-  if (!filled(calories, protein, carbs, fat)) return undefined;
-  const macroCalories = Math.round(4 * Number(protein) + 4 * Number(carbs) + 9 * Number(fat));
-  const difference = macroCalories - Number(calories);
+export function macroMismatch(form: GoalForm) {
+  const { calories, protein, carbs, fat } = readGoalForm(form);
+  if (calories == null || protein == null || carbs == null || fat == null) return undefined;
+  const macroCalories = Math.round(4 * protein + 4 * carbs + 9 * fat);
+  const difference = macroCalories - calories;
   return Math.abs(difference) > 25 ? { macroCalories, difference } : undefined;
 }
 
-// The request a form makes, or the values it still needs.
+// The request a form makes, or what is wrong with its values.
 export function toGoalRequest(form: GoalForm): { body: GoalRequest } | { problems: Record<string, string> } {
   const problems: Record<string, string> = {};
+  const values = readGoalForm(form);
+  const body: GoalRequest = {};
   for (const { key, label } of goalFields) {
-    if (form[key].trim() === "") problems[key] = `Enter ${label.toLowerCase()}.`;
+    const value = values[key];
+    if (typeof value === "number") body[key] = value;
+    else problems[key] = value === null ? `Enter ${label.toLowerCase()}.` : "Enter a number.";
   }
-  if (Object.keys(problems).length > 0) return { problems };
-  return { body: { calories: Number(form.calories), protein: Number(form.protein), carbs: Number(form.carbs), fat: Number(form.fat) } };
+  return Object.keys(problems).length > 0 ? { problems } : { body };
 }
 
 // Monday first, as weekOf has them.

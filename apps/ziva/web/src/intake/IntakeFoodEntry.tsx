@@ -3,8 +3,8 @@ import { useMutation } from "@tanstack/react-query";
 import { useState, type ReactNode, type SubmitEvent } from "react";
 import { problemMessage } from "../api/client";
 import type { components } from "../api/schema";
-import { formatMacro } from "../numbers";
-import { foodEntryMacros, parseAmount, toFoodAmountRequest, unitChoices, type FoodAmountForm, type FoodCopy } from "./foodEntryForm";
+import { formatMacro, readNumber } from "../numbers";
+import { foodEntryMacros, toFoodAmountRequest, unitChoices, type FoodAmountForm, type FoodCopy } from "./foodEntryForm";
 import { type IntakeDay } from "./intakeData";
 import { macroLine } from "./intakeEntryForm";
 import { useReloadHold } from "../useReloadHold";
@@ -54,8 +54,8 @@ export function FoodEntryForm({ name, copy, initial, submitLabel, offlineReason,
     event.preventDefault();
     if (!offline && !save.isPending) save.mutate(form);
   }
-  const amount = parseAmount(form.amount);
-  const macros = amount !== undefined && amount > 0 ? foodEntryMacros(copy, amount, form.unit) : undefined;
+  const amount = readNumber(form.amount);
+  const macros = amount != null && amount > 0 ? foodEntryMacros(copy, amount, form.unit) : undefined;
   return <form noValidate className="space-y-4" onSubmit={submit}>
     <div>
       <p className="text-lg font-semibold">{name}</p>

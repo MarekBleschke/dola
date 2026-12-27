@@ -80,6 +80,8 @@ From top to bottom:
 - **Values read as text.** A tap turns one into a field. Enter or leaving the field saves it, and Escape undoes the edit.
   - Mera: a balance on Salda is the sum of its transactions, so a tap opens the popup "Saldo: {name}" with them, in a finished month too.
   - Mera: the charge on Opłaty is only text, as an opłata has one for each month it is paid, or one worked out from its weekly amount. They change in the popup.
+- **Every number field of an app reads typed text by one rule**, and refuses what it can't read with an error, never a guess. What a field shows for a saved value reads back as the same value.
+  - Ziva: commas that group thousands correctly are grouping, so `1,200` is 1200 and `1,234.5` is 1234.5. A group can't start with 0. Any other single comma without a period is a decimal comma, so `13,5` is 13.5 and `0,125` is 0.125. Anything else, such as `1,2,3`, is refused. Read every field with `readNumber` in `web/src/numbers.ts`, and check the field's own limits after it.
 - **Values on a screen save by themselves**, with no Save button.
   - Ziva: each recipe Basics, Ingredients and Description popup has one Save for that section. Moving an ingredient changes the open draft and is saved with the rest of the section. A revision check prevents overwriting a recipe or food changed after its popup opened. The food popup then keeps what was typed and offers the latest version. Macros override the values calculated from ingredients only when all four values are filled in.
 - **A wrong value keeps its field open**, with the error under it. The field is narrow, so keep the error short. While it is open, what would throw the text away or save another value over it is off, until the text is corrected or undone.

@@ -3,8 +3,8 @@ import { useMutation } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { problemMessage } from "../api/client";
 import type { components } from "../api/schema";
+import { readNumber } from "../numbers";
 import { CustomIngredient, type CustomField } from "../recipes/CustomIngredient";
-import { parseAmount } from "./foodEntryForm";
 import { addFoodEntry, type IntakeDay } from "./intakeData";
 import { newFoodOf, type IngredientRow } from "../recipes/recipeDraft";
 import { useReloadHold } from "../useReloadHold";
@@ -53,8 +53,8 @@ export function CustomFoodForm({ date, mealTypeId, offlineReason, secondaryActio
     networkMode: "always",
     mutationFn: async (row) => {
       const described = newFoodOf(row);
-      const amount = parseAmount(row.amount);
-      if (!described || amount === undefined || amount <= 0) {
+      const amount = readNumber(row.amount);
+      if (!described || amount == null || amount <= 0) {
         throw { type: "about:blank", status: 422, detail: "Enter an amount.", errors: [{ location: "amount", message: "Enter an amount above 0." }] } satisfies ApiProblem;
       }
       const { portion, ...rest } = described;

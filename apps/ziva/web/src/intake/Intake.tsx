@@ -100,11 +100,11 @@ function CalorieEntryForm({ date, editing, mealTypes, name = "", caloriesRef, on
     {missingKcal && entry.warnings?.map((warning) => <p key={warning.code} className="rounded-lg border border-ui-line-strong p-3 text-sm">{warning.message}</p>)}
     <fieldset disabled={offline || save.isPending} className="min-w-0 space-y-4">
       <TextField label="Name" value={form.name} error={problems.name} onChange={(name) => change({ name })} />
-      <TextField label="Calories (kcal)" type="number" step="any" inputMode="decimal" ref={caloriesRef} value={form.calories} error={problems.calories} onChange={(calories) => change({ calories })} />
+      <TextField label="Calories (kcal)" inputMode="decimal" ref={caloriesRef} value={form.calories} error={problems.calories} onChange={(calories) => change({ calories })} />
       <div className="grid grid-cols-3 gap-3">
-        <TextField label="Protein (g)" type="number" step="any" inputMode="decimal" value={form.protein} error={problems.protein} onChange={(protein) => change({ protein })} />
-        <TextField label="Fat (g)" type="number" step="any" inputMode="decimal" value={form.fat} error={problems.fat} onChange={(fat) => change({ fat })} />
-        <TextField label="Carbs (g)" type="number" step="any" inputMode="decimal" value={form.carbs} error={problems.carbs} onChange={(carbs) => change({ carbs })} />
+        <TextField label="Protein (g)" inputMode="decimal" value={form.protein} error={problems.protein} onChange={(protein) => change({ protein })} />
+        <TextField label="Fat (g)" inputMode="decimal" value={form.fat} error={problems.fat} onChange={(fat) => change({ fat })} />
+        <TextField label="Carbs (g)" inputMode="decimal" value={form.carbs} error={problems.carbs} onChange={(carbs) => change({ carbs })} />
       </div>
       <p className="text-sm text-ui-muted">Protein, fat and carbs left blank count as 0.</p>
       {entry && <MealTypeChoice value={mealTypeId} mealTypes={mealTypes} error={problems.mealTypeId} disabled={offline || save.isPending} onChange={(id) => { setMealTypeId(id); setDirty(true); }} />}

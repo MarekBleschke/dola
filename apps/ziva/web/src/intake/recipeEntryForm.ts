@@ -1,6 +1,5 @@
 import type { components } from "../api/schema";
-import { formatServings } from "../numbers";
-import { parseAmount } from "./foodEntryForm";
+import { formatServings, readNumber } from "../numbers";
 
 type Macros = components["schemas"]["IntakeMacros"];
 type ServingsRequest = components["schemas"]["RecipeServings"];
@@ -17,8 +16,8 @@ export function recipeEntryMacros(perServing: Macros | undefined, servings: numb
 
 // The request the servings typed make, or what they need first.
 export function toServingsRequest(text: string): { body: Required<ServingsRequest> } | { problems: Record<string, string> } {
-  const servings = parseAmount(text);
-  if (servings === undefined || servings <= 0) return { problems: { servings: "Enter servings above 0." } };
+  const servings = readNumber(text);
+  if (servings == null || servings <= 0) return { problems: { servings: "Enter servings above 0." } };
   return { body: { servings } };
 }
 

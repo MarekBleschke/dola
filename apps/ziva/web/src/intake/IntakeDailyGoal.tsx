@@ -23,7 +23,7 @@ function missingValues(problems: Record<string, string>): ApiProblem {
 function GoalFields({ form, problems, prefix = "", onChange }: { form: GoalForm; problems: Record<string, string>; prefix?: string; onChange: (form: GoalForm) => void }) {
   const mismatch = macroMismatch(form);
   return <>
-    {goalFields.map(({ key, label, unit }) => <TextField key={key} label={`${label} (${unit})`} type="number" step="any" inputMode="decimal"
+    {goalFields.map(({ key, label, unit }) => <TextField key={key} label={`${label} (${unit})`} inputMode="decimal"
       value={form[key]} error={problems[prefix + key]} onChange={(value) => onChange(changeGoalForm(form, key, value))} />)}
     {!carbsFollow(form) && restCarbs(form) !== "" && <div><Button onClick={() => onChange({ ...form, carbs: restCarbs(form) })}>Fill the rest</Button></div>}
     {mismatch && <Message kind="caution">Macros add up to {formatSummaryNumber(mismatch.macroCalories)} kcal, {formatSummaryNumber(Math.abs(mismatch.difference))} {mismatch.difference > 0 ? "over" : "under"} the goal.</Message>}

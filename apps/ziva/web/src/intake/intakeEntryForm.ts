@@ -1,5 +1,5 @@
 import type { components } from "../api/schema";
-import { formatMacro } from "../numbers";
+import { formatMacro, readNumber } from "../numbers";
 
 export type IntakeEntry = components["schemas"]["IntakeEntry"];
 type CalorieEntryRequest = components["schemas"]["CalorieEntryDraft"];
@@ -30,12 +30,15 @@ export function needsKcal(entry: IntakeEntry) {
   return entry.kind === "calorie" && entry.calories === undefined;
 }
 
-// The request a form makes, or the calories it needs first.
+// The request a form makes, or what is wrong with its values.
 export function toCalorieEntryRequest(form: CalorieEntryFields): { body: CalorieEntryRequest } | { problems: Record<string, string> } {
-  if (form.calories.trim() === "") return { problems: { calories: "Enter calories." } };
-  const body: CalorieEntryRequest = { name: form.name, calories: Number(form.calories) };
-  for (const field of optionalMacroFields) {
-    if (form[field].trim() !== "") body[field] = Number(form[field]);
+  const problems: Record<string, string> = {};
+  const body: CalorieEntryRequest = { name: form.name };
+  for (const field of ["calories", ...optionalMacroFields] as const) {
+    const value = readNumber(form[field]);
+    if (typeof value === "number") body[field] = value;
+    else if (value === undefined) problems[field] = "Enter a number.";
+    else if (field === "calories") problems.calories = "Enter calories.";
   }
-  return { body };
+  return Object.keys(problems).length > 0 ? { problems } : { body };
 }

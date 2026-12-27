@@ -1,5 +1,6 @@
 import { Button, Checkbox, Dropdown, InlineDelete, List, Message, NumberField, Popup, Row, TextField, type NumberFormat, type TypedNumber } from "@marekbleschke/ui";
 import { useState } from "react";
+import { readNumber } from "../numbers";
 import { useReloadHold } from "../useReloadHold";
 import type { DayRow } from "./dayRows";
 import type { MealRow } from "./mealRows";
@@ -11,16 +12,7 @@ import { RecipePicker } from "../recipes/RecipePicker";
 import { siblingVariants, switchVariant } from "../recipes/variantGroupData";
 import { variantMacros } from "../recipes/VariantGroups";
 
-const servingsFormat: NumberFormat = {
-  read: text => {
-    const trimmed = text.trim();
-    if (!trimmed) return null;
-    if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(trimmed)) return undefined;
-    const value = Number(trimmed);
-    return Number.isFinite(value) ? value : undefined;
-  },
-  show: String,
-};
+const servingsFormat: NumberFormat = { read: readNumber, show: String };
 
 export function MealSheet({ meal, days, dayId, recipes, types, disabled, problem, onClose, onSave, onCopy, onRemove }: {
   meal: MealRow; days: DayRow[]; dayId: number; recipes: RecipeSummary[]; types: MealType[]; disabled: boolean; problem?: string | null;

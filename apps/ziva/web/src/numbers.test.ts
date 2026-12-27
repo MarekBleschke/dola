@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { formatAmount, formatMacro, formatServings } from "./numbers";
+import { formatAmount, formatMacro, formatServings, readNumber } from "./numbers";
 
 // These tables copy the Go formatter's: internal/mealprep/domain/format_test.go.
 describe("formatMacro", () => {
@@ -77,5 +77,45 @@ describe("formatServings", () => {
     ["small fraction", 0.5, "0.5"],
   ])("%s", (_, value, want) => {
     expect(formatServings(value)).toBe(want);
+  });
+});
+
+describe("readNumber", () => {
+  test.each([
+    ["50", 50],
+    [" 1.5 ", 1.5],
+    [".5", 0.5],
+    ["5.", 5],
+    ["-2", -2],
+    ["1e-7", 1e-7],
+    // Commas that group thousands.
+    ["1,200", 1200],
+    ["-1,200", -1200],
+    ["12,345,678", 12345678],
+    ["1,234.5", 1234.5],
+    // Any other single comma is a decimal comma.
+    ["13,5", 13.5],
+    [",5", 0.5],
+    ["5,", 5],
+    ["0,125", 0.125],
+    ["1,2345", 1.2345],
+    ["1234,567", 1234.567],
+  ])("reads %s", (text, want) => {
+    expect(readNumber(text)).toBe(want);
+  });
+
+  test.each(["1,2,3", "0,125,000", "1,23.4", "0,125.5", "1.5,2", "1.234,5", "1,5,", "1.5.0", ",", ".", "-", "abc", "2 g", "1 200", "NaN", "Infinity", "0x10", "1e999"])("refuses %s", (text) => {
+    expect(readNumber(text)).toBeUndefined();
+  });
+
+  test("a blank text is no number", () => {
+    expect(readNumber("")).toBeNull();
+    expect(readNumber("  ")).toBeNull();
+  });
+
+  // The fields show a saved value as plain digits or with grouped thousands.
+  test.each([0, 0.125, 1.234, 1.333333, 13.5, 999, 1200, 1234.5, 1234567.891, 1e-7, 1e21, -1200])("reads %d back as a field shows it", (value) => {
+    expect(readNumber(String(value))).toBe(value);
+    expect(readNumber(value.toLocaleString("en-US", { maximumSignificantDigits: 21 }))).toBe(value);
   });
 });

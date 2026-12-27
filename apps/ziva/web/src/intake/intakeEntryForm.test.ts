@@ -12,6 +12,13 @@ describe("calorie entry form", () => {
       .toEqual({ problems: { calories: "Enter calories." } });
   });
 
+  it("reads grouped thousands and decimal commas, and refuses what it can't read", () => {
+    expect(toCalorieEntryRequest({ name: "Pizza", calories: "1,200", protein: "13,5", carbs: "", fat: "0,125" }))
+      .toEqual({ body: { name: "Pizza", calories: 1200, protein: 13.5, fat: 0.125 } });
+    expect(toCalorieEntryRequest({ name: "Pizza", calories: "1,2,3", protein: "x", carbs: "", fat: "5" }))
+      .toEqual({ problems: { calories: "Enter a number.", protein: "Enter a number." } });
+  });
+
   it("shows an entry's own values, blank where it had none", () => {
     expect(toCalorieEntryFields({ id: 1, mealTypeId: 2, kind: "calorie", name: "Soup", calories: 300, protein: 0, macros: { calories: 300, protein: 0, carbs: 0, fat: 0 } }))
       .toEqual({ name: "Soup", calories: "300", protein: "0", carbs: "", fat: "" });

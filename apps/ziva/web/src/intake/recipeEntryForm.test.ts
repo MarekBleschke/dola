@@ -20,7 +20,7 @@ describe("toServingsRequest", () => {
   });
 
   it("asks for servings above 0", () => {
-    for (const text of ["", "0", "abc", "-1"]) expect(toServingsRequest(text)).toEqual({ problems: { servings: "Enter servings above 0." } });
+    for (const text of ["", "0", "abc", "-1", "1,2,3"]) expect(toServingsRequest(text)).toEqual({ problems: { servings: "Enter servings above 0." } });
   });
 });
 

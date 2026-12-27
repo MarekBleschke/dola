@@ -1,4 +1,26 @@
-// The one place numbers are rounded for display. The API sends exact values.
+import type { TypedNumber } from "@marekbleschke/ui";
+
+// The one place typed numbers are read, and numbers are rounded for display. The API
+// sends exact values.
+
+// Commas that group thousands. A group never starts with 0, so 0,125 is a decimal.
+const grouped = /^[+-]?[1-9]\d{0,2}(?:,\d{3})+(?:\.\d*)?(?:e[+-]?\d+)?$/i;
+const plain = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
+
+// Reads what is typed in any number field: null when it is blank, undefined when it
+// can't be read. Correctly grouped commas group thousands, and any other single comma
+// without a period is a decimal comma. It takes scientific notation because a field
+// shows a very small or large saved value that way. Each field checks its own limits.
+export function readNumber(text: string): TypedNumber {
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+  let normal = trimmed;
+  if (grouped.test(trimmed)) normal = trimmed.replaceAll(",", "");
+  else if (!trimmed.includes(".")) normal = trimmed.replace(",", ".");
+  if (!plain.test(normal)) return undefined;
+  const value = Number(normal);
+  return Number.isFinite(value) ? value : undefined;
+}
 
 function formatNumber(value: number, decimals: number): string {
   const multiplier = 10 ** decimals;

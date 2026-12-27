@@ -5,6 +5,7 @@ import type { components } from "../api/schema";
 import { useOfflineStatus } from "../offline/offline";
 import { useReloadHold } from "../useReloadHold";
 import { fetchGoalTolerances, goalTolerancesKey, setGoalTolerances, type Tolerances } from "./dailyGoal";
+import { intakeDaysKey } from "./intakeData";
 
 type ApiProblem = components["schemas"]["ErrorModel"];
 
@@ -33,7 +34,11 @@ function RangeRows({ saved, offlineReason }: { saved: Tolerances; offlineReason:
     // One at a time, so that the last change is the one that stays.
     scope: { id: "goal-tolerances" },
     mutationFn: setGoalTolerances,
-    onSuccess: (stored) => client.setQueryData(goalTolerancesKey, stored),
+    onSuccess: (stored) => {
+      client.setQueryData(goalTolerancesKey, stored);
+      // Every day's goal range status follows the tolerances.
+      void client.invalidateQueries({ queryKey: intakeDaysKey });
+    },
   });
   useReloadHold(save.isPending || save.isError);
   // A change shows at once, and stays while it couldn't be saved.

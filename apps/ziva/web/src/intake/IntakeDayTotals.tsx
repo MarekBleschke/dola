@@ -1,7 +1,6 @@
 import { IconButton, PencilIcon, SummaryCard } from "@marekbleschke/ui";
-import { useQuery } from "@tanstack/react-query";
 import { formatSummaryNumber } from "../numbers";
-import { fetchGoalTolerances, goalComparison, goalTolerancesKey, rangeStatus } from "./dailyGoal";
+import { goalComparison } from "./dailyGoal";
 import type { IntakeDay } from "./intakeData";
 
 type Row = NonNullable<ReturnType<typeof goalComparison>>[number];
@@ -56,9 +55,8 @@ function MacroBar({ row, look }: { row: Row; look: Look }) {
 // screen readers the same figures, including what is left or over for each macro.
 export function DayTotals({ day, offline, onSetGoal }: { day: IntakeDay; offline: boolean; onSetGoal: () => void }) {
   const { totals } = day;
-  // Until they are read, every value is grey.
-  const tolerances = useQuery({ queryKey: goalTolerancesKey, queryFn: fetchGoalTolerances, networkMode: "always" }).data;
-  const lookOf = (row: Row) => looks[(tolerances && rangeStatus(row.key, row.eaten, row.goal, tolerances)) ?? "none"];
+  // The server says which values are in their goal range. Carbs have none.
+  const lookOf = (row: Row) => looks[(row.key !== "carbs" && day.goalStatus?.[row.key]) || "none"];
   const comparison = goalComparison(day);
   const calories = comparison?.find((row) => row.key === "calories");
   const goalLabel = day.goal ? "Change daily goal" : "Set daily goal";

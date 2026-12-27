@@ -142,18 +142,6 @@ export function toRegularGoalRequest(way: RegularWay, forms: Pick<GoalForms, Reg
 }
 
 export type Tolerances = Omit<components["schemas"]["GoalTolerances"], "$schema">;
-export type RangeStatus = "below" | "in" | "above";
-
-// Where an eaten value is against its goal range. Carbs have no range.
-export function rangeStatus(key: keyof GoalForm, eaten: number, goal: number, tolerances: Tolerances): RangeStatus | undefined {
-  if (key === "carbs") return undefined;
-  const tolerance = key === "calories" ? goal * tolerances.caloriesPercent / 100 : key === "protein" ? tolerances.proteinGrams : tolerances.fatGrams;
-  // Eaten values are sums of decimals, which land a hair off an exact edge.
-  const slack = 1e-6;
-  if (eaten < goal - tolerance - slack) return "below";
-  return key !== "protein" && eaten > goal + tolerance + slack ? "above" : "in";
-}
-
 // One row per macro: what was eaten against the goal, and how much is left or
 // over. Undefined before any goal.
 export function goalComparison(day: { totals: Macros; goal?: Macros; remaining?: Macros }) {

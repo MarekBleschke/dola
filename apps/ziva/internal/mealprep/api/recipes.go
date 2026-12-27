@@ -310,8 +310,10 @@ func registerRecipes(api huma.API, recipes *app.Recipes) {
 		Path:        "/recipes",
 		Summary:     "List the recipe library, sorted by name",
 		Tags:        []string{tag},
-	}, func(ctx context.Context, _ *struct{}) (*recipesOutput, error) {
-		list, err := recipes.List(ctx)
+	}, func(ctx context.Context, input *struct {
+		Query string `query:"q" doc:"Only recipes whose own name or variant group's name has a word starting with each word of this, in any order, ignoring case and diacritics; left out or blank for every recipe"`
+	}) (*recipesOutput, error) {
+		list, err := recipes.Search(ctx, input.Query)
 		if err != nil {
 			return nil, err
 		}

@@ -116,7 +116,7 @@ var seededMealTypes = &fakeMealTypeStore{mealTypes: []app.MealType{
 }}
 
 func plansOver(store app.PlanStore) *app.Plans {
-	return app.NewPlans(store, seededMealTypes, nil, strings.Compare, func() time.Time { return noon })
+	return app.NewPlans(store, seededMealTypes, noTransactions{}, nil, strings.Compare, func() time.Time { return noon })
 }
 
 func planProblems(t *testing.T, err error) map[string]string {
@@ -555,7 +555,7 @@ func TestReadingAPlanFollowsALaterReorderOfMealTypes(t *testing.T) {
 	reordered := &fakeMealTypeStore{mealTypes: []app.MealType{
 		{ID: 3, Name: "Dinner"}, {ID: 1, Name: "Breakfast"}, {ID: 2, Name: "Lunch"},
 	}}
-	plans := app.NewPlans(store, reordered, nil, strings.Compare, func() time.Time { return noon })
+	plans := app.NewPlans(store, reordered, noTransactions{}, nil, strings.Compare, func() time.Time { return noon })
 
 	got, err := plans.Get(context.Background(), 1)
 	if err != nil {

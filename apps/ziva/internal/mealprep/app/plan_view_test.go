@@ -98,7 +98,7 @@ func TestAViewOrdersNamesByTheInjectedCompare(t *testing.T) {
 	store.recipes = []domain.Recipe{stew, oats}
 	backwards := func(a, b string) int { return strings.Compare(b, a) }
 
-	view, err := app.NewPlans(store, seededMealTypes, nil, backwards, nil).View(context.Background(), 1)
+	view, err := app.NewPlans(store, seededMealTypes, noTransactions{}, nil, backwards, nil).View(context.Background(), 1)
 	if err != nil {
 		t.Fatal(err)
 	}

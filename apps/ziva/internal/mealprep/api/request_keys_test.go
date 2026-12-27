@@ -43,7 +43,7 @@ func serveKeyedLibrary(t *testing.T) *keyedLibrary {
 	api.Register(testAPI,
 		app.NewMealTypes(mealTypes),
 		app.NewRecipes(store.NewRecipes(db), foods, store.NewIngredientLinks(db), store.NewTransactions(db), keys, strings.Compare),
-		app.NewPlans(store.NewPlans(db), mealTypes, keys, strings.Compare, time.Now))
+		app.NewPlans(store.NewPlans(db), mealTypes, store.NewTransactions(db), keys, strings.Compare, time.Now))
 	api.RegisterFoods(testAPI, foods)
 	api.RegisterVariantGroups(testAPI, app.NewVariantGroups(store.NewVariantGroups(db), strings.Compare))
 	return library

@@ -18,5 +18,6 @@ func Register(api huma.API, mealTypes *app.MealTypes, recipes *app.Recipes, plan
 	registerRecipes(api, recipes)
 	registerIngredients(api)
 	registerPlans(api, plans)
+	registerPlanChanges(api, plans)
 	registerPlanView(api, plans)
 }

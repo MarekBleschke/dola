@@ -100,10 +100,9 @@ type PlanStore interface {
 	AddPlan(ctx context.Context, plan Plan) (Plan, error)
 	// SavePlan replaces the document of plan.ID and returns it at its next
 	// revision. Only plan.Current is left as it was. Days and meals with an id
-	// keep it, and must be the stored plan's; the others are new and get one that
-	// was never used. It returns ErrStalePlan
-	// unless the stored revision is still plan.Revision, and ErrPlanNotFound when
-	// the plan is gone.
+	// keep it, and must be the stored plan's; the others are new and get one above
+	// every ID used before. It returns ErrStalePlan unless the stored revision is
+	// still plan.Revision, and ErrPlanNotFound when the plan is gone.
 	SavePlan(ctx context.Context, plan Plan) (Plan, error)
 	// DeletePlan removes a plan, or returns ErrPlanNotFound.
 	DeletePlan(ctx context.Context, id int64) error
@@ -120,17 +119,19 @@ type PlanStore interface {
 
 // Plans holds the use cases for plans.
 type Plans struct {
-	store     PlanStore
-	mealTypes MealTypeStore
-	keys      *requestkeys.Keys
-	compare   domain.CompareNames
-	now       func() time.Time
+	store        PlanStore
+	mealTypes    MealTypeStore
+	transactions Transactions
+	keys         *requestkeys.Keys
+	compare      domain.CompareNames
+	now          func() time.Time
 }
 
-// NewPlans returns the plan use cases over store. Creates are remembered in
-// keys, names sort by compare, and changes are stamped with now.
-func NewPlans(store PlanStore, mealTypes MealTypeStore, keys *requestkeys.Keys, compare domain.CompareNames, now func() time.Time) *Plans {
-	return &Plans{store: store, mealTypes: mealTypes, keys: keys, compare: compare, now: now}
+// NewPlans returns the plan use cases over store. A change of one day or meal
+// runs in one of transactions, creates are remembered in keys, names sort by
+// compare, and changes are stamped with now.
+func NewPlans(store PlanStore, mealTypes MealTypeStore, transactions Transactions, keys *requestkeys.Keys, compare domain.CompareNames, now func() time.Time) *Plans {
+	return &Plans{store: store, mealTypes: mealTypes, transactions: transactions, keys: keys, compare: compare, now: now}
 }
 
 // List returns every plan, most recently changed first. Plans changed at the same
@@ -261,6 +262,12 @@ func (p *Plans) Save(ctx context.Context, plan Plan) (Plan, error) {
 		return Plan{}, &InvalidPlanError{Problems: report.Errors()}
 	}
 
+	return p.saveInOrder(ctx, plan, mealTypes)
+}
+
+// saveInOrder stores a checked plan as every save leaves one: meals in meal-type
+// order, and only recipes the plan has in its cook order.
+func (p *Plans) saveInOrder(ctx context.Context, plan Plan, mealTypes []MealType) (Plan, error) {
 	sortMeals(&plan, mealTypes)
 	plan.CookOrder = pruneCookOrder(&plan)
 	plan.UpdatedAt = p.now()
@@ -361,25 +368,29 @@ func checkIDs(plan, stored *Plan, report *diagnostics.Report[string]) {
 func checkMeals(plan *Plan, mealTypes []MealType, recipes []domain.Recipe, report *diagnostics.Report[string]) {
 	for d, day := range plan.Days {
 		for m := range day.Meals {
-			meal := &day.Meals[m]
-			at := fmt.Sprintf("days[%d].meals[%d].", d, m)
-			meal.PlaceholderName = strings.TrimSpace(meal.PlaceholderName)
-
-			if !slices.ContainsFunc(mealTypes, func(t MealType) bool { return t.ID == meal.MealTypeID }) {
-				report.Fail(at+"mealTypeId", "this meal type doesn't exist")
-			}
-			if meal.Servings <= 0 {
-				report.Fail(at+"servings", "servings must be more than 0")
-			}
-			switch {
-			case meal.RecipeID == nil && meal.PlaceholderName == "":
-				report.Fail(at+"placeholderName", "a meal needs a recipe or a placeholder name")
-			case meal.RecipeID != nil && meal.PlaceholderName != "":
-				report.Fail(at+"placeholderName", "a meal can't have both a recipe and a placeholder name")
-			case meal.RecipeID != nil && !slices.ContainsFunc(recipes, func(r domain.Recipe) bool { return r.ID == *meal.RecipeID }):
-				report.Fail(at+"recipeId", "this recipe doesn't exist")
-			}
+			checkMeal(&day.Meals[m], fmt.Sprintf("days[%d].meals[%d].", d, m), mealTypes, recipes, report)
 		}
+	}
+}
+
+// checkMeal reports what's wrong with one meal, whose fields are at the path at,
+// and trims its placeholder name.
+func checkMeal(meal *PlanMeal, at string, mealTypes []MealType, recipes []domain.Recipe, report *diagnostics.Report[string]) {
+	meal.PlaceholderName = strings.TrimSpace(meal.PlaceholderName)
+
+	if !slices.ContainsFunc(mealTypes, func(t MealType) bool { return t.ID == meal.MealTypeID }) {
+		report.Fail(at+"mealTypeId", "this meal type doesn't exist")
+	}
+	if meal.Servings <= 0 {
+		report.Fail(at+"servings", "servings must be more than 0")
+	}
+	switch {
+	case meal.RecipeID == nil && meal.PlaceholderName == "":
+		report.Fail(at+"placeholderName", "a meal needs a recipe or a placeholder name")
+	case meal.RecipeID != nil && meal.PlaceholderName != "":
+		report.Fail(at+"placeholderName", "a meal can't have both a recipe and a placeholder name")
+	case meal.RecipeID != nil && !slices.ContainsFunc(recipes, func(r domain.Recipe) bool { return r.ID == *meal.RecipeID }):
+		report.Fail(at+"recipeId", "this recipe doesn't exist")
 	}
 }
 

@@ -9,7 +9,6 @@ func init() {
 		"save-plan",
 		"duplicate-plan",
 		"delete-plan",
-		"get-current-plan",
 		"get-current-plan-view",
 		"set-current-plan",
 	)

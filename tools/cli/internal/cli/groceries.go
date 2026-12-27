@@ -22,6 +22,8 @@ var (
 
 	previewGroceryItems = Operation{"preview-grocery-items", "POST", "/grocery-lists/{id}/items/preview"}
 	addGroceryItems     = ownKey(keyInBody, Operation{"add-grocery-items", "POST", "/grocery-lists/{id}/items"})
+	addPlanToList       = ownKey(keyInBody, Operation{"add-plan-to-grocery-list", "POST", "/grocery-lists/{id}/plans"})
+	addRecipeToList     = ownKey(keyInBody, Operation{"add-recipe-to-grocery-list", "POST", "/grocery-lists/{id}/recipes"})
 	changeGroceryItem   = ownKey(keyInBody, Operation{"change-grocery-item", "POST", "/grocery-lists/{id}/item-changes"})
 	// Checks take no key, so a lost answer is never repeated.
 	setGroceryChecks = Operation{"set-grocery-checks", "PUT", "/grocery-lists/{id}/checks"}
@@ -37,6 +39,9 @@ func groceryKeyOption(help string) Param {
 }
 
 const sameChangeOnce = "The list takes the change once per key, and ignores the input of a repeat"
+
+// addOnce goes for the adds by ID, which Ziva itself takes once per key.
+const addOnce = "The list takes the add once per key; without one, each run adds the amounts again"
 
 const itemsInput = "Fields:\n" +
 	"  text  one item per line, such as \"2l milk\", the unit against its amount;\n" +
@@ -84,21 +89,25 @@ var groceryCommands = []Command{
 		Summary: "Make a new grocery list, empty or with a plan's groceries, and return it.",
 		Options: []Param{
 			{Name: "name", Help: "The list's name; else the plan's name, or \"Groceries\""},
-			{Name: "plan", Kind: Positive, Help: "The ID of a plan whose groceries the list starts with"},
+			{Name: "plan", Kind: PlanID, Help: "The ID of a plan whose groceries the list starts with, or current"},
 			groceryKeyOption("A key makes one list and returns it, also with other input. It makes a new one if the list was deleted since"),
 		},
 		Examples: []string{
 			`ziva-cli groceries create --name "Saturday shop"`,
 			"ziva-cli groceries create --plan 3",
 		},
-		Uses: []Use{{createGroceryList, []string{"name", "planId", ownKeyField}}},
+		Uses: []Use{currentPlanUse, {createGroceryList, []string{"name", "planId", ownKeyField}}},
 		Run: func(ctx context.Context, call *Call) (any, error) {
 			body := map[string]any{}
 			if call.Has("name") {
 				body["name"] = call.Text("name")
 			}
 			if call.Has("plan") {
-				body["planId"] = call.Number("plan")
+				planID, err := call.Plan(ctx, "plan")
+				if err != nil {
+					return nil, err
+				}
+				body["planId"] = planID
 			}
 			return groceryListResult(call.Send(ctx, createGroceryList, nil, body))
 		},
@@ -157,6 +166,43 @@ var groceryCommands = []Command{
 		},
 		Uses: []Use{{getGroceryList, []string{"id"}}, {addGroceryItems, []string{"id", "text", ownKeyField}}},
 		Run:  runGroceriesAddItems,
+	},
+	{
+		Name:    "groceries add-plan",
+		Summary: "Add what a plan takes to buy to the bottom of a list, and return the list.",
+		Args:    []Param{listID},
+		Options: []Param{
+			{Name: "plan", Kind: PlanID, Required: true, Help: "The plan's ID, or current"},
+			groceryKeyOption(addOnce),
+		},
+		Examples: []string{
+			"ziva-cli groceries add-plan 7 --plan 3",
+			"ziva-cli groceries add-plan 7 --plan current",
+		},
+		Uses: []Use{currentPlanUse, {addPlanToList, []string{"id", "planId", ownKeyField}}},
+		Run: func(ctx context.Context, call *Call) (any, error) {
+			planID, err := call.Plan(ctx, "plan")
+			if err != nil {
+				return nil, err
+			}
+			return groceryListResult(call.Send(ctx, addPlanToList, map[string]string{"id": call.Text("id")}, map[string]any{"planId": planID}))
+		},
+	},
+	{
+		Name:    "groceries add-recipe",
+		Summary: "Add a recipe's ingredients, scaled to the servings, to the bottom of a list, and return the list.",
+		Args:    []Param{listID},
+		Options: []Param{
+			{Name: "recipe", Kind: Positive, Required: true, Help: "The recipe's ID"},
+			{Name: "servings", Kind: Decimal, Required: true, Help: "Servings to buy for, above 0; fractions allowed"},
+			groceryKeyOption(addOnce),
+		},
+		Examples: []string{"ziva-cli groceries add-recipe 7 --recipe 42 --servings 2.5"},
+		Uses:     []Use{{addRecipeToList, []string{"id", "recipeId", "servings", ownKeyField}}},
+		Run: func(ctx context.Context, call *Call) (any, error) {
+			body := map[string]any{"recipeId": call.Number("recipe"), "servings": call.Decimal("servings")}
+			return groceryListResult(call.Send(ctx, addRecipeToList, map[string]string{"id": call.Text("id")}, body))
+		},
 	},
 	{
 		Name:    "groceries edit-item",

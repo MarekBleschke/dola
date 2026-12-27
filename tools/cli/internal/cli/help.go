@@ -16,6 +16,8 @@ func (p Param) placeholder() string {
 	switch p.Kind {
 	case PositiveList:
 		return "--" + p.Name + " <number,...>"
+	case PlanID:
+		return "--" + p.Name + " <number|current>"
 	case Switch:
 		return "--" + p.Name
 	case Positive, Decimal:

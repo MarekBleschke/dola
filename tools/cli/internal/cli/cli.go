@@ -76,9 +76,10 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout io.Writer) 
 	if err != nil {
 		return wrongUsage(command, err.Error(), "Set --base-url or ZIVA_BASE_URL to an address such as "+defaultBaseURL+".")
 	}
-	result, err := command.Run(ctx, &Call{command: command, client: client, stdin: stdin, values: values})
+	call := &Call{command: command, client: client, stdin: stdin, values: values}
+	result, err := command.Run(ctx, call)
 	if err != nil {
-		return err
+		return call.namingCurrentPlan(err)
 	}
 	return writeJSON(stdout, result)
 }

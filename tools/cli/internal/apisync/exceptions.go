@@ -1,13 +1,8 @@
 package apisync
 
-import (
-	"fmt"
-	"slices"
-)
-
-// permanent lists what the CLI leaves out for good. A field can be listed
+// Exceptions lists what the CLI leaves out for good. A field can be listed
 // before its operation has a command.
-var permanent = []Exception{
+var Exceptions = []Exception{
 	// The server works out a plan's or recipe's items when an agent adds it.
 	{"add-plan-items-to-grocery-list", "", "sends the items a device showed for a plan it added offline"},
 	{"list-recipe-groceries", "", "fills a device's offline copy of every recipe's groceries"},
@@ -28,18 +23,3 @@ var permanent = []Exception{
 
 	{"find-intake-recipes", "", "is the app's recipe search while adding an entry; recipes list finds the same recipes, with the same macros"},
 }
-
-// notYet lists what later tickets of issue #22 add. Each ticket has a file of
-// its own, not_yet_<ticket>.go, so that tickets worked on side by side don't
-// conflict. The ticket deletes its file, or the entries it has dealt with.
-var notYet []Exception
-
-// planned puts operations on the notYet list, with the ticket that adds them.
-func planned(ticket int, operations ...string) {
-	for _, operation := range operations {
-		notYet = append(notYet, Exception{Operation: operation, Reason: fmt.Sprintf("not yet: issue #%d adds it", ticket)})
-	}
-}
-
-// Exceptions returns everything the CLI leaves out, for good or for now.
-func Exceptions() []Exception { return slices.Concat(permanent, notYet) }

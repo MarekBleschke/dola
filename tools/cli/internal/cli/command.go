@@ -41,17 +41,20 @@ type Param struct {
 	Kind     Kind
 	Help     string
 	Required bool // for options: arguments are always required
+	// Choices are the only values a Text param takes; empty allows any.
+	Choices []string
 }
 
 // Kind says which values a Param takes.
 type Kind int
 
 const (
-	Text     Kind = iota
-	Positive      // a whole number from 1, such as an ID or a revision
-	Switch        // an option without a value
-	Date          // a calendar date written as YYYY-MM-DD; Ziva says whether it exists
-	Decimal       // a finite number, with or without decimals; Ziva says whether it fits
+	Text         Kind = iota
+	Positive          // a whole number from 1, such as an ID or a revision
+	Switch            // an option without a value
+	Date              // a calendar date written as YYYY-MM-DD; Ziva says whether it exists
+	Decimal           // a finite number, with or without decimals; Ziva says whether it fits
+	PositiveList      // Positive numbers, separated by commas
 )
 
 // Operation is one operation of Ziva's API, as its OpenAPI document names it.
@@ -96,6 +99,16 @@ func (c *Call) Number(name string) int64 {
 func (c *Call) Decimal(name string) float64 {
 	number, _ := strconv.ParseFloat(c.values[name], 64)
 	return number
+}
+
+// Numbers returns the values of a PositiveList argument or option, in order.
+func (c *Call) Numbers(name string) []int64 {
+	var numbers []int64
+	for _, part := range strings.Split(c.values[name], ",") {
+		number, _ := strconv.ParseInt(part, 10, 64)
+		numbers = append(numbers, number)
+	}
+	return numbers
 }
 
 // Send calls an operation the command lists in Uses. params fills the {name}

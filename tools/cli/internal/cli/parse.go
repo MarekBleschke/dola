@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -168,10 +169,19 @@ func findOption(command *Command, flag string) *Param {
 }
 
 func (p Param) check(label, value string, refuse func(string, ...any) error) error {
+	if len(p.Choices) > 0 && !slices.Contains(p.Choices, value) {
+		return refuse("%s must be %s, not %q", label, strings.Join(p.Choices, " or "), value)
+	}
 	switch p.Kind {
 	case Positive:
-		if number, err := strconv.ParseInt(value, 10, 64); err != nil || number <= 0 {
+		if !isPositive(value) {
 			return refuse("%s must be a whole number from 1, not %q", label, value)
+		}
+	case PositiveList:
+		for _, text := range strings.Split(value, ",") {
+			if !isPositive(text) {
+				return refuse("%s takes whole numbers from 1, not %q", label, text)
+			}
 		}
 	case Date:
 		// Only the form is checked here: a date such as 30 February is Ziva's to
@@ -185,4 +195,9 @@ func (p Param) check(label, value string, refuse func(string, ...any) error) err
 		}
 	}
 	return nil
+}
+
+func isPositive(text string) bool {
+	number, err := strconv.ParseInt(text, 10, 64)
+	return err == nil && number > 0
 }

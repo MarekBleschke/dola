@@ -10,7 +10,12 @@ import (
 const programUsage = "ziva-cli <noun> <verb> [arguments] [options]"
 
 func (p Param) placeholder() string {
+	if len(p.Choices) > 0 {
+		return "--" + p.Name + " <" + strings.Join(p.Choices, "|") + ">"
+	}
 	switch p.Kind {
+	case PositiveList:
+		return "--" + p.Name + " <number,...>"
 	case Switch:
 		return "--" + p.Name
 	case Positive, Decimal:
@@ -86,7 +91,7 @@ func nounHelp(out io.Writer, noun *Noun) {
 }
 
 func programHelp(out io.Writer) {
-	fmt.Fprintf(out, "Usage: %s\n\nWork with a Ziva server: its recipes, foods, intake and daily goals.\n", programUsage)
+	fmt.Fprintf(out, "Usage: %s\n\nWork with a Ziva server: its recipe library, foods, intake and daily goals.\n", programUsage)
 	examples(out, []string{
 		`ziva-cli recipes list --query "lentil soup"`,
 		"ziva-cli recipes get 42",

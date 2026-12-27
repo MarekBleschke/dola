@@ -103,6 +103,29 @@ func (s *Goals) OneDayGoal(ctx context.Context, date domain.Date) (*domain.Macro
 	return &goal, nil
 }
 
+// OneDayGoalsBetween returns the one-day goals of the dates from from to to.
+func (s *Goals) OneDayGoalsBetween(ctx context.Context, from, to domain.Date) (map[domain.Date]domain.Macros, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT date, calories, protein, carbs, fat FROM intake_one_day_goals WHERE date BETWEEN ? AND ?`, from, to)
+	if err != nil {
+		return nil, fmt.Errorf("reading the one-day goals from %s to %s: %w", from, to, err)
+	}
+	defer func() { _ = rows.Close() }()
+	goals := map[domain.Date]domain.Macros{}
+	for rows.Next() {
+		var date domain.Date
+		var goal domain.Macros
+		if err := rows.Scan(&date, &goal.Calories, &goal.Protein, &goal.Carbs, &goal.Fat); err != nil {
+			return nil, fmt.Errorf("reading a one-day goal: %w", err)
+		}
+		goals[date] = goal
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("reading the one-day goals from %s to %s: %w", from, to, err)
+	}
+	return goals, nil
+}
+
 // SetOneDayGoal stores the goal of date alone, replacing the one it has.
 func (s *Goals) SetOneDayGoal(ctx context.Context, date domain.Date, goal domain.Macros) error {
 	_, err := s.db.ExecContext(ctx, `

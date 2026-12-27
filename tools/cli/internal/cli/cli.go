@@ -18,6 +18,8 @@ const defaultBaseURL = "http://127.0.0.1:8580"
 var nouns = []Noun{
 	{"recipes", "Find, read, create, duplicate, edit and delete recipes, and read ingredients."},
 	{"foods", "Search the food library and the Catalog."},
+	{"intake", "Read what was eaten on a date or in a range of dates."},
+	{"goals", "Read and set the daily goals and their tolerances."},
 }
 
 // commands is the command table, in the order help lists it. init fills it,
@@ -25,7 +27,7 @@ var nouns = []Noun{
 var commands []Command
 
 func init() {
-	commands = slices.Concat(recipeCommands, foodCommands, []Command{versionCommand})
+	commands = slices.Concat(recipeCommands, foodCommands, intakeCommands, goalCommands, []Command{versionCommand})
 }
 
 // Commands returns the command table.

@@ -107,6 +107,13 @@ func TestWrongUsageIsAJSONErrorAndNeverReachesTheServer(t *testing.T) {
 		{args: []string{"recipes", "parse-ingredient"}, message: "<line>"},
 		{args: []string{"recipes", "parse-ingredient-list"}, message: "standard input"},
 		{args: []string{"foods", "search"}, message: "<query>"},
+		{args: []string{"intake", "get", "today"}, message: "YYYY-MM-DD"},
+		{args: []string{"intake", "list", "--from", "2026-12-1", "--to", "2026-12-05"}, message: "--from"},
+		{args: []string{"intake", "list", "--from", "2026-12-01"}, message: "--to"},
+		{args: []string{"goals", "set", "--from", "01.12.2026"}, input: `{}`, message: "--from"},
+		{args: []string{"goals", "set-day", "2026-12-05", "--calories", "many", "--protein", "1", "--carbs", "1", "--fat", "1"}, message: "--calories"},
+		{args: []string{"goals", "set-day", "2026-12-05", "--calories", "NaN", "--protein", "1", "--carbs", "1", "--fat", "1"}, message: "--calories"},
+		{args: []string{"goals", "set-tolerances", "--calories-percent", "5"}, message: "--protein-grams"},
 		{args: []string{"--base-url", "ziva", "recipes", "list"}, message: "ziva"},
 	} {
 		t.Run(strings.Join(test.args, " ")+test.input, func(t *testing.T) {

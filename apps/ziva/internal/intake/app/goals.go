@@ -26,6 +26,9 @@ type GoalStore interface {
 	SetGoal(ctx context.Context, version domain.GoalVersion) error
 	// OneDayGoal returns the goal set for date alone, nil when there is none.
 	OneDayGoal(ctx context.Context, date domain.Date) (*domain.Macros, error)
+	// OneDayGoalsBetween returns the one-day goals of the dates from from to to,
+	// both included, by date.
+	OneDayGoalsBetween(ctx context.Context, from, to domain.Date) (map[domain.Date]domain.Macros, error)
 	// SetOneDayGoal stores the goal of date alone, replacing the one it has.
 	SetOneDayGoal(ctx context.Context, date domain.Date, goal domain.Macros) error
 	// RemoveOneDayGoal deletes the goal of date alone; a date with none is left

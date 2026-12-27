@@ -13,8 +13,10 @@ func (p Param) placeholder() string {
 	switch p.Kind {
 	case Switch:
 		return "--" + p.Name
-	case Positive:
+	case Positive, Decimal:
 		return "--" + p.Name + " <number>"
+	case Date:
+		return "--" + p.Name + " <YYYY-MM-DD>"
 	default:
 		return "--" + p.Name + " <text>"
 	}
@@ -84,7 +86,7 @@ func nounHelp(out io.Writer, noun *Noun) {
 }
 
 func programHelp(out io.Writer) {
-	fmt.Fprintf(out, "Usage: %s\n\nWork with a Ziva server: its recipes and foods.\n", programUsage)
+	fmt.Fprintf(out, "Usage: %s\n\nWork with a Ziva server: its recipes, foods, intake and daily goals.\n", programUsage)
 	examples(out, []string{
 		`ziva-cli recipes list --query "lentil soup"`,
 		"ziva-cli recipes get 42",

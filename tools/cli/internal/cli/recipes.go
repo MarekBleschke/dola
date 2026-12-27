@@ -58,7 +58,7 @@ var recipeID = Param{Name: "id", Kind: Positive, Help: "The recipe's ID, from re
 var recipeCommands = []Command{
 	{
 		Name:    "recipes list",
-		Summary: "List or search recipes, sorted by name.",
+		Summary: "List or search recipes, sorted by name, with their macros per serving.",
 		Options: []Param{{Name: "query", Help: "Only recipes whose name, or variant group's name, has words starting with each of these"}},
 		Examples: []string{
 			`ziva-cli recipes list --query "lentil soup"`,

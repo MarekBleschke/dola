@@ -107,7 +107,7 @@ func TestWrongUsageIsAJSONErrorAndNeverReachesTheServer(t *testing.T) {
 		{args: []string{"recipes", "delete", "1", "--yes=false"}, message: "--yes"},
 		{args: []string{"recipes", "parse-ingredient"}, message: "<line>"},
 		{args: []string{"recipes", "parse-ingredient-list"}, message: "standard input"},
-		{args: []string{"foods", "search"}, message: "<query>"},
+		{args: []string{"foods", "search"}, message: "--query"},
 		{args: []string{"foods", "find-barcode", "590 0259"}, message: "8 to 14 digits"},
 		{args: []string{"foods", "find-barcode", "1234567"}, message: "8 to 14 digits"},
 		{args: []string{"foods", "get", "oats"}, message: "oats"},

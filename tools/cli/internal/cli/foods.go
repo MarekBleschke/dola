@@ -53,8 +53,8 @@ var foodCommands = []Command{
 	{
 		Name:     "foods search",
 		Summary:  "Search the owner's foods and the Catalog by name.",
-		Args:     []Param{{Name: "query", Help: "Starts of words in the name, in any order; the Catalog needs two letters or more"}},
-		Examples: []string{`ziva-cli foods search "rolled oats"`},
+		Options:  []Param{{Name: "query", Required: true, Help: "Only those whose name has words starting with each of these; the Catalog needs two letters or more"}},
+		Examples: []string{`ziva-cli foods search --query "rolled oats"`},
 		Uses:     []Use{{searchFoods, []string{"q"}}},
 		Run: func(ctx context.Context, call *Call) (any, error) {
 			return call.Send(ctx, searchFoods, map[string]string{"q": call.Text("query")}, nil)

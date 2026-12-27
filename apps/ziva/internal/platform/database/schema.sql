@@ -166,8 +166,10 @@ CREATE TABLE mealprep_plans (
 -- At most one plan is current; deleting it leaves none.
 CREATE UNIQUE INDEX mealprep_plans_one_current ON mealprep_plans (is_current) WHERE is_current = 1;
 
+-- A save updates the days and meals it keeps in place, so their ids go on naming
+-- them. AUTOINCREMENT keeps a deleted day's or meal's id from naming the next one.
 CREATE TABLE mealprep_plan_days (
-  id       INTEGER PRIMARY KEY,
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
   plan_id  INTEGER NOT NULL REFERENCES mealprep_plans (id) ON DELETE CASCADE,
   position INTEGER NOT NULL,
   label    TEXT NOT NULL,
@@ -178,7 +180,7 @@ CREATE TABLE mealprep_plan_days (
 -- is restricted, so its meals must first become placeholders that keep its name.
 -- position only keeps meals of the same type apart: meal type orders the day.
 CREATE TABLE mealprep_plan_meals (
-  id               INTEGER PRIMARY KEY,
+  id               INTEGER PRIMARY KEY AUTOINCREMENT,
   day_id           INTEGER NOT NULL REFERENCES mealprep_plan_days (id) ON DELETE CASCADE,
   position         INTEGER NOT NULL,
   meal_type_id     INTEGER NOT NULL REFERENCES mealprep_meal_types (id) ON DELETE RESTRICT,

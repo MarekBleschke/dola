@@ -1,4 +1,5 @@
 import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
+import { violations } from "./axe";
 import { dragByKeyboard } from "./drag";
 import { test } from "./own-server";
 import { createPlan, firstMealTypeId, savePlan } from "./plans";
@@ -72,8 +73,8 @@ test("reports a stale sheet save and disables authoring offline without queuing 
   await sheet.getByLabel("Recipe name").fill("My edit");
   await request.put(`/api/recipes/${recipe.id}`, { data: { name: "Newer soup", revision: recipe.revision } });
   await sheet.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(sheet.getByRole("alert")).toContainText("your edits weren't saved");
-  await expect(sheet.getByLabel("Recipe name")).toHaveValue("Newer soup");
+  await expect(sheet.getByRole("alert")).toContainText("your changes weren't saved");
+  await expect(sheet.getByLabel("Recipe name")).toHaveValue("My edit");
   await sheet.getByLabel("Recipe name").fill("Offline edit");
   await context.setOffline(true);
   await expect(sheet.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
@@ -148,7 +149,8 @@ test("refuses an override missing a value, and a new recipe starts with unknown 
   await expect(page.getByRole("region", { name: "Macros per serving" })).toContainText("300 kcal");
 });
 
-type RecipeFields = { name: string; servings?: number; ingredients?: { amount: number; unit?: string; name: string }[]; macroOverride?: Record<"calories" | "protein" | "carbs" | "fat", number> };
+type NewFood = { name: string; basis: "g" | "ml"; macros: Record<"calories" | "protein" | "carbs" | "fat", number> };
+type RecipeFields = { name: string; servings?: number; description?: string; ingredients?: { amount: number; unit?: string; name: string; newFood?: NewFood }[]; macroOverride?: Record<"calories" | "protein" | "carbs" | "fat", number> };
 
 async function storedRecipe(request: APIRequestContext, data: RecipeFields) {
   const response = await request.post("/api/recipes", { data });
@@ -156,7 +158,7 @@ async function storedRecipe(request: APIRequestContext, data: RecipeFields) {
   return await response.json() as RecipeFields & { id: number; revision: number };
 }
 
-async function openSheet(page: Page, id: number, section: "Basics" | "Ingredients") {
+async function openSheet(page: Page, id: number, section: "Basics" | "Ingredients" | "Description") {
   await page.goto(`/recipes/${id}`);
   await page.getByRole("button", { name: `Edit ${section.toLowerCase()}` }).click();
   return page.getByRole("dialog", { name: section });
@@ -310,38 +312,136 @@ test("quick-add lines land in the order typed, and one the server can't read sta
   await expect(ingredientRows(sheet)).toHaveCount(2);
 });
 
-test("after a stale save the sheet carries on from the newer recipe, without its earlier problems", async ({ page, request }) => {
+const changedElsewhere = "This recipe changed elsewhere, so your changes weren't saved. The latest version replaces what you typed.";
+const showLatest = (sheet: Locator) => sheet.getByRole("button", { name: "Show the latest version" }).click();
+
+// Changes a stored recipe behind an open sheet.
+async function changeElsewhere(request: APIRequestContext, id: number, data: RecipeFields & { revision: number }) {
+  expect((await request.put(`/api/recipes/${id}`, { data })).ok()).toBeTruthy();
+}
+
+// Saves the sheet and waits for the server to refuse it.
+async function saveRefused(page: Page, sheet: Locator, status: number) {
+  const refused = page.waitForResponse((response) => response.request().method() === "PUT");
+  await save(sheet);
+  expect((await refused).status()).toBe(status);
+}
+
+test("a recipe changed elsewhere keeps the typed basics until the latest version is chosen", async ({ page, request }) => {
   const recipe = await storedRecipe(request, { name: "Original" });
   const sheet = await openSheet(page, recipe.id, "Basics");
+  const name = sheet.getByLabel("Recipe name");
   const servings = sheet.getByLabel("Servings", { exact: true });
   await servings.fill("0");
   await save(sheet);
   await expect(servings).toHaveAccessibleDescription("Servings must be more than 0.");
-  expect((await request.put(`/api/recipes/${recipe.id}`, { data: { name: "Newer", servings: 6, revision: recipe.revision } })).ok()).toBeTruthy();
-  await sheet.getByLabel("Recipe name").fill("");
-  await save(sheet);
-  await expect(sheet.getByRole("alert")).toHaveText("This recipe changed elsewhere, so your edits weren't saved. This is the newer version.");
-  await expect(sheet.getByLabel("Recipe name")).toHaveValue("Newer");
-  await expect(servings).toHaveValue("6");
+  await name.fill("Typed");
+  await servings.fill("4");
+  await changeElsewhere(request, recipe.id, { name: "Newer", servings: 6, revision: recipe.revision });
+
+  // Saving again is refused too: nothing overwrites the newer version unseen.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await saveRefused(page, sheet, 409);
+    await expect(sheet.getByRole("alert")).toContainText(changedElsewhere);
+    // The page behind has read the newer recipe, which leaves the draft alone.
+    await expect(page.locator("h1")).toHaveText("Newer");
+    await expect(name).toHaveValue("Typed");
+    await expect(servings).toHaveValue("4");
+  }
   await expect(sheet.getByText("Servings must be more than 0.")).toBeHidden();
-  await expect(sheet.getByText("Enter a recipe name.")).toBeHidden();
+  expect(await (await request.get(`/api/recipes/${recipe.id}`)).json()).toMatchObject({ name: "Newer", servings: 6 });
+  expect(await violations(page, "[role=dialog]")).toEqual([]);
+
+  // Changed once more since the refusal, and what loads is the recipe as it is now.
+  await changeElsewhere(request, recipe.id, {
+    name: "Newest", servings: 7, revision: recipe.revision + 1,
+    ingredients: [{ amount: 100, unit: "g", name: "rice", newFood: { name: "Rice", basis: "g", macros: { calories: 350, protein: 7, carbs: 78, fat: 1 } } }],
+  });
+  await showLatest(sheet);
+  await expect(name).toHaveValue("Newest");
+  await expect(servings).toHaveValue("7");
+  await expect(sheet.getByRole("group", { name: "Computed from ingredients" })).toContainText("50 kcal");
+  await expect(sheet.getByRole("alert")).toBeHidden();
 
   await servings.fill("8");
   await save(sheet);
   await expect(sheet).toBeHidden();
-  await expect(page.getByRole("heading", { name: "Newer", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Newest", exact: true })).toBeVisible();
   await expect(page.getByText("8 servings", { exact: true })).toBeVisible();
 });
 
-test("a stale save keeps the edits in the sheet if the newer recipe can't be loaded", async ({ page, request }) => {
+test("a recipe changed elsewhere keeps the typed description, and closing the sheet shows the newer recipe", async ({ page, request }) => {
+  const recipe = await storedRecipe(request, { name: "Original" });
+  const sheet = await openSheet(page, recipe.id, "Description");
+  const description = sheet.getByRole("textbox", { name: "Description" });
+  await description.fill("Typed steps");
+  await changeElsewhere(request, recipe.id, { name: "Newer", description: "Stored steps", revision: recipe.revision });
+  await saveRefused(page, sheet, 409);
+  await expect(sheet.getByRole("alert")).toContainText(changedElsewhere);
+  await expect(description).toHaveValue("Typed steps");
+
+  await sheet.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("heading", { name: "Newer", exact: true })).toBeVisible();
+  await expect(page.getByText("Stored steps")).toBeVisible();
+  await page.getByRole("button", { name: "Edit description" }).click();
+  await expect(description).toHaveValue("Stored steps");
+});
+
+test("a recipe changed elsewhere keeps the typed ingredients until the latest version is chosen", async ({ page, request }) => {
+  const recipe = await storedRecipe(request, { name: "Original", ingredients: [{ amount: 1, name: "onion" }] });
+  const sheet = await openSheet(page, recipe.id, "Ingredients");
+  await quickAdd(sheet, "500ml milk");
+  await expectRows(sheet, ["1", "", "onion"], ["500", "ml", "milk"]);
+  await changeElsewhere(request, recipe.id, { name: "Original", ingredients: [{ amount: 3, name: "carrots" }], revision: recipe.revision });
+  await saveRefused(page, sheet, 409);
+  await expect(sheet.getByRole("alert")).toContainText(changedElsewhere);
+  await expectRows(sheet, ["1", "", "onion"], ["500", "ml", "milk"]);
+
+  await showLatest(sheet);
+  await expectRows(sheet, ["3", "", "carrots"]);
+  await quickAdd(sheet, "500ml milk");
+  await expectRows(sheet, ["3", "", "carrots"], ["500", "ml", "milk"]);
+  await save(sheet);
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole("list", { name: "Ingredients" }).getByRole("listitem")).toHaveText([/carrots/, /milk/]);
+});
+
+test("a recipe changed elsewhere stays as typed when the latest version can't be loaded", async ({ page, request }) => {
   const recipe = await storedRecipe(request, { name: "Original" });
   const sheet = await openSheet(page, recipe.id, "Basics");
-  await sheet.getByLabel("Recipe name").fill("Stale");
-  await request.put(`/api/recipes/${recipe.id}`, { data: { name: "Newer", revision: recipe.revision } });
+  await sheet.getByLabel("Recipe name").fill("Typed");
+  await changeElsewhere(request, recipe.id, { name: "Newer", revision: recipe.revision });
   await page.route("**/api/recipes/*", (route) => route.request().method() === "GET" ? route.abort() : route.continue());
-  await save(sheet);
-  await expect(sheet.getByRole("alert")).toHaveText("This recipe changed elsewhere, so your edits weren't saved. Reload the page to see the newer version.");
-  await expect(sheet.getByLabel("Recipe name")).toHaveValue("Stale");
+  await saveRefused(page, sheet, 409);
+  await showLatest(sheet);
+  await expect(sheet.getByText("Couldn't load the latest version.")).toBeVisible();
+  await expect(sheet.getByLabel("Recipe name")).toHaveValue("Typed");
+
+  await page.unroute("**/api/recipes/*");
+  await showLatest(sheet);
+  await expect(sheet.getByLabel("Recipe name")).toHaveValue("Newer");
+});
+
+test("a recipe deleted elsewhere keeps what was typed and says so", async ({ page, request }) => {
+  const deleted = "This recipe was deleted elsewhere, so your changes weren't saved.";
+  const recipe = await storedRecipe(request, { name: "Original" });
+  const sheet = await openSheet(page, recipe.id, "Basics");
+  await sheet.getByLabel("Recipe name").fill("Typed");
+  await request.delete(`/api/recipes/${recipe.id}`);
+  await saveRefused(page, sheet, 404);
+  await expect(sheet.getByRole("alert")).toHaveText(deleted);
+  await expect(sheet.getByLabel("Recipe name")).toHaveValue("Typed");
+
+  // Changed first, and gone by the time its latest version is asked for.
+  const other = await storedRecipe(request, { name: "Other" });
+  const otherSheet = await openSheet(page, other.id, "Basics");
+  await otherSheet.getByLabel("Recipe name").fill("Typed too");
+  await changeElsewhere(request, other.id, { name: "Newer", revision: other.revision });
+  await saveRefused(page, otherSheet, 409);
+  await request.delete(`/api/recipes/${other.id}`);
+  await showLatest(otherSheet);
+  await expect(otherSheet.getByRole("alert")).toHaveText(deleted);
+  await expect(otherSheet.getByLabel("Recipe name")).toHaveValue("Typed too");
 });
 
 // Opens a plan from the home page, within the app, so what it read before is kept.

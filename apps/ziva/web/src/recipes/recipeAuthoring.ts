@@ -1,13 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { api } from "../api/client";
+import { api, problemMessage } from "../api/client";
 import type { components } from "../api/schema";
 import { useReloadHold } from "../useReloadHold";
 import { useRequestKey, type SendOnce } from "../useRequestKey";
 import { currentPlanViewKey } from "../plans/currentPlan";
 import { foodsKey } from "../foods/foods";
 import { planDocumentsKey, plansKey, planViewsKey } from "../plans/planData";
-import { fetchRecipe } from "./recipeList";
+import { fetchRecipe, isRecipeNotFound } from "./recipeList";
 import { refreshLibrary } from "./refreshLibrary";
 import { recipeGroceriesKey } from "./recipeGroceries";
 import { emptyDraft, fieldProblems, macroFields, macroOverrideOf, toDraft, toRequest, type FieldProblems, type IngredientRow, type RecipeDocument, type RecipeDraft } from "./recipeDraft";
@@ -51,19 +51,21 @@ async function saveRecipe(existing: Pick<RecipeDocument, "id" | "revision"> | un
   return data;
 }
 
-export function useRecipeDraft(recipe?: RecipeDocument, onSaved?: (document: RecipeDocument) => void) {
+export function useRecipeDraft(opened?: RecipeDocument, onSaved?: (document: RecipeDocument) => void) {
   const queryClient = useQueryClient();
-  const [draft, setDraft] = useState<RecipeDraft>(() => (recipe ? toDraft(recipe) : emptyDraft));
-  // The revision the draft was filled from, which is what a save must send. The
+  // The version the draft was filled from, whose revision a save must send. The
   // query's copy could move on without the draft.
-  const [revision, setRevision] = useState(recipe?.revision ?? 0);
+  const [recipe, setRecipe] = useState(opened);
+  const [draft, setDraft] = useState<RecipeDraft>(() => (recipe ? toDraft(recipe) : emptyDraft));
   const [problems, setProblems] = useState<FieldProblems>({});
-  const [failure, setFailure] = useState<string>();
   // Edits live only in this form until Save, even after focus has left the fields.
   const [dirty, setDirty] = useState(false);
   useReloadHold(dirty);
 
-  function show(document: RecipeDocument) {
+  async function show(document: RecipeDocument) {
+    // A read that is still under way, such as the one after a refused save, may
+    // bring an older version than this one.
+    await queryClient.cancelQueries({ queryKey: ["recipe", document.id] });
     queryClient.setQueryData(["recipe", document.id], document);
     void queryClient.invalidateQueries({ queryKey: currentPlanViewKey });
     void refreshLibrary(queryClient);
@@ -76,40 +78,40 @@ export function useRecipeDraft(recipe?: RecipeDocument, onSaved?: (document: Rec
     // revisions. Mark documents stale for the next visit; keep open drafts.
     void queryClient.invalidateQueries({ queryKey: planDocumentsKey, refetchType: "none" });
     setDraft(toDraft(document));
-    setRevision(document.revision);
+    setRecipe(document);
     setDirty(false);
   }
 
   const sendOnce = useRequestKey();
   const save = useMutation<RecipeDocument, ApiProblem, RecipeDraft>({
     networkMode: "always",
-    mutationFn: (submitted) => saveRecipe(recipe && { id: recipe.id, revision }, submitted, sendOnce),
-    onMutate: () => {
-      setFailure(undefined);
-    },
-    onSuccess: (document) => {
+    mutationFn: (submitted) => saveRecipe(recipe, submitted, sendOnce),
+    onMutate: () => latest.reset(),
+    onSuccess: async (document) => {
       setProblems({});
-      show(document);
+      await show(document);
       onSaved?.(document);
     },
-    onError: async (error, submitted) => {
+    onError: (error, submitted) => {
       setProblems(fieldProblems(error.errors ?? [], submitted.ingredients));
-      if (recipe && error.status === 409) {
-        await showNewerVersion(recipe.id);
-      } else {
-        setFailure(error.detail ?? "Couldn't save the recipe.");
-      }
+      // The page behind the popup is as old as the draft.
+      if (recipe && (error.status === 409 || isRecipeNotFound(error))) void queryClient.invalidateQueries({ queryKey: ["recipe", recipe.id] });
     },
   });
-
-  async function showNewerVersion(id: number) {
-    try {
-      show(await fetchRecipe(id));
-      setFailure("This recipe changed elsewhere, so your edits weren't saved. This is the newer version.");
-    } catch {
-      setFailure("This recipe changed elsewhere, so your edits weren't saved. Reload the page to see the newer version.");
-    }
-  }
+  // Replaces what was typed, so only when asked.
+  const latest = useMutation<RecipeDocument, ApiProblem>({
+    networkMode: "always",
+    mutationFn: () => fetchRecipe(recipe?.id ?? 0),
+    onSuccess: async (newer) => {
+      await show(newer);
+      setProblems({});
+      save.reset();
+    },
+  });
+  const deletedElsewhere = recipe !== undefined && (isRecipeNotFound(save.error) || isRecipeNotFound(latest.error));
+  const changedElsewhere = recipe !== undefined && !deletedElsewhere && save.error?.status === 409;
+  const failure = save.isError && !changedElsewhere && !deletedElsewhere ? (save.error.detail ?? "Couldn't save the recipe.") : undefined;
+  const latestFailure = changedElsewhere && latest.isError ? problemMessage(latest.error, "Couldn't load the latest version.") : undefined;
 
   function change(part: Partial<RecipeDraft>) {
     setDraft((current) => ({ ...current, ...part }));
@@ -128,5 +130,5 @@ export function useRecipeDraft(recipe?: RecipeDocument, onSaved?: (document: Rec
     change({ calories: "", protein: "", carbs: "", fat: "" });
   }
 
-  return { draft, problems, failure, save, change, addRow, clearMacros };
+  return { recipe, draft, problems, failure, changedElsewhere, deletedElsewhere, latestFailure, save, latest, change, addRow, clearMacros };
 }

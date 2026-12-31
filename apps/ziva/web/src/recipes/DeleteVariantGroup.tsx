@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { currentPlanViewKey } from "../plans/currentPlan";
 import { planDocumentsKey, plansKey, planViewsKey } from "../plans/planData";
 import { recipeGroceriesKey } from "./recipeGroceries";
 import { refreshLibrary } from "./refreshLibrary";
@@ -37,7 +36,7 @@ export function DeleteVariantGroupSheet({ group, onClose }: { group: VariantGrou
         queryClient.removeQueries({ queryKey: ["recipe"] });
         queryClient.removeQueries({ queryKey: planDocumentsKey });
         queryClient.removeQueries({ queryKey: planViewsKey });
-        for (const queryKey of [currentPlanViewKey, recipeGroceriesKey, plansKey]) void queryClient.invalidateQueries({ queryKey });
+        for (const queryKey of [recipeGroceriesKey, plansKey]) void queryClient.invalidateQueries({ queryKey });
       } else {
         void queryClient.invalidateQueries({ queryKey: ["recipe"] });
       }

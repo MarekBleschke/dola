@@ -1,7 +1,7 @@
 import { createSyncStoragePersister } from "@tanstack/query-sync-storage-persister";
 import { QueryClient, type Query } from "@tanstack/react-query";
 import type { PersistQueryClientOptions, Persister } from "@tanstack/react-query-persist-client";
-import { currentPlanKey, plansKey, planViewsKey } from "./plans/planData";
+import { plansKey, planViewsKey } from "./plans/planData";
 import { acceptGroceryLists, groceryListKey, groceryListsKey, keepNewerGroceryList, withoutMissingGroceryLists, type GroceryListSummary, type GroceryRead } from "./groceries/groceryLists";
 import { recipeGroceriesKey } from "./recipes/recipeGroceries";
 
@@ -22,7 +22,7 @@ const isGroceryCopy = (queryKey: readonly unknown[]) => groceryKeys.has(queryKey
 
 // Only what the device reads and never edits in place. A plan or recipe document
 // being edited must always start from the server's revision.
-const keptKeys = roots([plansKey, planViewsKey, recipeGroceriesKey, currentPlanKey]);
+const keptKeys = roots([plansKey, planViewsKey, recipeGroceriesKey]);
 
 export function keepsAcrossLaunches(query: Pick<Query, "queryKey" | "state">) {
   // A failed refresh leaves the last accepted grocery copy in place.

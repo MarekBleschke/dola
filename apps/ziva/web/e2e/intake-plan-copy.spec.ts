@@ -13,11 +13,13 @@ const lunch = 2;
 const dinner = 3;
 const snack = 4;
 
-// Prep week, the current plan: chili for lunch and a placeholder snack on
-// Monday, and chili for dinner on Tuesday. An older plan is listed after it.
+// Prep week: chili for lunch and a placeholder snack on Monday, and chili for
+// dinner on Tuesday. An older plan, edited before it, is listed after it.
 async function prepWeek(request: APIRequestContext) {
   const created = await request.post("/api/recipes", { data: { name: "Chili con carne", servings: 4, macroOverride: { calories: 500, protein: 30, carbs: 40, fat: 20 } } });
   const { id: chili } = (await created.json()) as { id: number };
+  const older = await createPlan(request, "Older plan");
+  await savePlan(request, { ...older, days: [{ label: "", meals: [] }] });
   const plan = await createPlan(request, "Prep week");
   await savePlan(request, {
     ...plan,
@@ -29,10 +31,6 @@ async function prepWeek(request: APIRequestContext) {
       { label: "Tue", meals: [{ mealTypeId: dinner, recipeId: chili, servings: 2 }] },
     ],
   });
-  await request.put("/api/current-plan", { data: { planId: plan.id } });
-  // Edited last, so only being current puts Prep week first.
-  const older = await createPlan(request, "Older plan");
-  await savePlan(request, { ...older, days: [{ label: "", meals: [] }] });
   return plan.id;
 }
 
@@ -44,7 +42,6 @@ async function openCopySheet(page: Page) {
   await page.getByRole("button", { name: "Add plan" }).click();
   const sheet = page.getByRole("dialog", { name: "Add plan" });
   const plans = sheet.getByRole("list", { name: "Plans" }).getByRole("listitem");
-  await expect(plans.first()).toContainText("Current plan");
   await expect(plans.first()).toContainText("Prep week");
   await expect(plans.nth(1)).toContainText("Older plan");
   await plans.first().getByRole("button", { name: "Prep week" }).click();

@@ -22,7 +22,6 @@ async function shoppingPlan(request: APIRequestContext) {
     { mealTypeId: type, recipeId: salad, servings: 1 },
     { mealTypeId: type, recipeId: null, placeholderName: "Takeaway", servings: 1 },
   ] }] });
-  await request.put("/api/current-plan", { data: { planId: plan.id } });
   await createPlan(request, "Future shopping");
   return (await request.get(`/api/plans/${plan.id}`)).json() as Promise<PlanDocument>;
 }

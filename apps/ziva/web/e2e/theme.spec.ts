@@ -26,7 +26,6 @@ async function cookingPlan(request: APIRequestContext) {
       { label: "Tuesday", meals: [{ mealTypeId: type, recipeId: null, placeholderName: "Takeaway", servings: 1 }] },
     ],
   });
-  await request.put("/api/current-plan", { data: { planId: plan.id } });
   const list = await request.post("/api/grocery-lists", { data: { planId: plan.id } });
   expect(list.status()).toBe(201);
   const { id: listId }: { id: number } = await list.json();

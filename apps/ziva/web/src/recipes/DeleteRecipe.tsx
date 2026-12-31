@@ -3,7 +3,6 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import { api } from "../api/client";
 import type { components } from "../api/schema";
-import { currentPlanViewKey } from "../plans/currentPlan";
 import { planDocumentsKey, plansKey, planViewsKey } from "../plans/planData";
 import { refreshLibrary } from "./refreshLibrary";
 import { recipeGroceriesKey } from "./recipeGroceries";
@@ -27,7 +26,6 @@ export function DeleteRecipe({ recipe, disabled, returnTo }: { recipe: RecipeDoc
       queryClient.removeQueries({ queryKey: ["recipe", recipe.id] });
       queryClient.removeQueries({ queryKey: planDocumentsKey });
       queryClient.removeQueries({ queryKey: planViewsKey });
-      void queryClient.invalidateQueries({ queryKey: currentPlanViewKey });
       void refreshLibrary(queryClient);
       void queryClient.invalidateQueries({ queryKey: recipeGroceriesKey });
       void queryClient.invalidateQueries({ queryKey: plansKey });

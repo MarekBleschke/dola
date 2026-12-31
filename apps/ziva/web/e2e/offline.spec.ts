@@ -397,7 +397,7 @@ test("while the server is unreachable the device asks less and less often, and a
   }
   const reads: number[] = [];
   // The server is unreachable while the device still reports a connection.
-  await context.route("**/api/current-plan/view", (route) => route.abort());
+  await context.route("**/api/health", (route) => route.abort());
   await context.route(`**/api/grocery-lists/${list.id}`, async (route) => { reads.push(now); await route.abort(); });
   await apples.click();
   await expect(strip).toBeVisible();
@@ -448,7 +448,7 @@ test("while the server is unreachable the device asks less and less often, and a
 
   // The server comes back: within one interval the strip goes, editing returns
   // and the waiting changes are saved, with nothing tapped.
-  await context.unroute("**/api/current-plan/view");
+  await context.unroute("**/api/health");
   await context.unroute(`**/api/grocery-lists/${list.id}`);
   await wait(16_000);
   await expect(strip).toHaveCount(0);
@@ -894,28 +894,22 @@ test("a list's waiting checks and waiting adds are sent in the order they were m
   expect((await serverItems(request, list.id)).map((item) => [item.name, item.checked]).sort()).toEqual([["Apples", true], ["Bread", true], ["lemons", false]]);
 });
 
-test("online reads use the latest current plan and a stalled network falls back after three seconds", async ({ page, context, request }) => {
-  const original = await createPlan(request, "First plan");
-  await request.put("/api/current-plan", { data: { planId: original.id } });
-  await page.goto("/guide");
-  await expect(page.getByText("First plan", { exact: true })).toBeVisible();
-  const latest = await createPlan(request, "Latest plan");
-  await request.put("/api/current-plan", { data: { planId: latest.id } });
-  await page.reload();
-  await expect(page.getByText("Latest plan", { exact: true })).toBeVisible();
-  await expect(page.getByText("First plan", { exact: true })).toHaveCount(0);
-
+test("a stalled network falls back to the device's saved answer after three seconds", async ({ page, context }) => {
+  await page.goto("/plans");
+  await savedByWorker(page, "/api/health");
   let release = () => {};
   const held = new Promise<void>((resolve) => { release = resolve; });
   // Context routing includes requests made by the real service worker.
-  await context.route("**/api/current-plan/view", async (route) => {
+  await context.route("**/api/health", async (route) => {
     await held;
     await route.continue().catch(() => {});
   });
   const started = Date.now();
   try {
     await page.reload();
-    await expect(page.getByText("Latest plan", { exact: true })).toBeVisible({ timeout: 4500 });
+    // The saved answer marks itself as coming from the device, which is what
+    // tells the app the server is out of reach.
+    await expect(page.getByRole("status", { name: "Offline status" })).toBeVisible({ timeout: 4500 });
     const elapsed = Date.now() - started;
     expect(elapsed).toBeGreaterThanOrEqual(2800);
     expect(elapsed).toBeLessThan(4500);
@@ -965,8 +959,7 @@ test("writes need the network and an offline write is never replayed", async ({ 
 
 
 test("an unavailable worker does not prevent reading online", async ({ page, context, request }) => {
-  const plan = await createPlan(request, "Online without a worker");
-  await request.put("/api/current-plan", { data: { planId: plan.id } });
+  await createPlan(request, "Online without a worker");
   await context.route("**/sw.js", (route) => route.abort());
   await page.goto("/");
   await expect(page).toHaveURL(/\/intake$/);
@@ -976,21 +969,18 @@ test("an unavailable worker does not prevent reading online", async ({ page, con
 });
 
 test("server failure disables editing even with a connected device, and reconnect restores it", async ({ page, context, request }) => {
-  const original = await createPlan(request, "Saved plan");
-  await request.put("/api/current-plan", { data: { planId: original.id } });
-  await page.goto("/guide");
+  await createPlan(request, "Saved plan");
+  await page.goto("/plans");
   await expect(page.getByText("Saved plan", { exact: true })).toBeVisible();
-  await savedByWorker(page, "/api/current-plan/view");
-  await context.route("**/api/current-plan/view", (route) => route.abort());
+  await savedByWorker(page, "/api/health");
+  await context.route("**/api/health", (route) => route.abort());
   await page.reload();
   expect(await page.evaluate(() => navigator.onLine)).toBe(true);
   await expect(page.getByRole("status", { name: "Offline status" })).toBeVisible();
-  await page.getByRole("link", { name: "Plans", exact: true }).click();
   const newPlan = page.getByRole("button", { name: "New plan", exact: true });
   await expect(newPlan).toBeDisabled();
-  const latest = await createPlan(request, "Reconnected plan");
-  await request.put("/api/current-plan", { data: { planId: latest.id } });
-  await context.unroute("**/api/current-plan/view");
+  await createPlan(request, "Reconnected plan");
+  await context.unroute("**/api/health");
   await context.setOffline(true);
   await context.setOffline(false);
   await expect(page.getByText("Reconnected plan", { exact: true })).toBeVisible();
@@ -1005,8 +995,8 @@ test("saved-list actions recover when its server returns without a network event
   await page.clock.install();
   await page.goto(`/groceries/${list.id}`);
   await expect(page.getByRole("heading", { name: "Tailscale shop" })).toBeVisible();
-  await savedByWorker(page, "/api/current-plan/view", `/api/grocery-lists/${list.id}`);
-  await context.route("**/api/current-plan/view", (route) => route.abort());
+  await savedByWorker(page, "/api/health", `/api/grocery-lists/${list.id}`);
+  await context.route("**/api/health", (route) => route.abort());
   await context.route(`**/api/grocery-lists/${list.id}`, (route) => route.abort());
   await page.reload();
   await expect(page.getByRole("status", { name: "Offline status" })).toBeVisible();
@@ -1016,7 +1006,7 @@ test("saved-list actions recover when its server returns without a network event
     await expect(page.getByRole("button", { name: action, exact: true })).toBeEnabled();
   }
   await context.unroute(`**/api/grocery-lists/${list.id}`);
-  // The current-plan request still fails, and navigator.onLine never changes.
+  // The health check still fails, and navigator.onLine never changes.
   // The device asks less often while the server is unreachable, so the clock is
   // moved through one of its longer intervals.
   await advanceUntil(page, () => expect(page.getByRole("status", { name: "Offline status" })).toHaveCount(0, settled));
@@ -1024,18 +1014,18 @@ test("saved-list actions recover when its server returns without a network event
 });
 
 for (const { entry, reads } of [
-  { entry: "/plans", reads: ["/api/current-plan/view"] },
-  { entry: "/groceries", reads: ["/api/current-plan/view", "/api/grocery-lists"] },
+  { entry: "/plans", reads: ["/api/health"] },
+  { entry: "/groceries", reads: ["/api/health", "/api/grocery-lists"] },
 ]) {
   test(`the offline strip on ${entry} goes when its server returns without a network event`, async ({ page, context }) => {
     await page.clock.install();
     await page.goto(entry);
     await savedByWorker(page, ...reads);
-    await context.route("**/api/current-plan/view", (route) => route.abort());
+    await context.route("**/api/health", (route) => route.abort());
     await context.route("**/api/grocery-lists", (route) => route.abort());
     await page.reload();
     await expect(page.getByRole("status", { name: "Offline status" })).toBeVisible();
-    await context.unroute("**/api/current-plan/view");
+    await context.unroute("**/api/health");
     await context.unroute("**/api/grocery-lists");
     expect(await page.evaluate(() => navigator.onLine)).toBe(true);
     // Moves the clock through one of the longer intervals while the server was unreachable.
@@ -1064,9 +1054,9 @@ test("the offline strip shows only the time for a load from today, and the date 
 
 test("retrying from the offline strip asks the server again at once", async ({ page, context }) => {
   await page.goto("/plans");
-  await savedByWorker(page, "/api/current-plan/view");
+  await savedByWorker(page, "/api/health");
   let reads = 0;
-  await context.route("**/api/current-plan/view", async (route) => { reads++; await route.abort(); });
+  await context.route("**/api/health", async (route) => { reads++; await route.abort(); });
   await page.reload();
   const strip = page.getByRole("status", { name: "Offline status" });
   await expect(strip.getByRole("button", { name: "Retry" })).toBeEnabled();

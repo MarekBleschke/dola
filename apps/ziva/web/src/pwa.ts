@@ -1,6 +1,6 @@
 import { watchForUpdates } from "./pwaUpdate";
 
-// The first current-plan read must pass through the worker too: otherwise the
+// The first health read must pass through the worker too: otherwise the
 // initial page loads before a worker controls it and never populates its cache.
 export const serviceWorkerReady: Promise<void> = import.meta.env.PROD && "serviceWorker" in navigator
   ? new Promise<void>((resolve) => {

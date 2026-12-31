@@ -14,6 +14,7 @@ const tag = "mealprep"
 func Register(api huma.API, mealTypes *app.MealTypes, recipes *app.Recipes, plans *app.Plans) {
 	doc := api.OpenAPI()
 	doc.Tags = append(doc.Tags, &huma.Tag{Name: tag, Description: "Meal prep"})
+	registerHealth(api)
 	registerMealTypes(api, mealTypes)
 	registerRecipes(api, recipes)
 	registerIngredients(api)

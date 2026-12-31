@@ -12,6 +12,9 @@ var Exceptions = []Exception{
 	{"set-current-plan", "", "is being removed with the current plan"},
 	{"get-current-plan-view", "", "is being removed with the current plan; plans view reads a plan's view by ID"},
 
+	// A device reads this to find out whether the server is reachable.
+	{"get-health", "", "is a liveness check a device makes, not something an agent does"},
+
 	// An agent knows an item by its ID. A device may not have one yet.
 	{"change-grocery-item", "addKey", "names an item that a device added offline, before it has an ID"},
 	{"move-grocery-items", "afterAddKey", "names an item that a device added offline, before it has an ID"},

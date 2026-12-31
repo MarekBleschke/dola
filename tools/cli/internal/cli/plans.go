@@ -8,14 +8,13 @@ import (
 )
 
 var (
-	listPlans      = Operation{"list-plans", "GET", "/plans"}
-	getPlan        = Operation{"get-plan", "GET", "/plans/{id}"}
-	getPlanView    = Operation{"get-plan-view", "GET", "/plans/{id}/view"}
-	createPlan     = Operation{"create-plan", "POST", "/plans"}
-	savePlan       = Operation{"save-plan", "PUT", "/plans/{id}"}
-	duplicatePlan  = Operation{"duplicate-plan", "POST", "/plans/{id}/duplicate"}
-	deletePlan     = Operation{"delete-plan", "DELETE", "/plans/{id}"}
-	setCurrentPlan = Operation{"set-current-plan", "PUT", "/current-plan"}
+	listPlans     = Operation{"list-plans", "GET", "/plans"}
+	getPlan       = Operation{"get-plan", "GET", "/plans/{id}"}
+	getPlanView   = Operation{"get-plan-view", "GET", "/plans/{id}/view"}
+	createPlan    = Operation{"create-plan", "POST", "/plans"}
+	savePlan      = Operation{"save-plan", "PUT", "/plans/{id}"}
+	duplicatePlan = Operation{"duplicate-plan", "POST", "/plans/{id}/duplicate"}
+	deletePlan    = Operation{"delete-plan", "DELETE", "/plans/{id}"}
 )
 
 // planFields are the writable fields of a plan, as JSON input names them.
@@ -42,7 +41,7 @@ A given days replaces every day of the plan. Send back the id of each day and
 meal you keep, on whichever day it is now: one without an id is new, and one left
 out is deleted. null is refused for name, days and cookOrder: [] empties a list.`
 
-var planID = Param{Name: "id", Kind: PlanID, Help: "The plan's ID from plans list, or current"}
+var planID = Param{Name: "id", Kind: Positive, Help: "The plan's ID from plans list"}
 
 const onlyOption = "only"
 
@@ -51,7 +50,7 @@ var planParts = []string{"summary", "groceries", "guide", "warnings"}
 var planCommands = []Command{
 	{
 		Name:     "plans list",
-		Summary:  "List the plans, most recently changed first, with their counts and which one is current.",
+		Summary:  "List the plans, most recently changed first, with their counts.",
 		Examples: []string{"ziva-cli plans list"},
 		Uses:     []Use{{listPlans, nil}},
 		Run: func(ctx context.Context, call *Call) (any, error) {
@@ -62,14 +61,10 @@ var planCommands = []Command{
 		Name:     "plans get",
 		Summary:  "Read a whole plan: its days, meals and cook order, with the IDs and the revision that an edit needs.",
 		Args:     []Param{planID},
-		Examples: []string{"ziva-cli plans get current", "ziva-cli plans get 3"},
-		Uses:     []Use{{getPlan, []string{"id"}}, currentPlanUse},
+		Examples: []string{"ziva-cli plans get 3"},
+		Uses:     []Use{{getPlan, []string{"id"}}},
 		Run: func(ctx context.Context, call *Call) (any, error) {
-			id, err := call.Plan(ctx, "id")
-			if err != nil {
-				return nil, err
-			}
-			return call.Send(ctx, getPlan, planPath(id), nil)
+			return call.Send(ctx, getPlan, planPath(call.Number("id")), nil)
 		},
 	},
 	{
@@ -77,8 +72,8 @@ var planCommands = []Command{
 		Summary:  "Read what a plan yields: macros, groceries, prep guide and warnings.",
 		Args:     []Param{planID},
 		Options:  []Param{{Name: onlyOption, Choices: planParts, Help: "Return only this part, beside plan, which says which plan it is"}},
-		Examples: []string{"ziva-cli plans view current --only summary", "ziva-cli plans view 3 --only warnings", "ziva-cli plans view 3"},
-		Uses:     []Use{{getPlanView, []string{"id"}}, currentPlanUse},
+		Examples: []string{"ziva-cli plans view 3 --only summary", "ziva-cli plans view 3 --only warnings", "ziva-cli plans view 3"},
+		Uses:     []Use{{getPlanView, []string{"id"}}},
 		Run:      runPlansView,
 	},
 	{
@@ -100,15 +95,13 @@ var planCommands = []Command{
 		Uses: []Use{
 			{getPlan, []string{"id"}},
 			{savePlan, append([]string{"id", "revision"}, planBody...)},
-			currentPlanUse,
 		},
 		Run: runPlansRename,
 	},
 	{
 		Name:    "plans edit",
 		Summary: "Change the given fields of a plan in one save, keep the others, and return the saved plan.",
-		Args: []Param{{Name: planID.Name, Kind: planID.Kind,
-			Help: "The plan's ID from plans list, or current. Better the ID that plans get returned with the revision: another plan may be current by now, and at the same revision"}},
+		Args:    []Param{planID},
 		Options: []Param{revisionOption},
 		Input:   "Only the fields to change.\n" + planInput,
 		Examples: []string{
@@ -119,7 +112,6 @@ var planCommands = []Command{
 		Uses: []Use{
 			{getPlan, []string{"id"}},
 			{savePlan, append([]string{"id", "revision"}, planBody...)},
-			currentPlanUse,
 		},
 		Run: runEdit(edit{
 			record: "plan", get: getPlan, save: savePlan,
@@ -129,24 +121,20 @@ var planCommands = []Command{
 	},
 	{
 		Name:    "plans duplicate",
-		Summary: "Copy a plan's days, meals and cook order into a new plan that isn't current, and return the copy.",
+		Summary: "Copy a plan's days, meals and cook order into a new plan, and return the copy.",
 		Args:    []Param{planID},
 		Options: []Param{{Name: "name", Help: `The copy's name. Default: the plan's name with " (copy)"`}, requestKeyOption},
 		Examples: []string{
-			`ziva-cli plans duplicate current --name "Next week"`,
-			"ziva-cli plans duplicate 3",
+			`ziva-cli plans duplicate 3 --name "Next week"`,
+			"ziva-cli plans duplicate 5",
 		},
-		Uses: []Use{{duplicatePlan, []string{"id", "name", requestKeyField}}, currentPlanUse},
+		Uses: []Use{{duplicatePlan, []string{"id", "name", requestKeyField}}},
 		Run: func(ctx context.Context, call *Call) (any, error) {
-			id, err := call.Plan(ctx, "id")
-			if err != nil {
-				return nil, err
-			}
 			var body any
 			if call.Has("name") {
 				body = map[string]string{"name": call.Text("name")}
 			}
-			return call.Send(ctx, duplicatePlan, planPath(id), body)
+			return call.Send(ctx, duplicatePlan, planPath(call.Number("id")), body)
 		},
 	},
 	{
@@ -158,41 +146,11 @@ var planCommands = []Command{
 			"ziva-cli plans delete 3 --dry-run",
 			"ziva-cli plans delete 3 --yes",
 		},
-		Uses: []Use{{getPlan, []string{"id"}}, {deletePlan, []string{"id"}}, currentPlanUse},
-		// readPlanDeletion has put the plan's ID in place of current, so the plan
-		// that goes is the one it read.
+		Uses: []Use{{getPlan, []string{"id"}}, {deletePlan, []string{"id"}}},
 		Run: runDelete(readPlanDeletion, func(ctx context.Context, call *Call) error {
 			_, err := call.Send(ctx, deletePlan, map[string]string{"id": call.Text("id")}, nil)
 			return err
 		}),
-	},
-	{
-		Name:     "plans set-current",
-		Summary:  "Make a plan the current one, in place of any other.",
-		Args:     []Param{planID},
-		Examples: []string{"ziva-cli plans set-current 3"},
-		Uses:     []Use{{setCurrentPlan, []string{"planId"}}, currentPlanUse},
-		Run: func(ctx context.Context, call *Call) (any, error) {
-			id, err := call.Plan(ctx, "id")
-			if err != nil {
-				return nil, err
-			}
-			current, err := call.Send(ctx, setCurrentPlan, nil, map[string]any{"planId": id})
-			// The plan's ID is all it sends, so that is what Ziva refuses.
-			if isStatus(err, http.StatusUnprocessableEntity) {
-				return nil, notFound("plan", id)
-			}
-			return current, err
-		},
-	},
-	{
-		Name:     "plans clear-current",
-		Summary:  "Leave no plan current. The plans stay as they are.",
-		Examples: []string{"ziva-cli plans clear-current"},
-		Uses:     []Use{{setCurrentPlan, []string{"planId"}}},
-		Run: func(ctx context.Context, call *Call) (any, error) {
-			return call.Send(ctx, setCurrentPlan, nil, map[string]any{"planId": nil})
-		},
 	},
 }
 
@@ -203,10 +161,7 @@ func planForSave(plan json.RawMessage) (map[string]json.RawMessage, error) {
 }
 
 func runPlansView(ctx context.Context, call *Call) (any, error) {
-	id, err := call.Plan(ctx, "id")
-	if err != nil {
-		return nil, err
-	}
+	id := call.Number("id")
 	data, err := call.Send(ctx, getPlanView, planPath(id), nil)
 	if err != nil || !call.Has(onlyOption) {
 		return data, err
@@ -222,10 +177,7 @@ func runPlansView(ctx context.Context, call *Call) (any, error) {
 // runPlansRename saves the plan as read with its new name. Ziva refuses the save
 // when the plan changed after the read, so a rename needs no revision.
 func runPlansRename(ctx context.Context, call *Call) (any, error) {
-	id, err := call.Plan(ctx, "id")
-	if err != nil {
-		return nil, err
-	}
+	id := call.Number("id")
 	data, err := call.Send(ctx, getPlan, planPath(id), nil)
 	if err != nil {
 		return nil, err
@@ -250,18 +202,14 @@ func runPlansRename(ctx context.Context, call *Call) (any, error) {
 
 // readPlanDeletion reads what deleting the plan takes with it.
 func readPlanDeletion(ctx context.Context, call *Call) (Deletion, error) {
-	id, err := call.Plan(ctx, "id")
-	if err != nil {
-		return Deletion{}, err
-	}
+	id := call.Number("id")
 	data, err := call.Send(ctx, getPlan, planPath(id), nil)
 	if err != nil {
 		return Deletion{}, err
 	}
 	var plan struct {
-		Name    string
-		Current bool
-		Days    []struct{ Meals []struct{} }
+		Name string
+		Days []struct{ Meals []struct{} }
 	}
 	if err := json.Unmarshal(data, &plan); err != nil {
 		return Deletion{}, fmt.Errorf("reading the plan to delete: %w", err)
@@ -272,6 +220,6 @@ func readPlanDeletion(ctx context.Context, call *Call) (Deletion, error) {
 	}
 	return Deletion{
 		Record:  map[string]any{"type": "plan", "id": id, "name": plan.Name},
-		Effects: map[string]any{"days": len(plan.Days), "meals": meals, "leavesNoCurrentPlan": plan.Current},
+		Effects: map[string]any{"days": len(plan.Days), "meals": meals},
 	}, nil
 }

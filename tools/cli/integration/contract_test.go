@@ -124,8 +124,8 @@ func TestWrongUsageIsAJSONErrorAndNeverReachesTheServer(t *testing.T) {
 		{args: []string{"intake", "add-new-food", "2026-12-05", "--meal-type", "1", "--amount", "50", "--unit", "g"}, message: "standard input"},
 		{args: []string{"intake", "add-recipe", "yesterday", "--meal-type", "1", "--recipe", "2", "--servings", "1"}, message: "YYYY-MM-DD"},
 		{args: []string{"intake", "add-calories", "2026-12-05", "--meal-type", "1", "--name", "Bun"}, message: "--calories"},
-		{args: []string{"intake", "copy-plan", "2026-12-05", "--plan", "week"}, message: "or current"},
-		{args: []string{"intake", "copy-plan-day", "2026-12-05", "--plan", "current"}, message: "--day"},
+		{args: []string{"intake", "copy-plan", "2026-12-05", "--plan", "current"}, message: "whole number"},
+		{args: []string{"intake", "copy-plan-day", "2026-12-05", "--plan", "1"}, message: "--day"},
 		{args: []string{"intake", "edit-calories", "2026-12-05", "--entry", "1"}, message: "nothing to change"},
 		{args: []string{"intake", "clear-day"}, message: "<date>"},
 		{args: []string{"goals", "set", "--from", "01.12.2026"}, input: `{}`, message: "--from"},
@@ -140,9 +140,9 @@ func TestWrongUsageIsAJSONErrorAndNeverReachesTheServer(t *testing.T) {
 		{args: []string{"meal-types", "reorder", "--ids", "1,,2"}, message: "--ids"},
 		{args: []string{"meal-types", "reorder", "--ids", "1,lunch"}, message: "lunch"},
 		{args: []string{"meal-types", "delete", "1", "--reassign-to", "1", "--yes"}, message: "--reassign-to"},
-		{args: []string{"groceries", "create", "--plan", "week"}, message: "--plan"},
+		{args: []string{"groceries", "create", "--plan", "current"}, message: "--plan must be a whole number"},
 		{args: []string{"groceries", "add-plan", "1"}, message: "--plan"},
-		{args: []string{"groceries", "add-plan", "1", "--plan", "Current"}, message: "or current"},
+		{args: []string{"groceries", "add-plan", "1", "--plan", "current"}, message: "whole number"},
 		{args: []string{"groceries", "add-recipe", "1", "--recipe", "2"}, message: "--servings"},
 		{args: []string{"groceries", "add-recipe", "1", "--recipe", "dal", "--servings", "2"}, message: "dal"},
 		{args: []string{"groceries", "rename", "1"}, message: "--name"},
@@ -160,13 +160,14 @@ func TestWrongUsageIsAJSONErrorAndNeverReachesTheServer(t *testing.T) {
 		{args: []string{"groceries", "move-items", "1", "--items", "2"}, message: "--after"},
 		{args: []string{"groceries", "move-items", "1", "--items", "2", "--top", "--bottom"}, message: "--bottom"},
 		{args: []string{"groceries", "undo-removal", "1"}, message: "--token"},
-		{args: []string{"plans", "get", "week"}, message: "or current"},
+		{args: []string{"plans", "get", "current"}, message: "<id> must be a whole number"},
 		{args: []string{"plans", "view", "1", "--only", "macros"}, message: "macros"},
 		{args: []string{"plans", "create"}, message: "--name"},
 		{args: []string{"plans", "rename", "1"}, message: "--name"},
 		{args: []string{"plans", "edit", "1"}, input: `{"name":"Week"}`, message: "--revision"},
-		{args: []string{"plans", "edit", "current", "--revision", "1"}, input: `{"current":true}`, message: `"current"`},
-		{args: []string{"plans", "clear-current", "1"}, message: `"1"`},
+		{args: []string{"plans", "edit", "1", "--revision", "1"}, input: `{"current":true}`, message: `"current"`},
+		{args: []string{"plans", "set-current", "1"}, message: `no command "set-current"`},
+		{args: []string{"plans", "clear-current"}, message: `no command "clear-current"`},
 		{args: []string{"plans", "add-day", "1"}, message: "standard input"},
 		{args: []string{"plans", "add-day", "1"}, input: `{"meals":[]}`, message: "label"},
 		{args: []string{"plans", "add-day", "1"}, input: `{"label":"Tue","id":2}`, message: `"id"`},
@@ -179,7 +180,7 @@ func TestWrongUsageIsAJSONErrorAndNeverReachesTheServer(t *testing.T) {
 		{args: []string{"plans", "add-meal", "1", "--day", "2", "--meal-type", "1", "--servings", "1", "--recipe", "3", "--placeholder", "Out"}, message: "--placeholder"},
 		{args: []string{"plans", "edit-meal", "1", "--meal", "2"}, message: "nothing to change"},
 		{args: []string{"plans", "edit-meal", "1", "--meal", "2", "--recipe", "3", "--placeholder", "Out"}, message: "contradict"},
-		{args: []string{"plans", "remove-meal", "current"}, message: "--meal"},
+		{args: []string{"plans", "remove-meal", "1"}, message: "--meal"},
 		{args: []string{"--base-url", "ziva", "recipes", "list"}, message: "ziva"},
 		{args: []string{"--base-url", baseURL + "/api/", "recipes", "list"}, message: "/api"},
 		{args: []string{"--version", "--query", "soup"}, message: "command"},
@@ -357,16 +358,12 @@ func TestEditRefusesNullForAFieldThatItDoesNotClear(t *testing.T) {
 		{"plans", "cookOrder", "[]"},
 	} {
 		t.Run(test.noun+" "+test.field, func(t *testing.T) {
-			id := "1"
-			if test.noun == "plans" {
-				id = "current" // which would need a request to look up
-			}
 			// Beside a change that is fine: nothing of it is saved either.
 			input := fmt.Sprintf(`{%q:null}`, test.field)
 			if test.field != "name" {
 				input = fmt.Sprintf(`{"name":"Soup",%q:null}`, test.field)
 			}
-			problem := testsupport.RunJSON(t, baseURL, input, test.noun, "edit", id, "--revision", "1").Fails(t, 2, "wrong_usage")
+			problem := testsupport.RunJSON(t, baseURL, input, test.noun, "edit", "1", "--revision", "1").Fails(t, 2, "wrong_usage")
 			if !strings.Contains(problem.Message, "null") || !strings.Contains(problem.Message, test.field) {
 				t.Errorf("message %q does not name null and %q", problem.Message, test.field)
 			}

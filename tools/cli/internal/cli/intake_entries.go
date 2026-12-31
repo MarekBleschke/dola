@@ -210,18 +210,13 @@ var intakeEntryCommands = []Command{
 		Name:    "intake copy-plan",
 		Summary: "Copy a whole plan, its first day onto this date and each next day onto the next date, and return the first date's day.",
 		Args:    []Param{dateArg},
-		Options: []Param{{Name: "plan", Kind: PlanID, Required: true, Help: "The plan's ID from plans list, or current"}, requestKeyOption},
+		Options: []Param{{Name: "plan", Kind: Positive, Required: true, Help: "The plan's ID from plans list"}, requestKeyOption},
 		Examples: []string{
 			"ziva-cli intake copy-plan 2026-03-09 --plan 3",
-			"ziva-cli intake copy-plan 2026-03-09 --plan current",
 		},
-		Uses: []Use{currentPlanUse, {copyPlan, []string{"date", requestKeyField, "planId"}}},
+		Uses: []Use{{copyPlan, []string{"date", requestKeyField, "planId"}}},
 		Run: func(ctx context.Context, call *Call) (any, error) {
-			planID, err := call.Plan(ctx, "plan")
-			if err != nil {
-				return nil, err
-			}
-			return changeDay(ctx, call, copyPlan, map[string]any{"planId": planID})
+			return changeDay(ctx, call, copyPlan, map[string]any{"planId": call.Number("plan")})
 		},
 	},
 	{
@@ -229,18 +224,14 @@ var intakeEntryCommands = []Command{
 		Summary: "Copy the meals of one plan day onto a date, after what is there, and return the intake day.",
 		Args:    []Param{dateArg},
 		Options: []Param{
-			{Name: "plan", Kind: PlanID, Required: true, Help: "The plan's ID from plans list, or current"},
+			{Name: "plan", Kind: Positive, Required: true, Help: "The plan's ID from plans list"},
 			{Name: "day", Kind: Positive, Required: true, Help: "The ID of the plan day, from plans get"},
 			requestKeyOption,
 		},
-		Examples: []string{"ziva-cli intake copy-plan-day 2026-03-14 --plan current --day 17"},
-		Uses:     []Use{currentPlanUse, {copyPlanDay, []string{"date", requestKeyField, "planId", "dayId"}}},
+		Examples: []string{"ziva-cli intake copy-plan-day 2026-03-14 --plan 3 --day 17"},
+		Uses:     []Use{{copyPlanDay, []string{"date", requestKeyField, "planId", "dayId"}}},
 		Run: func(ctx context.Context, call *Call) (any, error) {
-			planID, err := call.Plan(ctx, "plan")
-			if err != nil {
-				return nil, err
-			}
-			return changeDay(ctx, call, copyPlanDay, map[string]any{"planId": planID, "dayId": call.Number("day")})
+			return changeDay(ctx, call, copyPlanDay, map[string]any{"planId": call.Number("plan"), "dayId": call.Number("day")})
 		},
 	},
 	{

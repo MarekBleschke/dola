@@ -5,14 +5,15 @@ import { MemoryRouter } from "react-router";
 import { expect, test } from "vitest";
 import { App } from "./App";
 
-test("shows the app's name on the device", () => {
+test.each(["/intake", "/plans", "/recipes", "/groceries", "/food-library"])("%s has no app name above the menu", (path) => {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[path]}>
         <App />
       </MemoryRouter>
     </QueryClientProvider>,
   );
 
-  expect(screen.getByRole("link", { name: "ziva" })).toBeInTheDocument();
+  expect(screen.getByRole("navigation", { name: "Sections" })).toBeInTheDocument();
+  expect(screen.queryByText("ziva")).not.toBeInTheDocument();
 });

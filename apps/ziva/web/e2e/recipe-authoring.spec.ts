@@ -446,7 +446,6 @@ test("a recipe deleted elsewhere keeps what was typed and says so", async ({ pag
 
 // Opens a plan from the home page, within the app, so what it read before is kept.
 async function openPlan(page: Page, name: string) {
-  await page.getByRole("link", { name: "ziva", exact: true }).click();
   await page.getByRole("main").getByRole("link", { name: /^Plans/ }).click();
   await page.getByRole("link", { name: new RegExp(`^${name}`) }).click();
   await page.getByRole("tab", { name: "Days", exact: true }).click();
@@ -455,7 +454,6 @@ async function openPlan(page: Page, name: string) {
 }
 
 async function openRecipe(page: Page, name: string) {
-  await page.getByRole("link", { name: "ziva", exact: true }).click();
   await page.getByRole("main").getByRole("link", { name: /^Recipes/ }).click();
   await page.getByRole("link", { name: new RegExp(`^${name}`) }).click();
 }

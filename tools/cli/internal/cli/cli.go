@@ -17,7 +17,7 @@ const defaultBaseURL = "http://127.0.0.1:8580"
 // nouns are the groups of commands, in the order help lists them.
 var nouns = []Noun{
 	{"recipes", "Find, read, create, duplicate, edit and delete recipes, and read ingredients."},
-	{"plans", "Prepare plans, read what they yield and choose the current one."},
+	{"plans", "Prepare plans, and read what they yield."},
 	{"foods", "Find, read, create, edit and delete foods, and search the Catalog."},
 	{"books", "Keep recipe books, and file recipes and variant groups in them."},
 	{"variant-groups", "Keep the groups of recipes that are versions of one dish."},
@@ -83,7 +83,7 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout io.Writer) 
 	call := &Call{command: command, client: client, stdin: stdin, values: values}
 	result, err := command.Run(ctx, call)
 	if err != nil {
-		return call.namingCurrentPlan(err)
+		return err
 	}
 	return writeJSON(stdout, result)
 }

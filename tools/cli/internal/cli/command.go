@@ -57,7 +57,6 @@ const (
 	Date              // a calendar date written as YYYY-MM-DD; Ziva says whether it exists
 	Decimal           // a finite number, with or without decimals; Ziva says whether it fits
 	PositiveList      // Positive numbers, separated by commas
-	PlanID            // Positive or `current`; read it with Call.Plan and list currentPlanUse
 )
 
 // Operation is one operation of Ziva's API, as its OpenAPI document names it.
@@ -81,8 +80,6 @@ type Call struct {
 	client  *zivaapi.Client
 	stdin   io.Reader
 	values  map[string]string
-	// currentPlanID is the plan that `current` meant, 0 when it wasn't used.
-	currentPlanID int64
 }
 
 // Has reports whether an option was given.

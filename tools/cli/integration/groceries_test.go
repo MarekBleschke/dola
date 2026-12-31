@@ -84,16 +84,6 @@ func planOf(t *testing.T, ziva *testsupport.Ziva, recipeID string) string {
 	return fmt.Sprint(plan["id"])
 }
 
-// setCurrentPlan makes a plan current, or none when planID is empty.
-func setCurrentPlan(t *testing.T, ziva *testsupport.Ziva, planID string) {
-	t.Helper()
-	var id any
-	if planID != "" {
-		id = json.Number(planID)
-	}
-	ziva.Request(t, http.MethodPut, "/current-plan", map[string]any{"planId": id})
-}
-
 func TestGroceriesCreateFromAPlan(t *testing.T) {
 	ziva := testsupport.StartZiva(t)
 	plan := planOf(t, ziva, dalRecipe(t, ziva))
@@ -105,13 +95,8 @@ func TestGroceriesCreateFromAPlan(t *testing.T) {
 	}
 	testsupport.Run(t, ziva.BaseURL, "groceries", "create", "--plan", "999").Fails(t, 1, "not_found")
 
-	testsupport.Run(t, ziva.BaseURL, "groceries", "create", "--plan", "current").Fails(t, 1, "no_current_plan")
-	setCurrentPlan(t, ziva, plan)
-	if fromCurrent := testsupport.Run(t, ziva.BaseURL, "groceries", "create", "--plan", "current").Object(t); fromCurrent["name"] != "Sample week" {
-		t.Errorf("created %v, want the current plan's name", fromCurrent)
-	}
-	if got := len(groceryLists(t, ziva)); got != 2 {
-		t.Errorf("Ziva has %d lists, want only the two that succeeded", got)
+	if got := len(groceryLists(t, ziva)); got != 1 {
+		t.Errorf("Ziva has %d lists, want only the one that succeeded", got)
 	}
 }
 
@@ -127,9 +112,7 @@ func TestGroceriesAddPlan(t *testing.T) {
 	wantItems(t, ziva, id, "bread", "200 g red lentils")
 	testsupport.Run(t, ziva.BaseURL, "groceries", "check", id, "--items", itemID(t, ziva, id, "red lentils")).Object(t)
 
-	testsupport.Run(t, ziva.BaseURL, "groceries", "add-plan", id, "--plan", "current").Fails(t, 1, "no_current_plan")
-	setCurrentPlan(t, ziva, plan)
-	testsupport.Run(t, ziva.BaseURL, "groceries", "add-plan", id, "--plan", "current").Object(t)
+	testsupport.Run(t, ziva.BaseURL, "groceries", "add-plan", id, "--plan", plan).Object(t)
 	wantItems(t, ziva, id, "bread", "400 g red lentils")
 
 	testsupport.Run(t, ziva.BaseURL, "groceries", "add-plan", id, "--plan", "999").Fails(t, 1, "not_found")
@@ -177,18 +160,6 @@ func TestAPlanOrRecipeIsAddedOnceWhenTheAnswerIsLost(t *testing.T) {
 		testsupport.Run(t, ziva.BaseURL, "groceries", "check", id, "--items", itemID(t, ziva, id, "red lentils")).Object(t)
 		testsupport.Run(t, ziva.BaseURL, append(args, "--request-key", fmt.Sprint(problem.Details["requestKey"]))...).Object(t)
 		wantItems(t, ziva, id, "[x] 200 g red lentils")
-	}
-}
-
-// Another plan may be current by the time the command is repeated.
-func TestAnUnknownOutcomeNamesThePlanThatWasCurrent(t *testing.T) {
-	ziva := testsupport.StartZiva(t)
-	plan := planOf(t, ziva, dalRecipe(t, ziva))
-	setCurrentPlan(t, ziva, plan)
-	id := groceryList(t, ziva, "")
-	problem := testsupport.Run(t, ziva.LosingAnswers(t, 2), "groceries", "add-plan", id, "--plan", "current").Fails(t, 1, "outcome_unknown")
-	if fmt.Sprint(problem.Details["planId"]) != plan || !strings.Contains(problem.Fix, plan+" in place of current") {
-		t.Errorf("problem = %+v, want the plan %s that current meant", problem, plan)
 	}
 }
 

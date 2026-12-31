@@ -7,7 +7,10 @@ var Exceptions = []Exception{
 	{"add-plan-items-to-grocery-list", "", "sends the items a device showed for a plan it added offline"},
 	{"list-recipe-groceries", "", "fills a device's offline copy of every recipe's groceries"},
 
-	{"get-current-plan-view", "", "is covered by `plans view current`, which reads which plan is current and then its view"},
+	// The current plan is being removed: a plan is always named by its ID.
+	{"get-current-plan", "", "is being removed with the current plan; plans list and plans get read plans by ID"},
+	{"set-current-plan", "", "is being removed with the current plan"},
+	{"get-current-plan-view", "", "is being removed with the current plan; plans view reads a plan's view by ID"},
 
 	// A device reads this to find out whether the server is reachable.
 	{"get-health", "", "is a liveness check a device makes, not something an agent does"},

@@ -27,7 +27,6 @@ const (
 	codeConflict         = "conflict"
 	codeNameTaken        = "name_taken"
 	codeRefused          = "refused"
-	codeNoCurrentPlan    = "no_current_plan"
 	codeKeyReused        = "key_reused"
 	codeResultDeleted    = "result_deleted"
 	// codeConfirmationRequired is a deletion without --yes.
@@ -47,7 +46,6 @@ var errorCodes = []struct{ code, meaning string }{
 	{codeConflict, "Ziva refused the change because of other data"},
 	{codeNameTaken, "another record of the kind has that name, ignoring case"},
 	{codeRefused, "Ziva refused the request"},
-	{codeNoCurrentPlan, "current was given for a plan, and no plan is current; nothing was changed"},
 	{codeKeyReused, "the request key was used for a different change; nothing was changed"},
 	{codeResultDeleted, "the request key's change was saved, and what it made was deleted since; nothing was changed"},
 	{codeConfirmationRequired, "a deletion needs --yes; nothing was changed"},

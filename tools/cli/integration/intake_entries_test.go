@@ -190,7 +190,6 @@ func TestIntakeDaysAndMealsAreCopied(t *testing.T) {
 
 func TestPlansAndPlanDaysAreCopiedIntoIntake(t *testing.T) {
 	ziva := testsupport.StartZiva(t)
-	testsupport.Run(t, ziva.BaseURL, "intake", "copy-plan", eatenOn, "--plan", "current").Fails(t, 1, "no_current_plan")
 	plan := madeID(t, ziva.Request(t, http.MethodPost, "/plans", map[string]any{"name": "Sample week"}))
 	placeholder := func(name string) []map[string]any {
 		return []map[string]any{{"mealTypeId": 1, "recipeId": nil, "placeholderName": name, "servings": 1}}
@@ -205,9 +204,7 @@ func TestPlansAndPlanDaysAreCopiedIntoIntake(t *testing.T) {
 	}), &saved); err != nil {
 		t.Fatal(err)
 	}
-	ziva.Request(t, http.MethodPut, "/current-plan", map[string]any{"planId": saved.ID})
-
-	entries := expectDay(t, ziva, testsupport.Run(t, ziva.LosingAnswers(t, 1), "intake", "copy-plan", eatenOn, "--plan", "current"), "Breakfast: Porridge 0")
+	entries := expectDay(t, ziva, testsupport.Run(t, ziva.LosingAnswers(t, 1), "intake", "copy-plan", eatenOn, "--plan", plan), "Breakfast: Porridge 0")
 	if entries[0].PlanName != "Sample week" {
 		t.Errorf("entry = %+v, want the plan's name", entries[0])
 	}

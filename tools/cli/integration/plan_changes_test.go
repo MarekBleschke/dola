@@ -41,12 +41,6 @@ func (p planShape) labels() string {
 	return strings.Join(labels, " ")
 }
 
-// markCurrent makes the plan the one that `current` names.
-func markCurrent(t *testing.T, ziva *testsupport.Ziva, id string) {
-	t.Helper()
-	ziva.Request(t, http.MethodPut, "/current-plan", json.RawMessage(`{"planId":`+id+`}`))
-}
-
 func mealTypeIDs(t *testing.T, ziva *testsupport.Ziva) []int64 {
 	t.Helper()
 	var types []struct{ ID int64 }
@@ -63,12 +57,11 @@ func mealTypeIDs(t *testing.T, ziva *testsupport.Ziva) []int64 {
 func TestPlanDaysAreAddedRenamedAndMoved(t *testing.T) {
 	ziva := testsupport.StartZiva(t)
 	id := createFilledPlan(t, ziva, "Sample week")
-	markCurrent(t, ziva, id)
 	soup := ziva.CreateRecipe(t, "Soup")
 	mealType := firstMealType(t, ziva)
 
 	day := fmt.Sprintf(`{"label":"Tue","meals":[{"mealTypeId":%d,"recipeId":%d,"servings":2}]}`, mealType, soup.ID)
-	plan := shapeOf(t, testsupport.RunJSON(t, ziva.BaseURL, day, "plans", "add-day", "current"))
+	plan := shapeOf(t, testsupport.RunJSON(t, ziva.BaseURL, day, "plans", "add-day", id))
 	if plan.labels() != "Mon Tue" || plan.AddedID != plan.Days[1].ID || *plan.Days[1].Meals[0].RecipeID != soup.ID {
 		t.Fatalf("add-day = %+v, want Tue with soup at the end and its ID", plan)
 	}
@@ -80,9 +73,9 @@ func TestPlanDaysAreAddedRenamedAndMoved(t *testing.T) {
 	}{
 		{`{"label":"First"}`, []string{"add-day", id, "--top"}, "First Mon Tue"},
 		{`{"label":"Between"}`, []string{"add-day", id, "--after", mon}, "First Mon Between Tue"},
-		{"", []string{"rename-day", "current", "--day", tue, "--label", "Sat"}, "First Mon Between Sat"},
+		{"", []string{"rename-day", id, "--day", tue, "--label", "Sat"}, "First Mon Between Sat"},
 		{"", []string{"move-day", id, "--day", tue, "--top"}, "Sat First Mon Between"},
-		{"", []string{"move-day", "current", "--day", tue, "--after", mon}, "First Mon Sat Between"},
+		{"", []string{"move-day", id, "--day", tue, "--after", mon}, "First Mon Sat Between"},
 		{"", []string{"move-day", id, "--day", mon, "--bottom"}, "First Sat Between Mon"},
 	} {
 		got := shapeOf(t, testsupport.RunJSON(t, ziva.BaseURL, step.input, append([]string{"plans"}, step.args...)...))
@@ -110,15 +103,13 @@ func TestPlanDaysAreAddedRenamedAndMoved(t *testing.T) {
 func TestPlansRemoveDayNeedsYesOnlyForADayWithMeals(t *testing.T) {
 	ziva := testsupport.StartZiva(t)
 	id := createFilledPlan(t, ziva, "Sample week")
-	markCurrent(t, ziva, id)
 	plan := shapeOf(t, testsupport.RunJSON(t, ziva.BaseURL, `{"label":"Tue"}`, "plans", "add-day", id))
 	mon, tue := fmt.Sprint(plan.Days[0].ID), fmt.Sprint(plan.Days[1].ID)
 	record := map[string]any{"type": "plan-day", "id": float64(plan.Days[0].ID), "name": "Mon", "planId": float64(1)}
 	effects := map[string]any{"meals": float64(1)}
 
-	refused := testsupport.Run(t, ziva.BaseURL, "plans", "remove-day", "current", "--day", mon).Fails(t, 1, "confirmation_required")
-	if !reflect.DeepEqual(refused.Details["record"], record) || !reflect.DeepEqual(refused.Details["effects"], effects) ||
-		!strings.Contains(refused.Fix, id+" in place of current") {
+	refused := testsupport.Run(t, ziva.BaseURL, "plans", "remove-day", id, "--day", mon).Fails(t, 1, "confirmation_required")
+	if !reflect.DeepEqual(refused.Details["record"], record) || !reflect.DeepEqual(refused.Details["effects"], effects) {
 		t.Errorf("problem = %+v", refused)
 	}
 	for _, day := range []string{mon, tue} {
@@ -134,7 +125,7 @@ func TestPlansRemoveDayNeedsYesOnlyForADayWithMeals(t *testing.T) {
 	if empty["status"] != "deleted" || !reflect.DeepEqual(empty["effects"], map[string]any{"meals": float64(0)}) {
 		t.Errorf("removing a day without meals = %v", empty)
 	}
-	removed := testsupport.Run(t, ziva.BaseURL, "plans", "remove-day", "current", "--day", mon, "--yes").Object(t)
+	removed := testsupport.Run(t, ziva.BaseURL, "plans", "remove-day", id, "--day", mon, "--yes").Object(t)
 	if removed["status"] != "deleted" || !reflect.DeepEqual(removed["record"], record) || !reflect.DeepEqual(removed["effects"], effects) {
 		t.Errorf("remove-day = %v", removed)
 	}
@@ -147,14 +138,13 @@ func TestPlansRemoveDayNeedsYesOnlyForADayWithMeals(t *testing.T) {
 func TestPlanMealsAreAddedEditedAndRemoved(t *testing.T) {
 	ziva := testsupport.StartZiva(t)
 	id := createFilledPlan(t, ziva, "Sample week")
-	markCurrent(t, ziva, id)
 	soup, stew := ziva.CreateRecipe(t, "Soup"), ziva.CreateRecipe(t, "Stew")
 	types := mealTypeIDs(t, ziva)
 	first, second := fmt.Sprint(types[0]), fmt.Sprint(types[1])
 	plan := shapeOf(t, testsupport.RunJSON(t, ziva.BaseURL, `{"label":"Tue"}`, "plans", "add-day", id))
 	mon, tue, leftovers := fmt.Sprint(plan.Days[0].ID), fmt.Sprint(plan.Days[1].ID), plan.Days[0].Meals[0]
 
-	plan = shapeOf(t, testsupport.Run(t, ziva.BaseURL, "plans", "add-meal", "current", "--day", mon, "--meal-type", second,
+	plan = shapeOf(t, testsupport.Run(t, ziva.BaseURL, "plans", "add-meal", id, "--day", mon, "--meal-type", second,
 		"--recipe", fmt.Sprint(soup.ID), "--servings", "1.5"))
 	added := plan.Days[0].Meals[1]
 	if added.ID != plan.AddedID || *added.RecipeID != soup.ID || added.Servings != 1.5 || plan.Days[0].Meals[0] != leftovers {
@@ -171,7 +161,7 @@ func TestPlanMealsAreAddedEditedAndRemoved(t *testing.T) {
 	if got := plan.Days[0].Meals[1]; got.ID != added.ID || *got.RecipeID != stew.ID || got.Servings != 1.5 || got.MealTypeID != added.MealTypeID {
 		t.Errorf("edit-meal = %+v, want only another recipe", got)
 	}
-	plan = shapeOf(t, testsupport.Run(t, ziva.BaseURL, "plans", "edit-meal", "current", "--meal", mealID, "--placeholder", "Buffet", "--servings", "1"))
+	plan = shapeOf(t, testsupport.Run(t, ziva.BaseURL, "plans", "edit-meal", id, "--meal", mealID, "--placeholder", "Buffet", "--servings", "1"))
 	if got := plan.Days[0].Meals[1]; got.PlaceholderName != "Buffet" || got.RecipeID != nil || got.Servings != 1 {
 		t.Errorf("edit-meal = %+v, want a placeholder", got)
 	}
@@ -189,7 +179,7 @@ func TestPlanMealsAreAddedEditedAndRemoved(t *testing.T) {
 		t.Errorf("problem = %+v, want one at recipeId", invalid)
 	}
 
-	plan = shapeOf(t, testsupport.Run(t, ziva.BaseURL, "plans", "remove-meal", "current", "--meal", mealID))
+	plan = shapeOf(t, testsupport.Run(t, ziva.BaseURL, "plans", "remove-meal", id, "--meal", mealID))
 	if len(plan.Days[1].Meals) != 1 || plan.Days[1].Meals[0].PlaceholderName != "Out" || len(plan.Days[0].Meals) != 1 {
 		t.Errorf("remove-meal = %+v, want the other meals left", plan)
 	}
@@ -199,17 +189,13 @@ func TestPlanMealsAreAddedEditedAndRemoved(t *testing.T) {
 func TestAPlanDayOrMealWhoseAnswerIsLostIsAddedOnce(t *testing.T) {
 	ziva := testsupport.StartZiva(t)
 	id := createFilledPlan(t, ziva, "Sample week")
-	markCurrent(t, ziva, id)
 	plan := shapeOf(t, testsupport.RunJSON(t, ziva.LosingAnswers(t, 1), `{"label":"Tue"}`, "plans", "add-day", id))
 	if plan.labels() != "Mon Tue" || plan.AddedID != plan.Days[1].ID {
 		t.Fatalf("add-day = %+v, want Tue once", plan)
 	}
 
 	args := []string{"--day", fmt.Sprint(plan.Days[1].ID), "--meal-type", fmt.Sprint(firstMealType(t, ziva)), "--placeholder", "Out", "--servings", "1"}
-	unknown := testsupport.Run(t, ziva.LosingAnswers(t, 2), append([]string{"plans", "add-meal", "current"}, args...)...).Fails(t, 1, "outcome_unknown")
-	if fmt.Sprint(unknown.Details["planId"]) != id {
-		t.Errorf("problem = %+v, want plan %s named", unknown, id)
-	}
+	unknown := testsupport.Run(t, ziva.LosingAnswers(t, 2), append([]string{"plans", "add-meal", id}, args...)...).Fails(t, 1, "outcome_unknown")
 	repeat := append(append([]string{"plans", "add-meal", id}, args...), "--request-key", fmt.Sprint(unknown.Details["requestKey"]))
 	plan = shapeOf(t, testsupport.Run(t, ziva.BaseURL, repeat...))
 	if meals := plan.Days[1].Meals; len(meals) != 1 || meals[0].ID != plan.AddedID {

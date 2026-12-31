@@ -1,10 +1,12 @@
 # Plans
 
-A plan is a sequence of days, each with meals in meal-type order. A meal is a recipe in a number of servings, or a placeholder with a name. `current` names the plan the owner cooks from, wherever a command takes a plan's ID.
+A plan is a sequence of days, each with meals in meal-type order. A meal is a recipe in a number of servings, or a placeholder with a name.
 
 ## Read a plan
 
-- `plans list` gives the plans with their counts, and marks the current one.
+Name a plan by its ID, which you find with `plans list`. When more than one plan could be the one the user means, ask which, giving names and IDs. No plan is a default: don't pick one by its place in the list or by when it was changed.
+
+- `plans list` gives the plans with their counts and IDs.
 - `plans view` answers most questions. Ask only for the part you need with `--only`: `summary` (macros per day, per meal and on average), `groceries`, `guide` (the prep guide) or `warnings`. `plan` in the result says which plan it is.
 - `plans get` reads the document itself: days, meals and cook order with their IDs, and the `revision`. Read it when you are going to change the plan.
 
@@ -15,7 +17,6 @@ A plan is a sequence of days, each with meals in meal-type order. A meal is a re
 3. **Fill it in one save** with `plans edit`: all days, meals and the cook order at once. The save works as a whole or not at all. Recipes left out of the cook order come after it, A-Z; in the prep guide they have `placed: false`.
 4. **Verify**: read it with `plans get` and compare it with what you sent. Ziva puts each day's meals in meal-type order and keeps only planned recipes in the cook order.
 5. **Check the macros and warnings.** Compare `plans view --only summary` with the goals, day by day. A meal with `macros: null` or `placeholder: true` adds nothing, so its day's total and `averagePerDay` are too low: say so. Then read `plans view --only warnings`. A warning's `location` counts days and meals from 0, in the order of `plans get`. `leftovers` means that a recipe's servings in the plan aren't a multiple of what it makes. The groceries and prep guide still count exactly the planned servings, so it needs no fix: mention it. Tell the owner what is off or warned about, and ask before you change the plan to fix it.
-6. **Make it current** with `plans set-current` only when the owner asks. `plans clear-current` leaves none current.
 
 ## Change a plan
 
@@ -43,7 +44,7 @@ A small change raises the plan's revision, so read the plan again before a `plan
 
 ### Several days, or the cook order
 
-`plans edit` changes only the fields you name, among `name`, `days` and `cookOrder`, and needs the `revision` you read. `plans rename` changes the name alone, without a revision. Give an edit the plan's ID rather than `current`: the revision belongs to the plan you read, and another may be current by now.
+`plans edit` changes only the fields you name, among `name`, `days` and `cookOrder`, and needs the `revision` you read. `plans rename` changes the name alone, without a revision.
 
 A given `days` replaces **all** days of the plan, so start from the `days` that `plans get` returned and change what was asked:
 
@@ -56,4 +57,4 @@ A day or meal without its `id` is a new one, so sending a plan back without IDs 
 
 ## Delete a plan
 
-Run `plans delete` with `--dry-run`. `effects` counts the days and meals that go, and `leavesNoCurrentPlan` says whether it is the current plan. Ask the owner, then run it with `--yes` and the plan's ID. Recipes and grocery lists stay.
+Run `plans delete` with `--dry-run`. `effects` counts the days and meals that go. Ask the owner, then run it with `--yes` and the plan's ID. Recipes and grocery lists stay.

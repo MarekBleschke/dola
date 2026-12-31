@@ -50,7 +50,7 @@ var planChangeCommands = []Command{
 
 To copy a day, send its label and its meals from plans get without their ids.`,
 		Examples: []string{
-			`printf '%s' '{"label":"Sun"}' | ziva-cli plans add-day current`,
+			`printf '%s' '{"label":"Sun"}' | ziva-cli plans add-day 3`,
 			`printf '%s' '{"label":"Tue","meals":[{"mealTypeId":1,"recipeId":12,"servings":2}]}' | ziva-cli plans add-day 3 --after 11`,
 		},
 		Uses: []Use{
@@ -58,7 +58,6 @@ To copy a day, send its label and its meals from plans get without their ids.`,
 				"id", "label", "meals.mealTypeId", "meals.recipeId", "meals.placeholderName", "meals.servings",
 				"place", "after", requestKeyField,
 			}},
-			currentPlanUse,
 		},
 		Run: runPlansAddDay,
 	},
@@ -68,7 +67,7 @@ To copy a day, send its label and its meals from plans get without their ids.`,
 		Args:     []Param{planID},
 		Options:  []Param{oneDay, {Name: "label", Required: true, Help: "The new label"}},
 		Examples: []string{"ziva-cli plans rename-day 3 --day 11 --label Saturday"},
-		Uses:     []Use{{renamePlanDay, []string{"id", "dayId", "label"}}, currentPlanUse},
+		Uses:     []Use{{renamePlanDay, []string{"id", "dayId", "label"}}},
 		Run: func(ctx context.Context, call *Call) (any, error) {
 			return changePlan(ctx, call, renamePlanDay, map[string]any{"label": call.Text("label")})
 		},
@@ -80,9 +79,9 @@ To copy a day, send its label and its meals from plans get without their ids.`,
 		Options: append([]Param{oneDay}, dayPlaces("After all days")...),
 		Examples: []string{
 			"ziva-cli plans move-day 3 --day 11 --after 14",
-			"ziva-cli plans move-day current --day 11 --top",
+			"ziva-cli plans move-day 3 --day 11 --top",
 		},
-		Uses: []Use{{movePlanDay, []string{"id", "dayId", "place", "after"}}, currentPlanUse},
+		Uses: []Use{{movePlanDay, []string{"id", "dayId", "place", "after"}}},
 		Run: func(ctx context.Context, call *Call) (any, error) {
 			body := map[string]any{}
 			if err := requirePlace(call, body); err != nil {
@@ -100,7 +99,7 @@ To copy a day, send its label and its meals from plans get without their ids.`,
 			"ziva-cli plans remove-day 3 --day 11 --dry-run",
 			"ziva-cli plans remove-day 3 --day 11 --yes",
 		},
-		Uses: []Use{{getPlan, []string{"id"}}, {removePlanDay, []string{"id", "dayId"}}, currentPlanUse},
+		Uses: []Use{{getPlan, []string{"id"}}, {removePlanDay, []string{"id", "dayId"}}},
 		Run: runDelete(readPlanDayRemoval, func(ctx context.Context, call *Call) error {
 			_, err := changePlan(ctx, call, removePlanDay, nil)
 			return err
@@ -120,11 +119,10 @@ To copy a day, send its label and its meals from plans get without their ids.`,
 		},
 		Examples: []string{
 			"ziva-cli plans add-meal 3 --day 11 --meal-type 2 --recipe 42 --servings 1.5",
-			`ziva-cli plans add-meal current --day 11 --meal-type 3 --placeholder "Eating out" --servings 1`,
+			`ziva-cli plans add-meal 3 --day 11 --meal-type 3 --placeholder "Eating out" --servings 1`,
 		},
 		Uses: []Use{
 			{addPlanMeal, []string{"id", "dayId", "mealTypeId", "recipeId", "placeholderName", "servings", requestKeyField}},
-			currentPlanUse,
 		},
 		Run: func(ctx context.Context, call *Call) (any, error) {
 			if call.Has("recipe") == call.Has("placeholder") {
@@ -151,11 +149,10 @@ To copy a day, send its label and its meals from plans get without their ids.`,
 		},
 		Examples: []string{
 			"ziva-cli plans edit-meal 3 --meal 21 --recipe 42",
-			"ziva-cli plans edit-meal current --meal 21 --day 12 --meal-type 3",
+			"ziva-cli plans edit-meal 3 --meal 21 --day 12 --meal-type 3",
 		},
 		Uses: []Use{
 			{changePlanMeal, []string{"id", "mealId", "dayId", "mealTypeId", "recipeId", "placeholderName", "servings"}},
-			currentPlanUse,
 		},
 		Run: func(ctx context.Context, call *Call) (any, error) {
 			body := mealFields(call)
@@ -177,7 +174,7 @@ To copy a day, send its label and its meals from plans get without their ids.`,
 		Args:     []Param{planID},
 		Options:  []Param{oneMeal},
 		Examples: []string{"ziva-cli plans remove-meal 3 --meal 21"},
-		Uses:     []Use{{removePlanMeal, []string{"id", "mealId"}}, currentPlanUse},
+		Uses:     []Use{{removePlanMeal, []string{"id", "mealId"}}},
 		Run: func(ctx context.Context, call *Call) (any, error) {
 			return changePlan(ctx, call, removePlanMeal, nil)
 		},
@@ -187,10 +184,7 @@ To copy a day, send its label and its meals from plans get without their ids.`,
 // changePlan sends one of the operations above for the plan the command names,
 // and for its --day or --meal when the path has one.
 func changePlan(ctx context.Context, call *Call, operation Operation, body any) (any, error) {
-	id, err := call.Plan(ctx, "id")
-	if err != nil {
-		return nil, err
-	}
+	id := call.Number("id")
 	params := planPath(id)
 	for name, option := range map[string]string{"dayId": oneDay.Name, "mealId": oneMeal.Name} {
 		if strings.Contains(operation.Path, "{"+name+"}") {
@@ -285,10 +279,7 @@ func mealFields(call *Call) map[string]any {
 
 // readPlanDayRemoval reads what goes with the day.
 func readPlanDayRemoval(ctx context.Context, call *Call) (Deletion, error) {
-	id, err := call.Plan(ctx, "id")
-	if err != nil {
-		return Deletion{}, err
-	}
+	id := call.Number("id")
 	data, err := call.Send(ctx, getPlan, planPath(id), nil)
 	if err != nil {
 		return Deletion{}, err

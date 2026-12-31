@@ -19,7 +19,7 @@ export default defineConfig({
     manifest: {
       name: "ziva",
       short_name: "ziva",
-      description: "Your current meal prep plan, guide and grocery list.",
+      description: "Your meal prep plans, prep guides and grocery lists.",
       start_url: "/",
       scope: "/",
       display: "standalone",

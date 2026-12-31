@@ -9,7 +9,7 @@ const eggs = { id: 21, mealTypeId: 1, recipeId: null, placeholderName: "Eggs", s
 const pie = { id: 22, mealTypeId: 3, recipeId: 7, servings: 2 };
 
 const plan: Plan = {
-  id: 1, revision: 4, name: "Week", current: false, cookOrder: [],
+  id: 1, revision: 4, name: "Week", cookOrder: [],
   days: [{ id: 11, label: "Monday", meals: [eggs, pie] }, { id: 12, label: "Tuesday", meals: [] }, { id: 13, label: "Friday", meals: [] }],
 };
 

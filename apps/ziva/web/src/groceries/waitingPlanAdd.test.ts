@@ -76,7 +76,7 @@ test("a new plan item checked on the device is in the cart, and the check travel
   expect(rows(shownGroceryList(list([]), checkPlanItem(checked, -1, false, "2026-11-14T09:11:00Z")))[0]).toBe("rice 300g to buy (not saved)");
 });
 
-const view = (groceries: PlanView["groceries"]["items"]): PlanView => ({ plan: { id: 3, name: "Week 1", current: false, updatedAt: "2026-11-01T00:00:00Z" }, groceries: { items: groceries } } as PlanView);
+const view = (groceries: PlanView["groceries"]["items"]): PlanView => ({ plan: { id: 3, name: "Week 1", updatedAt: "2026-11-01T00:00:00Z" }, groceries: { items: groceries } } as PlanView);
 
 test("a plan's items come from its saved view, with copied recipe and plan names", () => {
   let next = 0;

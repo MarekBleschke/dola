@@ -41,7 +41,6 @@ type guideRecipe struct {
 type viewedPlan struct {
 	ID        int64     `json:"id"`
 	Name      string    `json:"name"`
-	Current   bool      `json:"current"`
 	UpdatedAt time.Time `json:"updatedAt"`
 }
 
@@ -88,35 +87,7 @@ type planViewOutput struct {
 	Body planView
 }
 
-type currentPlanView struct {
-	View *planView `json:"view"`
-}
-
-// TransformSchema expresses the nullable object using JSON Schema's anyOf.
-// huma's nullable tag supports scalars only.
-func (currentPlanView) TransformSchema(_ huma.Registry, schema *huma.Schema) *huma.Schema {
-	schema.Properties["view"] = &huma.Schema{AnyOf: []*huma.Schema{schema.Properties["view"], {Type: "null"}}}
-	return schema
-}
-
-type currentPlanViewOutput struct{ Body currentPlanView }
-
 func registerPlanView(api huma.API, plans *app.Plans) {
-	huma.Register(api, huma.Operation{
-		OperationID: "get-current-plan-view", Method: http.MethodGet,
-		Path: "/current-plan/view", Summary: "Read what the current plan yields", Tags: []string{tag},
-	}, func(ctx context.Context, _ *struct{}) (*currentPlanViewOutput, error) {
-		view, err := plans.CurrentView(ctx)
-		if err != nil {
-			return nil, err
-		}
-		body := currentPlanView{}
-		if view != nil {
-			mapped := viewOf(view)
-			body.View = &mapped
-		}
-		return &currentPlanViewOutput{Body: body}, nil
-	})
 	huma.Register(api, huma.Operation{
 		OperationID: "get-plan-view",
 		Method:      http.MethodGet,
@@ -138,7 +109,6 @@ func viewOf(view *app.PlanView) planView {
 		Plan: viewedPlan{
 			ID:        view.Plan.ID,
 			Name:      view.Plan.Name,
-			Current:   view.Plan.Current,
 			UpdatedAt: view.Plan.UpdatedAt,
 		},
 		Groceries: groceriesOf(view.Groceries),

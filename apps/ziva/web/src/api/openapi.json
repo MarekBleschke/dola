@@ -243,41 +243,6 @@
         ],
         "type": "object"
       },
-      "CurrentPlan": {
-        "additionalProperties": false,
-        "properties": {
-          "planId": {
-            "format": "int64",
-            "type": [
-              "integer",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "planId"
-        ],
-        "type": "object"
-      },
-      "CurrentPlanView": {
-        "additionalProperties": false,
-        "properties": {
-          "view": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PlanView"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "view"
-        ],
-        "type": "object"
-      },
       "DailyGoalDraft": {
         "additionalProperties": false,
         "properties": {
@@ -2503,10 +2468,6 @@
             },
             "type": "array"
           },
-          "current": {
-            "readOnly": true,
-            "type": "boolean"
-          },
           "days": {
             "items": {
               "$ref": "#/components/schemas/PlanDay"
@@ -2530,7 +2491,6 @@
           "id",
           "revision",
           "name",
-          "current",
           "days",
           "cookOrder"
         ],
@@ -2602,9 +2562,6 @@
       "PlanRow": {
         "additionalProperties": false,
         "properties": {
-          "current": {
-            "type": "boolean"
-          },
           "dayCount": {
             "format": "int64",
             "type": "integer"
@@ -2632,7 +2589,6 @@
         "required": [
           "id",
           "name",
-          "current",
           "dayCount",
           "recipeCount",
           "warningCount",
@@ -3414,9 +3370,6 @@
       "ViewedPlan": {
         "additionalProperties": false,
         "properties": {
-          "current": {
-            "type": "boolean"
-          },
           "id": {
             "format": "int64",
             "type": "integer"
@@ -3432,7 +3385,6 @@
         "required": [
           "id",
           "name",
-          "current",
           "updatedAt"
         ],
         "type": "object"
@@ -3467,117 +3419,6 @@
   },
   "openapi": "3.1.0",
   "paths": {
-    "/current-plan": {
-      "get": {
-        "operationId": "get-current-plan",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CurrentPlan"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorModel"
-                }
-              }
-            },
-            "description": "Error"
-          }
-        },
-        "summary": "Read which plan is current",
-        "tags": [
-          "mealprep"
-        ]
-      },
-      "put": {
-        "operationId": "set-current-plan",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CurrentPlan"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CurrentPlan"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorModel"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorModel"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "summary": "Set which plan is current, or that none is",
-        "tags": [
-          "mealprep"
-        ]
-      }
-    },
-    "/current-plan/view": {
-      "get": {
-        "operationId": "get-current-plan-view",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CurrentPlanView"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorModel"
-                }
-              }
-            },
-            "description": "Error"
-          }
-        },
-        "summary": "Read what the current plan yields",
-        "tags": [
-          "mealprep"
-        ]
-      }
-    },
     "/daily-goals": {
       "get": {
         "operationId": "list-daily-goals",
@@ -8154,7 +7995,7 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Copy a plan into a new plan that isn't current",
+        "summary": "Copy a plan into a new plan",
         "tags": [
           "mealprep"
         ]

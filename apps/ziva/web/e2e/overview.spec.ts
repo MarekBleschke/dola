@@ -2,22 +2,21 @@ import { expect } from "@playwright/test";
 import { test } from "./own-server";
 import { createPlan, createRecipe, firstMealTypeId, savePlan } from "./plans";
 
-test("Plans pins the current plan and opens every plan's page with days and daily nutrition", async ({ page, request }) => {
+test("Plans lists the most recently edited plan first and opens every plan's page with days and daily nutrition", async ({ page, request }) => {
   const recipe = await createRecipe(request, "Soup", 2);
   const type = await firstMealTypeId(request);
-  const current = await createPlan(request, "Current cooking");
-  await savePlan(request, { ...current, days: [{ label: "Monday", meals: [{ mealTypeId: type, recipeId: recipe, servings: 2 }] }] });
-  await request.put("/api/current-plan", { data: { planId: current.id } });
   const older = await createPlan(request, "Older plan");
   const newer = await createPlan(request, "Newer plan");
+  // Saved last, so the most recently edited plan heads the list.
+  const cooking = await createPlan(request, "Cooking plan");
+  await savePlan(request, { ...cooking, days: [{ label: "Monday", meals: [{ mealTypeId: type, recipeId: recipe, servings: 2 }] }] });
   await page.goto("/plans");
   await expect(page).toHaveURL(/\/plans$/);
   const rows = page.getByRole("list", { name: "Plans", exact: true }).getByRole("listitem");
-  await expect(rows.getByRole("link")).toHaveText([/^Current cooking/, /^Newer plan/, /^Older plan/]);
-  await expect(rows.first()).toContainText("Current plan");
-  const currentLink = rows.first().getByRole("link");
-  await expect(currentLink).toContainText("1 day");
-  await expect(currentLink).not.toContainText("Daily average");
+  await expect(rows.getByRole("link")).toHaveText([/^Cooking plan/, /^Newer plan/, /^Older plan/]);
+  const cookingLink = rows.first().getByRole("link");
+  await expect(cookingLink).toContainText("1 day");
+  await expect(cookingLink).not.toContainText("Daily average");
   await expect(rows.first()).toContainText(/Daily average · [\d,]+ kcal · [\d,]+ g protein · [\d,]+ g fat · [\d,]+ g carbs/);
   for (const row of [rows.nth(1), rows.nth(2)]) {
     await expect(row).toContainText("0 days");
@@ -25,7 +24,7 @@ test("Plans pins the current plan and opens every plan's page with days and dail
   }
   await expect(rows.getByRole("button", { name: "Generate grocery list", exact: true })).toHaveCount(3);
   await rows.first().getByRole("link").click();
-  await expect(page).toHaveURL(new RegExp(`/plans/${current.id}$`));
+  await expect(page).toHaveURL(new RegExp(`/plans/${cooking.id}$`));
   await expect(page.getByRole("button", { name: /1. Soup/ })).toBeVisible();
   await page.getByRole("link", { name: "Plans", exact: true }).click();
   await rows.nth(1).getByRole("link").click();
@@ -38,18 +37,17 @@ test("Plans pins the current plan and opens every plan's page with days and dail
   await expect(page.getByText("Older plan", { exact: true })).toBeVisible();
 });
 
-test("Plans remains useful with no current plan, including after deletion", async ({ page, request }) => {
+test("Plans remains useful after a plan is deleted, and marks no plan", async ({ page, request }) => {
   await page.goto("/plans");
   await expect(page.getByText("No plans yet. Create one to start cooking.")).toBeVisible();
   const kept = await createPlan(request, "Kept plan");
-  const current = await createPlan(request, "Deleted plan");
-  await request.put("/api/current-plan", { data: { planId: current.id } });
-  await request.delete(`/api/plans/${current.id}`);
+  const gone = await createPlan(request, "Deleted plan");
+  await request.delete(`/api/plans/${gone.id}`);
   await page.reload();
-  await expect(page.getByText("No current plan. Open any plan to cook from it.")).toBeVisible();
+  await expect(page.getByText(/current plan/i)).toHaveCount(0);
   await page.getByRole("link", { name: /^Kept plan/ }).click();
   await expect(page).toHaveURL(new RegExp(`/plans/${kept.id}$`));
-  await page.goto(`/plans/${current.id}/guide`);
+  await page.goto(`/plans/${gone.id}/guide`);
   await expect(page.getByRole("alert")).toHaveText("Plan not found.");
   await page.getByRole("link", { name: "Plans", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Plans", exact: true })).toBeVisible();

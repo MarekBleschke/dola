@@ -4,7 +4,6 @@ import { useState } from "react";
 import { problemMessage } from "../api/client";
 import type { components } from "../api/schema";
 import { emptyFoodForm, foodMacroFields, foodProblems, newPortionRow, portionField, toFoodForm, toFoodRequest, type Basis, type Food, type FoodForm } from "./foodForm";
-import { currentPlanViewKey } from "../plans/currentPlan";
 import { deleteFood, deletionImpact, fetchFood, foodsKey, saveFood } from "./foods";
 import { plansKey, planViewsKey } from "../plans/planData";
 import { recipesKey } from "../recipes/recipeList";
@@ -78,7 +77,7 @@ export function FoodSheet({ food: opened, seed, note, onSaved, onClose }: { food
     mutationFn: async () => { await deleteFood(food?.id ?? 0); return null; },
     onSuccess: async () => {
       // Recipes that used the food compute different macros now.
-      for (const queryKey of [["recipe"], recipesKey, plansKey, planViewsKey, currentPlanViewKey]) void client.invalidateQueries({ queryKey });
+      for (const queryKey of [["recipe"], recipesKey, plansKey, planViewsKey]) void client.invalidateQueries({ queryKey });
       await client.invalidateQueries({ queryKey: foodsKey });
       onClose();
     },

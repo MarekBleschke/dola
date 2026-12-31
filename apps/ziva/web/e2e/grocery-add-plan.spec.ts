@@ -2,14 +2,13 @@ import { expect } from "@playwright/test";
 import { test } from "./own-server";
 import { createPlan, firstMealTypeId, savePlan } from "./plans";
 
-test("add a non-current plan to an existing list, including repeated need for checked items", async ({ page, request }) => {
+test("add a plan to an existing list, including repeated need for checked items", async ({ page, request }) => {
   const recipe = await request.post("/api/recipes", { data: { name: "Breakfast", servings: 1, ingredients: [{ name: "Milk", amount: 200, unit: "ml" }] } });
   expect(recipe.status()).toBe(201);
   const recipeID = (await recipe.json() as { id: number }).id;
   const plan = await createPlan(request, "Shopping");
   await savePlan(request, { ...plan, days: [{ label: "Monday", meals: [{ mealTypeId: await firstMealTypeId(request), recipeId: recipeID, servings: 1 }] }] });
-  const current = await createPlan(request, "Current cooking");
-  await request.put("/api/current-plan", { data: { planId: current.id } });
+  await createPlan(request, "Other plan");
   const created = await request.post("/api/grocery-lists", { data: {} });
   const list = await created.json() as { id: number };
   await page.goto(`/groceries/${list.id}`);

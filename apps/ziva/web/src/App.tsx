@@ -26,7 +26,6 @@ export function App() {
           <Route path="plans" element={<Plans />} />
           <Route path="plans/:id" element={<PlanPage />} />
           <Route path="plans/:id/guide" element={<PrepGuide />} />
-          <Route path="guide" element={<PrepGuide />} />
           <Route path="groceries" element={<Groceries />} />
           <Route path="groceries/:id" element={<SavedGroceries />} />
           <Route path="food-library" element={<FoodLibrary />} />

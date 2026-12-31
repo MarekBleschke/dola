@@ -55,6 +55,4 @@ test("the section menu stays selected on detail routes and keeps every direct li
   await current("Intake");
   await page.goto(`/plans/${plan.id}/guide/`);
   await current("Plans");
-  await page.goto("/guide/");
-  await current("Plans");
 });

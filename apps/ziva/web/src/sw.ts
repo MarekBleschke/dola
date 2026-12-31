@@ -27,10 +27,11 @@ const freshness: WorkboxPlugin = {
   cacheWillUpdate: async ({ response }) => response.status === 200 ? response : null,
 };
 
-// The complete app view remains readable offline.
+// The reachability probe. Its cached answer is what tells the device that the
+// server is unreachable, and carries the time the server last answered.
 registerRoute(
-  ({ url }) => url.origin === self.location.origin && url.pathname === "/api/current-plan/view",
-  new NetworkFirst({ cacheName: "ziva-current-plan-v1", networkTimeoutSeconds: 3, plugins: [freshness] }),
+  ({ url }) => url.origin === self.location.origin && url.pathname === "/api/health",
+  new NetworkFirst({ cacheName: "ziva-health-v1", networkTimeoutSeconds: 3, plugins: [freshness] }),
   "GET",
 );
 

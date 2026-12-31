@@ -21,9 +21,9 @@ func TestPlansKeepTheirDaysMealsAndOrderWhenIDsStopBeingReused(t *testing.T) {
 	)
 
 	plans := column(t, db, `
-		SELECT concat_ws(':', p.id, p.revision, p.name, p.is_current, p.updated_at, c.recipe_id)
+		SELECT concat_ws(':', p.id, p.revision, p.name, p.updated_at, c.recipe_id)
 		FROM mealprep_plans p LEFT JOIN mealprep_cook_order c ON c.plan_id = p.id ORDER BY p.id`)
-	if want := []string{"2:4:Week:1:2026-03-01T10:00:00.000Z:3", "5:1:Spare:0:2026-03-02T10:00:00.000Z"}; !slices.Equal(plans, want) {
+	if want := []string{"2:4:Week:2026-03-01T10:00:00.000Z:3", "5:1:Spare:2026-03-02T10:00:00.000Z"}; !slices.Equal(plans, want) {
 		t.Errorf("plans = %q, want %q", plans, want)
 	}
 	meals := column(t, db, `

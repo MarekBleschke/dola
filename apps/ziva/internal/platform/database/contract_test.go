@@ -96,11 +96,17 @@ func TestDeletingARecipeInUseNeedsItsMealsToBecomePlaceholders(t *testing.T) {
 	exec(t, db, `DELETE FROM mealprep_recipes WHERE id = 1`)
 }
 
-func TestAtMostOnePlanIsCurrent(t *testing.T) {
+// TestNoPlanCanBeMarkedAsCurrent holds that a plan is always named explicitly:
+// the schema has nowhere to store a default one.
+func TestNoPlanCanBeMarkedAsCurrent(t *testing.T) {
 	db, _ := open(t, filepath.Join(t.TempDir(), "ziva.db"))
-	exec(t, db, `INSERT INTO mealprep_plans (name, is_current) VALUES ('This week', 1), ('Next week', 0), ('Old week', 0)`)
 
-	if _, err := db.Exec(`UPDATE mealprep_plans SET is_current = 1 WHERE name = 'Next week'`); err == nil {
-		t.Error("a second plan became current")
+	columns := column(t, db, `SELECT name FROM pragma_table_info('mealprep_plans')`)
+	if want := []string{"id", "revision", "name", "updated_at"}; !slices.Equal(columns, want) {
+		t.Errorf("columns of a plan = %q, want %q", columns, want)
+	}
+	indexes := column(t, db, `SELECT name FROM pragma_index_list('mealprep_plans')`)
+	if len(indexes) != 0 {
+		t.Errorf("indexes on plans = %q, want none", indexes)
 	}
 }

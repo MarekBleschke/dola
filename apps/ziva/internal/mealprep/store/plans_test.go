@@ -237,11 +237,10 @@ func TestAnAddedPlanReadsBackWholeAsANewPlan(t *testing.T) {
 	lunch, dinner := mealTypeID(t, db, "Lunch"), mealTypeID(t, db, "Dinner")
 	plans := store.NewPlans(db)
 	source := created(t, plans, "Week")
-	setCurrent(t, plans, &source.ID)
 
 	soup, bread := domain.RecipeID(5), domain.RecipeID(6)
 	document := app.Plan{
-		ID: source.ID, Revision: 9, Name: "Week (copy)", Current: true, UpdatedAt: moment.Add(time.Hour),
+		ID: source.ID, Revision: 9, Name: "Week (copy)", UpdatedAt: moment.Add(time.Hour),
 		Days: []app.PlanDay{
 			{ID: 31, Label: "Mon", Meals: []app.PlanMeal{
 				{ID: 41, MealTypeID: lunch, RecipeID: &soup, Servings: 1.5},
@@ -267,16 +266,12 @@ func TestAnAddedPlanReadsBackWholeAsANewPlan(t *testing.T) {
 	want := document
 	want.ID = added.ID
 	want.Revision = 1
-	want.Current = false
 	numberFrom1(want.Days)
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("GetPlan() = %+v, want %+v", got, want)
 	}
 	if !reflect.DeepEqual(added, want) {
 		t.Errorf("AddPlan() = %+v, want %+v", added, want)
-	}
-	if id := currentPlan(t, plans); id == nil || *id != source.ID {
-		t.Errorf("current plan = %v, want it still to be %d", id, source.ID)
 	}
 }
 
@@ -365,26 +360,6 @@ func TestSavingReplacesWhatThePlanHeld(t *testing.T) {
 	}
 	if len(got.Days) != 0 || len(got.CookOrder) != 0 {
 		t.Errorf("GetPlan() = %+v, want no days and no cook order", got)
-	}
-}
-
-func TestSavingLeavesTheCurrentMarkAlone(t *testing.T) {
-	db := open(t)
-	plans := store.NewPlans(db)
-	plan := created(t, plans, "Week")
-	exec(t, db, `UPDATE mealprep_plans SET is_current = 1`)
-
-	plan.Current = false
-	if _, err := plans.SavePlan(context.Background(), plan); err != nil {
-		t.Fatal(err)
-	}
-
-	got, err := plans.GetPlan(context.Background(), plan.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !got.Current {
-		t.Error("Current = false, want the mark kept")
 	}
 }
 
@@ -494,26 +469,6 @@ func TestDeletingAPlanTakesItsContentsAlong(t *testing.T) {
 	}
 }
 
-func TestDeletingTheCurrentPlanLeavesNoneCurrent(t *testing.T) {
-	db := open(t)
-	plans := store.NewPlans(db)
-	plan := created(t, plans, "Current")
-	created(t, plans, "Other")
-	exec(t, db, `UPDATE mealprep_plans SET is_current = 1 WHERE name = 'Current'`)
-
-	if err := plans.DeletePlan(context.Background(), plan.ID); err != nil {
-		t.Fatal(err)
-	}
-
-	got, err := plans.ListPlans(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(got) != 1 || got[0].Current {
-		t.Errorf("ListPlans() = %+v, want Other, not current", got)
-	}
-}
-
 func TestADeletedPlansIDIsNotGivenToTheNextPlan(t *testing.T) {
 	plans := store.NewPlans(open(t))
 	deleted := created(t, plans, "Deleted")
@@ -567,138 +522,6 @@ func TestRecipesByIDWithNoIDsIsAnEmptyList(t *testing.T) {
 
 	if got == nil || len(got) != 0 {
 		t.Errorf("RecipesByID() = %#v, want an empty list", got)
-	}
-}
-
-func currentPlan(t *testing.T, plans *store.Plans) *int64 {
-	t.Helper()
-	id, err := plans.CurrentPlan(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	return id
-}
-
-func setCurrent(t *testing.T, plans *store.Plans, id *int64) {
-	t.Helper()
-	if err := plans.SetCurrentPlan(context.Background(), id); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestNoPlanIsCurrentAtFirst(t *testing.T) {
-	plans := store.NewPlans(open(t))
-	created(t, plans, "Week")
-
-	if got := currentPlan(t, plans); got != nil {
-		t.Errorf("CurrentPlan() = %d, want none", *got)
-	}
-}
-
-func TestMarkingAPlanMovesCurrentToIt(t *testing.T) {
-	plans := store.NewPlans(open(t))
-	first, second := created(t, plans, "First"), created(t, plans, "Second")
-
-	setCurrent(t, plans, &first.ID)
-	setCurrent(t, plans, &second.ID)
-
-	if got := currentPlan(t, plans); got == nil || *got != second.ID {
-		t.Errorf("CurrentPlan() = %v, want %d", got, second.ID)
-	}
-	list, err := plans.ListPlans(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, plan := range list {
-		if want := plan.ID == second.ID; plan.Current != want {
-			t.Errorf("plan %q Current = %v, want %v", plan.Name, plan.Current, want)
-		}
-	}
-}
-
-func TestMarkingTheCurrentPlanAgainKeepsIt(t *testing.T) {
-	plans := store.NewPlans(open(t))
-	plan := created(t, plans, "Week")
-	setCurrent(t, plans, &plan.ID)
-
-	setCurrent(t, plans, &plan.ID)
-
-	if got := currentPlan(t, plans); got == nil || *got != plan.ID {
-		t.Errorf("CurrentPlan() = %v, want %d", got, plan.ID)
-	}
-}
-
-func TestSettingNoPlanClearsCurrent(t *testing.T) {
-	plans := store.NewPlans(open(t))
-	plan := created(t, plans, "Week")
-	setCurrent(t, plans, &plan.ID)
-
-	setCurrent(t, plans, nil)
-
-	if got := currentPlan(t, plans); got != nil {
-		t.Errorf("CurrentPlan() = %d, want none", *got)
-	}
-}
-
-func TestMarkingAnUnknownPlanKeepsTheCurrentOne(t *testing.T) {
-	plans := store.NewPlans(open(t))
-	plan := created(t, plans, "Week")
-	setCurrent(t, plans, &plan.ID)
-	unknown := plan.ID + 1
-
-	err := plans.SetCurrentPlan(context.Background(), &unknown)
-
-	if !errors.Is(err, app.ErrPlanNotFound) {
-		t.Errorf("SetCurrentPlan() error = %v, want ErrPlanNotFound", err)
-	}
-	if got := currentPlan(t, plans); got == nil || *got != plan.ID {
-		t.Errorf("CurrentPlan() = %v, want %d", got, plan.ID)
-	}
-}
-
-func TestDeletingTheCurrentPlanLeavesNone(t *testing.T) {
-	plans := store.NewPlans(open(t))
-	plan := created(t, plans, "Week")
-	setCurrent(t, plans, &plan.ID)
-
-	if err := plans.DeletePlan(context.Background(), plan.ID); err != nil {
-		t.Fatal(err)
-	}
-
-	if got := currentPlan(t, plans); got != nil {
-		t.Errorf("CurrentPlan() = %d, want none", *got)
-	}
-}
-
-func TestMarkingLeavesThePlansRevisionAndChangeTime(t *testing.T) {
-	plans := store.NewPlans(open(t))
-	plan := created(t, plans, "Week")
-
-	setCurrent(t, plans, &plan.ID)
-
-	got, err := plans.GetPlan(context.Background(), plan.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := plan
-	want.Current = true
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("GetPlan() = %+v, want %+v", got, want)
-	}
-}
-
-func TestSavingACurrentPlanKeepsItCurrent(t *testing.T) {
-	plans := store.NewPlans(open(t))
-	plan := created(t, plans, "Week")
-	setCurrent(t, plans, &plan.ID)
-
-	plan.Current = false
-	if _, err := plans.SavePlan(context.Background(), plan); err != nil {
-		t.Fatal(err)
-	}
-
-	if got := currentPlan(t, plans); got == nil || *got != plan.ID {
-		t.Errorf("CurrentPlan() = %v, want %d", got, plan.ID)
 	}
 }
 

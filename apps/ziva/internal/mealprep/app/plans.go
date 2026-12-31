@@ -26,10 +26,8 @@ type Plan struct {
 	ID int64
 	// Revision counts the saves, so that a save can tell it started from the
 	// latest document.
-	Revision int64
-	Name     string
-	// Current is set through the current plan, never by saving the document.
-	Current   bool
+	Revision  int64
+	Name      string
 	UpdatedAt time.Time
 	Days      []PlanDay
 	CookOrder []domain.RecipeID
@@ -60,7 +58,6 @@ type PlanMeal struct {
 type PlanSummary struct {
 	ID           int64
 	Name         string
-	Current      bool
 	DayCount     int
 	RecipeCount  int
 	WarningCount int
@@ -94,24 +91,17 @@ type PlanStore interface {
 	GetPlan(ctx context.Context, id int64) (Plan, error)
 	// CreatePlan stores a new plan with no days, at revision 1.
 	CreatePlan(ctx context.Context, name string, at time.Time) (Plan, error)
-	// AddPlan stores plan's document as a new plan at revision 1 and not current,
-	// whatever plan says of these. The plan, its days and its meals get ids of
-	// their own.
+	// AddPlan stores plan's document as a new plan at revision 1, whatever plan
+	// says of these. The plan, its days and its meals get ids of their own.
 	AddPlan(ctx context.Context, plan Plan) (Plan, error)
 	// SavePlan replaces the document of plan.ID and returns it at its next
-	// revision. Only plan.Current is left as it was. Days and meals with an id
-	// keep it, and must be the stored plan's; the others are new and get one above
-	// every ID used before. It returns ErrStalePlan unless the stored revision is
-	// still plan.Revision, and ErrPlanNotFound when the plan is gone.
+	// revision. Days and meals with an id keep it, and must be the stored plan's;
+	// the others are new and get one above every ID used before. It returns
+	// ErrStalePlan unless the stored revision is still plan.Revision, and
+	// ErrPlanNotFound when the plan is gone.
 	SavePlan(ctx context.Context, plan Plan) (Plan, error)
 	// DeletePlan removes a plan, or returns ErrPlanNotFound.
 	DeletePlan(ctx context.Context, id int64) error
-	// CurrentPlan returns the id of the current plan, or nil when there is none.
-	CurrentPlan(ctx context.Context) (*int64, error)
-	// SetCurrentPlan makes id the only current plan, or leaves none current when
-	// id is nil. Neither the revision nor the time of the last change moves. It
-	// returns ErrPlanNotFound, changing nothing, when no plan has that id.
-	SetCurrentPlan(ctx context.Context, id *int64) error
 	// RecipesByID returns the recipes among ids that exist, with what a plan
 	// needs of them: everything but their tags. It is never nil.
 	RecipesByID(ctx context.Context, ids []domain.RecipeID) ([]domain.Recipe, error)
@@ -225,7 +215,7 @@ func (p *Plans) sorted(ctx context.Context, id int64) (Plan, []MealType, error) 
 // read at: ErrStalePlan otherwise, whatever else is wrong with it. Each day's
 // meals end up in meal-type order, and the cook order keeps only recipes the plan
 // still has. Days and meals with an ID stay the ones they were, and those without
-// are new. Current is not saved here.
+// are new.
 func (p *Plans) Save(ctx context.Context, plan Plan) (Plan, error) {
 	stored, err := p.store.GetPlan(ctx, plan.ID)
 	if err != nil {
@@ -265,9 +255,9 @@ func (p *Plans) saveInOrder(ctx context.Context, plan Plan, mealTypes []MealType
 	return p.store.SavePlan(ctx, plan)
 }
 
-// Duplicate stores a copy of a plan's days, meals and cook order as a new plan,
-// which is not current. A nil name calls it "<name> (copy)". Repeated under the
-// same key, it returns the copy made the first time.
+// Duplicate stores a copy of a plan's days, meals and cook order as a new plan.
+// A nil name calls it "<name> (copy)". Repeated under the same key, it returns
+// the copy made the first time.
 func (p *Plans) Duplicate(ctx context.Context, key requestkeys.Key, id int64, name *string) (Plan, error) {
 	content := struct {
 		ID   int64
@@ -299,28 +289,9 @@ func (p *Plans) duplicate(ctx context.Context, id int64, name *string) (Plan, er
 	return p.store.AddPlan(ctx, source)
 }
 
-// Delete removes a plan. A current plan leaves no plan current.
+// Delete removes a plan.
 func (p *Plans) Delete(ctx context.Context, id int64) error {
 	return p.store.DeletePlan(ctx, id)
-}
-
-// Current returns the id of the current plan, or nil when there is none.
-func (p *Plans) Current(ctx context.Context) (*int64, error) {
-	return p.store.CurrentPlan(ctx)
-}
-
-// SetCurrent makes id the current plan in place of any other, or leaves no plan
-// current when id is nil. This says which plan is being cooked from and changes
-// nothing in the plan, so a draft of it can still be saved and the plan keeps its
-// place in the list.
-func (p *Plans) SetCurrent(ctx context.Context, id *int64) error {
-	err := p.store.SetCurrentPlan(ctx, id)
-	if errors.Is(err, ErrPlanNotFound) {
-		var report diagnostics.Report[string]
-		report.Fail("planId", "this plan doesn't exist")
-		return &InvalidPlanError{Problems: report.Errors()}
-	}
-	return err
 }
 
 // checkIDs reports each day and meal whose ID isn't one of the stored plan's, or
@@ -418,7 +389,6 @@ func summarize(plan *Plan, recipes []domain.Recipe) PlanSummary {
 	return PlanSummary{
 		ID:           plan.ID,
 		Name:         plan.Name,
-		Current:      plan.Current,
 		DayCount:     len(plan.Days),
 		RecipeCount:  len(view.Guide.Recipes),
 		WarningCount: len(view.Warnings),
@@ -470,20 +440,4 @@ func checkName(name string, report *diagnostics.Report[string]) {
 	if name == "" {
 		report.Fail("name", "a plan needs a name")
 	}
-}
-
-// CurrentView assembles the manually chosen plan, or returns nil when none is current.
-func (p *Plans) CurrentView(ctx context.Context) (*PlanView, error) {
-	id, err := p.Current(ctx)
-	if err != nil || id == nil {
-		return nil, err
-	}
-	view, err := p.View(ctx, *id)
-	if errors.Is(err, ErrPlanNotFound) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &view, nil
 }

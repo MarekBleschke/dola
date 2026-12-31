@@ -109,9 +109,9 @@ func TestAViewOrdersNamesByTheInjectedCompare(t *testing.T) {
 }
 
 func TestAViewSaysWhichPlanItIs(t *testing.T) {
-	view := viewOf(t, app.Plan{ID: 1, Name: "Week 45", Current: true, UpdatedAt: noon})
+	view := viewOf(t, app.Plan{ID: 1, Name: "Week 45", UpdatedAt: noon})
 
-	if view.Plan.ID != 1 || view.Plan.Name != "Week 45" || !view.Plan.Current || !view.Plan.UpdatedAt.Equal(noon) {
+	if view.Plan.ID != 1 || view.Plan.Name != "Week 45" || !view.Plan.UpdatedAt.Equal(noon) {
 		t.Errorf("plan = %+v, want the stored plan", view.Plan)
 	}
 }
@@ -121,34 +121,6 @@ func TestViewingAnUnknownPlanSaysItIsNotFound(t *testing.T) {
 
 	if !errors.Is(err, app.ErrPlanNotFound) {
 		t.Errorf("View() error = %v, want ErrPlanNotFound", err)
-	}
-}
-
-func TestCurrentViewFollowsTheManuallyChosenPlan(t *testing.T) {
-	store := newFakePlanStore(app.Plan{ID: 1, Name: "Next"}, app.Plan{ID: 2, Name: "Cooking", Current: true, Days: []app.PlanDay{{Label: "Monday", Meals: []app.PlanMeal{{MealTypeID: 3, RecipeID: recipeID(5), Servings: 4}}}}})
-	store.recipes = []domain.Recipe{stew}
-	view, err := plansOver(store).CurrentView(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if view == nil || view.Plan.ID != 2 || len(view.Guide.Recipes) != 1 || view.Summary.Days[0].Label != "Monday" {
-		t.Fatalf("view = %+v, want Cooking with Monday and its recipe", view)
-	}
-}
-
-func TestCurrentViewWithoutACurrentPlanIsNil(t *testing.T) {
-	view, err := plansOver(newFakePlanStore(app.Plan{ID: 1, Name: "Next"})).CurrentView(context.Background())
-	if err != nil || view != nil {
-		t.Fatalf("CurrentView() = %+v, %v, want nil, nil", view, err)
-	}
-}
-
-func TestCurrentViewReportsStorageFailure(t *testing.T) {
-	store := newFakePlanStore()
-	store.err = errors.New("storage unavailable")
-	_, err := plansOver(store).CurrentView(context.Background())
-	if !errors.Is(err, store.err) {
-		t.Fatalf("error = %v, want %v", err, store.err)
 	}
 }
 

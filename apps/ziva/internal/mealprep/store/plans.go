@@ -84,9 +84,9 @@ func (s *Plans) CreatePlan(ctx context.Context, name string, at time.Time) (app.
 	return plan, nil
 }
 
-// AddPlan stores plan's document as a new plan at revision 1, not current, with
-// new days and meals. It all goes in one transaction, so a failure leaves no
-// half-filled plan behind.
+// AddPlan stores plan's document as a new plan at revision 1, with new days and
+// meals. It all goes in one transaction, so a failure leaves no half-filled plan
+// behind.
 func (s *Plans) AddPlan(ctx context.Context, plan app.Plan) (app.Plan, error) {
 	var added app.Plan
 	err := inTransaction(ctx, s.db, func(tx *sql.Tx) error {
@@ -144,49 +144,6 @@ func (s *Plans) DeletePlan(ctx context.Context, id int64) error {
 	}
 	if deleted == 0 {
 		return fmt.Errorf("deleting plan %d: %w", id, app.ErrPlanNotFound)
-	}
-	return nil
-}
-
-// CurrentPlan returns the id of the current plan, or nil when there is none.
-func (s *Plans) CurrentPlan(ctx context.Context) (*int64, error) {
-	var id int64
-	err := s.db.QueryRowContext(ctx, `SELECT id FROM mealprep_plans WHERE is_current = 1`).Scan(&id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("reading the current plan: %w", err)
-	}
-	return &id, nil
-}
-
-// SetCurrentPlan makes id the only current plan, or leaves none current when id
-// is nil. The old mark goes first, because the unique index allows only one, and
-// comes back with the rollback when id is unknown.
-func (s *Plans) SetCurrentPlan(ctx context.Context, id *int64) error {
-	err := inTransaction(ctx, s.db, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `UPDATE mealprep_plans SET is_current = 0 WHERE is_current = 1`); err != nil {
-			return err
-		}
-		if id == nil {
-			return nil
-		}
-		result, err := tx.ExecContext(ctx, `UPDATE mealprep_plans SET is_current = 1 WHERE id = ?`, *id)
-		if err != nil {
-			return err
-		}
-		updated, err := result.RowsAffected()
-		if err != nil {
-			return err
-		}
-		if updated == 0 {
-			return app.ErrPlanNotFound
-		}
-		return nil
-	})
-	if err != nil {
-		return fmt.Errorf("setting the current plan: %w", err)
 	}
 	return nil
 }
@@ -376,8 +333,8 @@ func readPlan(ctx context.Context, tx *sql.Tx, id int64) (app.Plan, error) {
 	plan := app.Plan{ID: id}
 	var updatedAt string
 	err := tx.QueryRowContext(ctx,
-		`SELECT revision, name, is_current, updated_at FROM mealprep_plans WHERE id = ?`, id).
-		Scan(&plan.Revision, &plan.Name, &plan.Current, &updatedAt)
+		`SELECT revision, name, updated_at FROM mealprep_plans WHERE id = ?`, id).
+		Scan(&plan.Revision, &plan.Name, &updatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return app.Plan{}, app.ErrPlanNotFound
 	}

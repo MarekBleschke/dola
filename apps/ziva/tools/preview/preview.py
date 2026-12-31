@@ -40,7 +40,6 @@ def fill(port):
         for day in seed["plan"]["days"]
     ]
     request(port, f"/plans/{plan['id']}", plan, method="PUT")
-    request(port, "/current-plan", {"planId": plan["id"]}, method="PUT")
     request(port, "/grocery-lists", {"name": seed["groceryList"], "planId": plan["id"]})
 
 

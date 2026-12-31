@@ -1052,6 +1052,17 @@ test("the offline strip shows only the time for a load from today, and the date 
   await expect(strip).toContainText(/Last loaded [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2}/);
 });
 
+test("the offline strip says there is no saved load time when the server has never answered on this device", async ({ page, context }) => {
+  // The server has never been reachable here, so nothing the device shows was
+  // ever loaded from it.
+  await page.clock.install();
+  await context.route("**/api/health", (route) => route.abort());
+  await page.goto("/plans");
+  const strip = page.getByRole("status", { name: "Offline status" });
+  await advanceUntil(page, () => expect(strip).toContainText("Offline · No saved load time", settled));
+  await expect(strip).not.toContainText("Last loaded", settled);
+});
+
 test("retrying from the offline strip asks the server again at once", async ({ page, context }) => {
   await page.goto("/plans");
   await savedByWorker(page, "/api/health");

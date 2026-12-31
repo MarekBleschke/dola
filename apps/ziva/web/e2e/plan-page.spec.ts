@@ -52,12 +52,10 @@ test("a plan says so when it can't be duplicated or deleted, and stays as it was
   await page.route(`**/api/plans/${plan.id}`, (route) => route.request().method() === "DELETE" ? route.fulfill(refuse) : route.continue());
   await page.goto(`/plans/${plan.id}`);
   const sheet = page.getByRole("dialog");
-  for (const action of ["Duplicate"]) {
-    await planAction(page, action);
-    await expect(sheet.getByRole("alert")).toHaveText("Out of disk");
-    await expect(sheet.getByRole("button", { name: action, exact: true })).toBeEnabled();
-    await sheet.getByRole("button", { name: "Cancel", exact: true }).click();
-  }
+  await planAction(page, "Duplicate");
+  await expect(sheet.getByRole("alert")).toHaveText("Out of disk");
+  await expect(sheet.getByRole("button", { name: "Duplicate", exact: true })).toBeEnabled();
+  await sheet.getByRole("button", { name: "Cancel", exact: true }).click();
   await planAction(page, "Delete");
   await sheet.getByRole("button", { name: "Delete plan", exact: true }).click();
   await expect(sheet.getByRole("alert")).toHaveText("Out of disk");

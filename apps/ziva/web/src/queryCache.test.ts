@@ -107,3 +107,17 @@ test("a grocery list never goes back to an older version, even one a nanosecond 
   client.setQueryData(groceryListKey(8), fromServer(other));
   expect(client.getQueryData(groceryListKey(8))).toEqual(fromServer(other));
 });
+
+test("a read an earlier build saved, of a kind this build no longer keeps, does not come back", async () => {
+  const first = createQueryClient();
+  first.setQueryData(["an-earlier-builds-read"], { gone: true });
+  first.setQueryData(plansKey, [{ id: 1 }]);
+  // An earlier build decided for itself what it saved, so it could save a read
+  // this build knows nothing about.
+  await persistQueryClientSave({ ...persistOptions, buster: "an-earlier-build", queryClient: first, dehydrateOptions: { shouldDehydrateQuery: () => true } });
+  await vi.runAllTimersAsync();
+
+  const second = await nextLaunch();
+  expect(second.getQueryData(["an-earlier-builds-read"])).toBeUndefined();
+  expect(second.getQueryData(plansKey)).toEqual([{ id: 1 }]);
+});

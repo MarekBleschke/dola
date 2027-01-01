@@ -60,7 +60,7 @@ Apps share the backend code around their modules. [ADR 0002](adr/0002-apps-share
 
 | Shared code | Where |
 | --- | --- |
-| HTTP server: host and cross-origin checks, API errors, serving the UI, the version | [`packages/backend/httpserver`](../packages/backend/README.md#the-server) |
+| HTTP server: host and cross-origin checks, API errors, serving the UI, the version and the liveness check | [`packages/backend/httpserver`](../packages/backend/README.md#the-server) |
 | Startup, time limits and graceful shutdown | [`packages/backend/cli`](../packages/backend/README.md#serving) |
 | The `migrate` command | [`packages/backend/cli`](../packages/backend/README.md#the-migrate-command) |
 | The test of the layer rules | [`packages/backend/layers`](../packages/backend/README.md#the-layer-test) |

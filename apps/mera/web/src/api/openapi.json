@@ -906,6 +906,25 @@
         ],
         "type": "object"
       },
+      "HealthOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "description": "Always ok: reaching this operation at all is the answer",
+            "enum": [
+              "ok"
+            ],
+            "examples": [
+              "ok"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
       "MonthBlocker": {
         "additionalProperties": false,
         "properties": {
@@ -2713,6 +2732,34 @@
         "tags": [
           "plans"
         ]
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "get-health",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Answer that the server is reachable"
       }
     },
     "/months/{month}/budget": {

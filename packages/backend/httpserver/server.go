@@ -58,7 +58,8 @@ type Server struct {
 	handler http.Handler
 }
 
-// New builds an app's Server, with the operation that reports its version.
+// New builds an app's Server, with the operations every app has: the one that
+// reports its version and the liveness check.
 func New(options Options) *Server {
 	options.requireAll()
 	caching := cacheControl(string(options.APICache))
@@ -73,6 +74,7 @@ func New(options Options) *Server {
 	})
 	router.Handle("/*", spa(options.App, options.Frontend))
 	registerVersion(server.API, options.Version)
+	registerHealth(server.API)
 
 	return server
 }

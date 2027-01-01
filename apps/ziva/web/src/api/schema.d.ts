@@ -1753,8 +1753,12 @@ export interface components {
             /** Format: double */
             totalServings: number;
         };
-        Health: {
-            /** @enum {string} */
+        HealthOutputBody: {
+            /**
+             * @description Always ok: reaching this operation at all is the answer
+             * @example ok
+             * @enum {string}
+             */
             status: "ok";
         };
         Ingredient: {
@@ -3838,7 +3842,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Health"];
+                    "application/json": components["schemas"]["HealthOutputBody"];
                 };
             };
             /** @description Error */

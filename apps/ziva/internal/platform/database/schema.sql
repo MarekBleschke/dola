@@ -159,12 +159,8 @@ CREATE TABLE mealprep_plans (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
   revision   INTEGER NOT NULL DEFAULT 1,
   name       TEXT NOT NULL CHECK (trim(name) <> ''),
-  is_current INTEGER NOT NULL DEFAULT 0 CHECK (is_current IN (0, 1)),
   updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 ) STRICT;
-
--- At most one plan is current; deleting it leaves none.
-CREATE UNIQUE INDEX mealprep_plans_one_current ON mealprep_plans (is_current) WHERE is_current = 1;
 
 -- A save updates the days and meals it keeps in place, so their ids go on naming
 -- them. AUTOINCREMENT keeps a deleted day's or meal's id from naming the next one.

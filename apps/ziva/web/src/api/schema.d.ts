@@ -4,41 +4,6 @@
  */
 
 export interface paths {
-    "/current-plan": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Read which plan is current */
-        get: operations["get-current-plan"];
-        /** Set which plan is current, or that none is */
-        put: operations["set-current-plan"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/current-plan/view": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Read what the current plan yields */
-        get: operations["get-current-plan-view"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/daily-goals": {
         parameters: {
             query?: never;
@@ -366,6 +331,23 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["undo-grocery-removal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Answer that the server is reachable */
+        get: operations["get-health"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -913,7 +895,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Copy a plan into a new plan that isn't current */
+        /** Copy a plan into a new plan */
         post: operations["duplicate-plan"];
         delete?: never;
         options?: never;
@@ -1323,13 +1305,6 @@ export interface components {
         };
         CreatePlanInputBody: {
             name: string;
-        };
-        CurrentPlan: {
-            /** Format: int64 */
-            planId: number | null;
-        };
-        CurrentPlanView: {
-            view: components["schemas"]["PlanView"] | null;
         };
         DailyGoalDraft: {
             /**
@@ -1777,6 +1752,14 @@ export interface components {
             recipeServings: number;
             /** Format: double */
             totalServings: number;
+        };
+        HealthOutputBody: {
+            /**
+             * @description Always ok: reaching this operation at all is the answer
+             * @example ok
+             * @enum {string}
+             */
+            status: "ok";
         };
         Ingredient: {
             /** Format: double */
@@ -2272,7 +2255,6 @@ export interface components {
              */
             readonly addedId?: number;
             cookOrder: number[];
-            readonly current: boolean;
             days: components["schemas"]["PlanDay"][];
             /** Format: int64 */
             readonly id: number;
@@ -2313,7 +2295,6 @@ export interface components {
             servings?: number;
         };
         PlanRow: {
-            current: boolean;
             /** Format: int64 */
             dayCount: number;
             /** Format: int64 */
@@ -2568,7 +2549,6 @@ export interface components {
             version: string;
         };
         ViewedPlan: {
-            current: boolean;
             /** Format: int64 */
             id: number;
             name: string;
@@ -2594,106 +2574,6 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    "get-current-plan": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CurrentPlan"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-        };
-    };
-    "set-current-plan": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CurrentPlan"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CurrentPlan"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-        };
-    };
-    "get-current-plan-view": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CurrentPlanView"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-        };
-    };
     "list-daily-goals": {
         parameters: {
             query?: never;
@@ -3938,6 +3818,35 @@ export interface operations {
             };
             /** @description Internal Server Error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
                 headers: {
                     [name: string]: unknown;
                 };

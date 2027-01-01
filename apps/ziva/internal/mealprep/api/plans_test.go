@@ -43,13 +43,11 @@ func (f *fakePlanStore) CreatePlan(_ context.Context, name string, at time.Time)
 func (f *fakePlanStore) AddPlan(_ context.Context, plan app.Plan) (app.Plan, error) {
 	plan.ID = 2
 	plan.Revision = 1
-	plan.Current = false
 	return plan, nil
 }
 
 func (f *fakePlanStore) SavePlan(_ context.Context, plan app.Plan) (app.Plan, error) {
 	plan.Revision++
-	plan.Current = f.plan.Current
 	f.plan = &plan
 	return plan, nil
 }
@@ -59,27 +57,6 @@ func (f *fakePlanStore) DeletePlan(_ context.Context, id int64) error {
 		return err
 	}
 	f.plan = nil
-	return nil
-}
-
-func (f *fakePlanStore) CurrentPlan(context.Context) (*int64, error) {
-	if f.plan == nil || !f.plan.Current {
-		return nil, nil
-	}
-	return &f.plan.ID, nil
-}
-
-func (f *fakePlanStore) SetCurrentPlan(ctx context.Context, id *int64) error {
-	if id == nil {
-		if f.plan != nil {
-			f.plan.Current = false
-		}
-		return nil
-	}
-	if _, err := f.GetPlan(ctx, *id); err != nil {
-		return err
-	}
-	f.plan.Current = true
 	return nil
 }
 
@@ -112,7 +89,7 @@ func planAPIOver(t *testing.T, plans *fakePlanStore) humatest.TestAPI {
 func storedPlan() *app.Plan {
 	soup := domain.RecipeID(5)
 	return &app.Plan{
-		ID: 1, Revision: 3, Name: "Week", Current: true, UpdatedAt: changed,
+		ID: 1, Revision: 3, Name: "Week", UpdatedAt: changed,
 		Days: []app.PlanDay{{ID: 11, Label: "Mon", Meals: []app.PlanMeal{
 			{ID: 21, MealTypeID: 2, RecipeID: &soup, Servings: 1.5},
 			{ID: 22, MealTypeID: 2, PlaceholderName: "Toast", Servings: 1},
@@ -121,7 +98,7 @@ func storedPlan() *app.Plan {
 	}
 }
 
-const storedDocument = `{"id":1,"revision":3,"name":"Week","current":true,` +
+const storedDocument = `{"id":1,"revision":3,"name":"Week",` +
 	`"days":[{"id":11,"label":"Mon","meals":[` +
 	`{"id":21,"mealTypeId":2,"recipeId":5,"servings":1.5},` +
 	`{"id":22,"mealTypeId":2,"recipeId":null,"placeholderName":"Toast","servings":1}]}],` +
@@ -133,7 +110,7 @@ func TestDuplicatingAPlanAnswersWithTheCopy(t *testing.T) {
 	if response.Code != http.StatusCreated {
 		t.Fatalf("status = %d, want 201: %s", response.Code, response.Body)
 	}
-	want := `{"id":2,"revision":1,"name":"Week 46","current":false,` +
+	want := `{"id":2,"revision":1,"name":"Week 46",` +
 		`"days":[{"id":11,"label":"Mon","meals":[` +
 		`{"id":21,"mealTypeId":2,"recipeId":5,"servings":1.5},` +
 		`{"id":22,"mealTypeId":2,"recipeId":null,"placeholderName":"Toast","servings":1}]}],` +
@@ -194,7 +171,7 @@ func TestListingPlansAnswersWithTheContractsShape(t *testing.T) {
 		t.Fatalf("status = %d, want 200", response.Code)
 	}
 	// The warnings are the placeholder, and 1.5 servings of a soup that makes 1.
-	want := `[{"id":1,"name":"Week","current":true,"dayCount":1,"recipeCount":1,"warningCount":2,` +
+	want := `[{"id":1,"name":"Week","dayCount":1,"recipeCount":1,"warningCount":2,` +
 		`"updatedAt":"2026-11-06T12:00:00Z"}]` + "\n"
 	if got := response.Body.String(); got != want {
 		t.Errorf("body = %s, want %s", got, want)
@@ -207,7 +184,7 @@ func TestCreatingAPlanAnswers201WithTheDocument(t *testing.T) {
 	if response.Code != http.StatusCreated {
 		t.Fatalf("status = %d, want 201: %s", response.Code, response.Body)
 	}
-	want := `{"id":1,"revision":1,"name":"Week","current":false,"days":[],"cookOrder":[]}` + "\n"
+	want := `{"id":1,"revision":1,"name":"Week","days":[],"cookOrder":[]}` + "\n"
 	if got := response.Body.String(); got != want {
 		t.Errorf("body = %s, want %s", got, want)
 	}
@@ -233,7 +210,7 @@ func TestViewingAPlanAnswersWithItsSummary(t *testing.T) {
 	if response.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200: %s", response.Code, response.Body)
 	}
-	want := `{"plan":{"id":1,"name":"Week","current":true,"updatedAt":"2026-11-06T12:00:00Z"},` +
+	want := `{"plan":{"id":1,"name":"Week","updatedAt":"2026-11-06T12:00:00Z"},` +
 		`"groceries":{"items":[]},"summary":{"days":[` +
 		`{"id":11,"label":"Mon","macros":{"calories":300,"protein":15,"carbs":45,"fat":6},"meals":[` +
 		`{"id":21,"mealType":"Lunch","recipeId":5,"name":"Soup","placeholder":false,"servings":1.5,` +
@@ -334,7 +311,6 @@ func TestAPlanReadCanBeSentStraightBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	document["name"] = "Renamed"
-	document["current"] = false
 	document["id"] = 99
 
 	response := testAPI.Put("/plans/1", document)
@@ -346,15 +322,13 @@ func TestAPlanReadCanBeSentStraightBack(t *testing.T) {
 		ID       int64  `json:"id"`
 		Revision int64  `json:"revision"`
 		Name     string `json:"name"`
-		Current  bool   `json:"current"`
 	}
 	if err := json.Unmarshal(response.Body.Bytes(), &got); err != nil {
 		t.Fatal(err)
 	}
-	// The path says which plan it is, and only the current plan's own endpoint
-	// changes what's current.
-	if got.ID != 1 || got.Revision != 4 || got.Name != "Renamed" || !got.Current {
-		t.Errorf("body = %+v, want plan 1 at revision 4, renamed and still current", got)
+	// The path says which plan it is, so the id in the document is ignored.
+	if got.ID != 1 || got.Revision != 4 || got.Name != "Renamed" {
+		t.Errorf("body = %+v, want plan 1 at revision 4, renamed", got)
 	}
 }
 
@@ -429,97 +403,6 @@ func TestDeletingAPlanAnswers204ThenItIsGone(t *testing.T) {
 	}
 }
 
-func TestReadingTheCurrentPlanAnswersWithItsID(t *testing.T) {
-	response := planAPI(t, storedPlan()).Get("/current-plan")
-
-	if response.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200: %s", response.Code, response.Body)
-	}
-	if got, want := response.Body.String(), `{"planId":1}`+"\n"; got != want {
-		t.Errorf("body = %s, want %s", got, want)
-	}
-}
-
-func TestReadingTheCurrentPlanAnswersNullWhenThereIsNone(t *testing.T) {
-	plan := storedPlan()
-	plan.Current = false
-
-	response := planAPI(t, plan).Get("/current-plan")
-
-	if response.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200: %s", response.Code, response.Body)
-	}
-	if got, want := response.Body.String(), `{"planId":null}`+"\n"; got != want {
-		t.Errorf("body = %s, want %s", got, want)
-	}
-}
-
-func TestSettingTheCurrentPlanAnswersWithWhatIsNowCurrent(t *testing.T) {
-	plan := storedPlan()
-	plan.Current = false
-	testAPI := planAPI(t, plan)
-
-	response := testAPI.Put("/current-plan", map[string]any{"planId": 1})
-
-	if response.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200: %s", response.Code, response.Body)
-	}
-	if got, want := response.Body.String(), `{"planId":1}`+"\n"; got != want {
-		t.Errorf("body = %s, want %s", got, want)
-	}
-	if got, want := testAPI.Get("/current-plan").Body.String(), `{"planId":1}`+"\n"; got != want {
-		t.Errorf("read back = %s, want %s", got, want)
-	}
-}
-
-func TestSettingTheCurrentPlanToNullLeavesNone(t *testing.T) {
-	testAPI := planAPI(t, storedPlan())
-
-	response := testAPI.Put("/current-plan", map[string]any{"planId": nil})
-
-	if response.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200: %s", response.Code, response.Body)
-	}
-	if got, want := response.Body.String(), `{"planId":null}`+"\n"; got != want {
-		t.Errorf("body = %s, want %s", got, want)
-	}
-	if got, want := testAPI.Get("/current-plan").Body.String(), `{"planId":null}`+"\n"; got != want {
-		t.Errorf("read back = %s, want %s", got, want)
-	}
-}
-
-func TestSettingAnUnknownPlanCurrentAnswers422AtPlanID(t *testing.T) {
-	response := planAPI(t, storedPlan()).Put("/current-plan", map[string]any{"planId": 7})
-
-	if response.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("status = %d, want 422: %s", response.Code, response.Body)
-	}
-	var got struct {
-		Errors []struct {
-			Location string `json:"location"`
-		} `json:"errors"`
-	}
-	if err := json.Unmarshal(response.Body.Bytes(), &got); err != nil {
-		t.Fatal(err)
-	}
-	if len(got.Errors) != 1 || got.Errors[0].Location != "planId" {
-		t.Errorf("errors = %+v, want one at planId", got.Errors)
-	}
-}
-
-func TestSettingTheCurrentPlanNeedsPlanIDEvenIfNull(t *testing.T) {
-	testAPI := planAPI(t, storedPlan())
-
-	response := testAPI.Put("/current-plan", map[string]any{})
-
-	if response.Code != http.StatusUnprocessableEntity {
-		t.Errorf("status = %d, want 422: %s", response.Code, response.Body)
-	}
-	if got, want := testAPI.Get("/current-plan").Body.String(), `{"planId":1}`+"\n"; got != want {
-		t.Errorf("read back = %s, want %s", got, want)
-	}
-}
-
 func TestAnUnknownPlanAnswers404(t *testing.T) {
 	testAPI := planAPI(t, storedPlan())
 	body := map[string]any{"revision": 1, "name": "Week", "days": []any{}, "cookOrder": []any{}}
@@ -535,34 +418,6 @@ func TestAnUnknownPlanAnswers404(t *testing.T) {
 	}
 }
 
-func TestCurrentPlanViewAnswersWithTheView(t *testing.T) {
-	testAPI := planAPI(t, storedPlan())
-	response := testAPI.Get("/current-plan/view")
-	if response.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200: %s", response.Code, response.Body)
-	}
-	var body struct {
-		View map[string]json.RawMessage `json:"view"`
-	}
-	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
-		t.Fatal(err)
-	}
-	if _, ok := body.View["extras"]; ok {
-		t.Fatal("PlanView must not contain extras")
-	}
-	want := strings.TrimSpace(testAPI.Get("/plans/1/view").Body.String())
-	if got := string(response.Body.Bytes()); !strings.Contains(got, `"view":`+want) {
-		t.Fatalf("body = %s, want the current plan's complete view", got)
-	}
-}
-
-func TestCurrentPlanViewWithoutACurrentPlanAnswersNull(t *testing.T) {
-	response := planAPI(t, nil).Get("/current-plan/view")
-	if response.Code != http.StatusOK || response.Body.String() != "{\"view\":null}\n" {
-		t.Fatalf("response = %d %s", response.Code, response.Body)
-	}
-}
-
 func TestAPlanViewIncludesItsGroceryList(t *testing.T) {
 	response := planAPI(t, storedPlan()).Get("/plans/1/view")
 	if !strings.Contains(response.Body.String(), `"groceries":{"items":[]}`) {
@@ -570,18 +425,14 @@ func TestAPlanViewIncludesItsGroceryList(t *testing.T) {
 	}
 }
 
-func TestNonCurrentPlanGuideIsReadableWithoutACurrentPlan(t *testing.T) {
-	plan := storedPlan()
-	plan.Current = false
-	testAPI := planAPI(t, plan)
-	response := testAPI.Get("/plans/1/view")
+func TestAPlansGuideIsReadableByItsID(t *testing.T) {
+	response := planAPI(t, storedPlan()).Get("/plans/1/view")
 	if response.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200: %s", response.Code, response.Body)
 	}
 	var body struct {
 		Plan struct {
-			ID      int64 `json:"id"`
-			Current bool  `json:"current"`
+			ID int64 `json:"id"`
 		} `json:"plan"`
 		Guide struct {
 			Recipes []struct {
@@ -594,10 +445,7 @@ func TestNonCurrentPlanGuideIsReadableWithoutACurrentPlan(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
 	}
-	if body.Plan.ID != 1 || body.Plan.Current || len(body.Guide.Recipes) != 1 || body.Guide.Recipes[0].Name != "Soup" || body.Guide.Recipes[0].TotalServings != 1.5 || len(body.Warnings) != 2 {
+	if body.Plan.ID != 1 || len(body.Guide.Recipes) != 1 || body.Guide.Recipes[0].Name != "Soup" || body.Guide.Recipes[0].TotalServings != 1.5 || len(body.Warnings) != 2 {
 		t.Fatalf("unexpected guide: %s", response.Body)
-	}
-	if got := testAPI.Get("/current-plan/view").Body.String(); got != "{\"view\":null}\n" {
-		t.Fatalf("reading a guide changed the current plan: %s", got)
 	}
 }

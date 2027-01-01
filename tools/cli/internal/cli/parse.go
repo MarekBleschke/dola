@@ -177,10 +177,6 @@ func (p Param) check(label, value string, refuse func(string, ...any) error) err
 		if !isPositive(value) {
 			return refuse("%s must be a whole number from 1, not %q", label, value)
 		}
-	case PlanID:
-		if value != currentPlan && !isPositive(value) {
-			return refuse("%s must be a plan's ID or current, not %q", label, value)
-		}
 	case PositiveList:
 		for _, text := range strings.Split(value, ",") {
 			if !isPositive(text) {

@@ -1,5 +1,5 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, IconButton, List, Message, PlusIcon, Row, StatusPill, TextLink } from "@marekbleschke/ui";
+import { Button, IconButton, List, Message, PlusIcon, Row, TextLink } from "@marekbleschke/ui";
 import { PlanNameSheet } from "./PlanNameSheet";
 import { useNavigate } from "react-router";
 import { useState } from "react";
@@ -45,16 +45,12 @@ export function Plans() {
     {plans.isError && <Message kind="error">Couldn't load plans.</Message>}
     {plans.isSuccess && !ordered.length && <Message kind="empty">No plans yet. Create one to start cooking.</Message>}
     {plans.isSuccess && ordered.length > 0 && <>
-      {!ordered.some((plan) => plan.current) && <p className="text-ui-small text-ui-muted">No current plan. Open any plan to cook from it.</p>}
       <List label="Plans">
         {ordered.map((plan) => {
           const view = planViews.get(plan.id);
           const average = view?.data?.summary.averagePerDay;
           return <Row key={plan.id} name={plan.name} link={{ href: `/plans/${plan.id}`, onNavigate: navigate }}
-            detail={<div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              {plan.current && <StatusPill kind="ok">Current plan</StatusPill>}
-              <span>{plan.dayCount} {plan.dayCount === 1 ? "day" : "days"}</span>
-            </div>}
+            detail={`${plan.dayCount} ${plan.dayCount === 1 ? "day" : "days"}`}
             notes={plan.dayCount > 0 && (average ? <DailyAverage macros={average} /> : view?.isError ? "Couldn't load nutrition." : "Loading nutrition…")}
             actions={<Button kind="text" onClick={() => setGeneratingPlanId(plan.id)}>Generate grocery list</Button>} />;
         })}

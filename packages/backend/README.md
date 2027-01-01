@@ -4,7 +4,7 @@ The backend code every app needs around its own modules: the HTTP server, startu
 
 | Package | Holds |
 | --- | --- |
-| `httpserver` | The server: host and cross-origin checks, API errors as problem JSON, the embedded UI and `/api/version` |
+| `httpserver` | The server: host and cross-origin checks, API errors as problem JSON, the embedded UI, `/api/version` and `/api/health` |
 | `cli` | The main function, serving with a graceful shutdown, and the `migrate` command |
 | `layers` | The check that dependencies point inward, for a test |
 
@@ -47,7 +47,18 @@ server := httpserver.New(httpserver.Options{
 shelvesapi.Register(server.API, shelves)
 ```
 
-`App`, `Version` and `APICache` are required, and `New` panics without them. `APICache` is how long clients may keep the API's answers:
+`App`, `Version` and `APICache` are required, and `New` panics without them.
+
+`New` registers the two operations that belong to no module, so every app has them, untagged:
+
+| Operation | Answers |
+| --- | --- |
+| `GET /api/version` | `Version`, so a client can tell whether the frontend it cached is older than the server |
+| `GET /api/health` | `{"status": "ok"}`, the liveness check a client makes to find out whether the server is reachable |
+
+The health check reads nothing: reaching it at all is the answer. Its body is as small as one can be while still having one, so a client that caches only answers with a body and a 200 status — a service worker, say — can keep it, and an answer served from that cache is itself the signal that the server is out of reach.
+
+`APICache` is how long clients may keep the API's answers:
 
 | Value | Header | For |
 | --- | --- | --- |

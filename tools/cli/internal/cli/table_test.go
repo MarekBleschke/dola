@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"slices"
 	"strings"
 	"testing"
 )
@@ -36,9 +35,6 @@ func TestTheCommandTableIsComplete(t *testing.T) {
 				t.Errorf("%s has two parameters named %s", command.Name, param.Name)
 			}
 			params[param.Name] = true
-			if param.Kind == PlanID && !slices.ContainsFunc(command.Uses, func(use Use) bool { return use.Operation == getCurrentPlan }) {
-				t.Errorf("%s takes a plan's ID or current in %s without listing currentPlanUse", command.Name, param.Name)
-			}
 			if param.Help == "" {
 				t.Errorf("%s: %s lacks help", command.Name, param.Name)
 			}

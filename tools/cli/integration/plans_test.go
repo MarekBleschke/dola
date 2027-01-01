@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"reflect"
-	"strings"
 	"testing"
 
 	"github.com/MarekBleschke/dola/tools/cli/internal/testsupport"
@@ -69,35 +68,6 @@ func TestPlansListAndGetShowWhatZivaHolds(t *testing.T) {
 	testsupport.Run(t, ziva.BaseURL, "plans", "get", "999").Fails(t, 1, "not_found")
 }
 
-func TestPlansCurrentIsSetReadAndCleared(t *testing.T) {
-	ziva := testsupport.StartZiva(t)
-	id := createPlan(t, ziva, "Sample week")
-	for _, args := range [][]string{
-		{"plans", "get", "current"},
-		{"plans", "view", "current"},
-		{"plans", "rename", "current", "--name", "Other week"},
-		{"plans", "duplicate", "current"},
-		{"plans", "delete", "current", "--yes"},
-	} {
-		testsupport.Run(t, ziva.BaseURL, args...).Fails(t, 1, "no_current_plan")
-	}
-	testsupport.RunJSON(t, ziva.BaseURL, `{"days":[]}`, "plans", "edit", "current", "--revision", "1").Fails(t, 1, "no_current_plan")
-
-	testsupport.Run(t, ziva.BaseURL, "plans", "set-current", "999").Fails(t, 1, "not_found")
-	set := testsupport.Run(t, ziva.BaseURL, "plans", "set-current", id).Object(t)
-	if fmt.Sprint(set["planId"]) != id {
-		t.Errorf("set-current = %v, want plan %s", set, id)
-	}
-	if got := testsupport.Run(t, ziva.BaseURL, "plans", "get", "current").Object(t); fmt.Sprint(got["id"]) != id {
-		t.Errorf("get current = %v, want plan %s", got, id)
-	}
-	cleared := testsupport.Run(t, ziva.BaseURL, "plans", "clear-current").Object(t)
-	if value, ok := cleared["planId"]; !ok || value != nil {
-		t.Errorf("clear-current = %v, want a null planId", cleared)
-	}
-	testsupport.Run(t, ziva.BaseURL, "plans", "get", "current").Fails(t, 1, "no_current_plan")
-}
-
 func TestPlansViewReturnsOnlyThePartAsked(t *testing.T) {
 	ziva := testsupport.StartZiva(t)
 	id := createFilledPlan(t, ziva, "Sample week")
@@ -111,11 +81,6 @@ func TestPlansViewReturnsOnlyThePartAsked(t *testing.T) {
 		if len(got) != 2 || !reflect.DeepEqual(got["plan"], want["plan"]) || !reflect.DeepEqual(got[part], want[part]) {
 			t.Errorf("view --only %s = %v, want the plan and %s alone", part, got, part)
 		}
-	}
-	ziva.Request(t, http.MethodPut, "/current-plan", json.RawMessage(`{"planId":`+id+`}`))
-	current := testsupport.Run(t, ziva.BaseURL, "plans", "view", "current", "--only", "warnings").Object(t)
-	if plan, _ := current["plan"].(map[string]any); fmt.Sprint(plan["id"]) != id {
-		t.Errorf("view current = %v, want plan %s", current, id)
 	}
 	testsupport.Run(t, ziva.BaseURL, "plans", "view", "999").Fails(t, 1, "not_found")
 }
@@ -144,17 +109,6 @@ func TestPlansCreateAndDuplicateSaveOnce(t *testing.T) {
 		t.Errorf("duplicate = %v, want the given name", named)
 	}
 	testsupport.Run(t, ziva.BaseURL, "plans", "duplicate", "999").Fails(t, 1, "not_found")
-}
-
-// Another plan may be current by the time the command is repeated.
-func TestAnUnknownDuplicateOfTheCurrentPlanNamesIt(t *testing.T) {
-	ziva := testsupport.StartZiva(t)
-	id := createPlan(t, ziva, "Sample week")
-	ziva.Request(t, http.MethodPut, "/current-plan", json.RawMessage(`{"planId":`+id+`}`))
-	problem := testsupport.Run(t, ziva.LosingAnswers(t, 2), "plans", "duplicate", "current").Fails(t, 1, "outcome_unknown")
-	if fmt.Sprint(problem.Details["planId"]) != id || !strings.Contains(problem.Fix, id+" in place of current") {
-		t.Errorf("problem = %+v, want plan %s named", problem, id)
-	}
 }
 
 func TestPlansRenameKeepsTheRest(t *testing.T) {
@@ -220,20 +174,18 @@ func TestPlansEditFillsManyDaysAndTheCookOrderInOneSave(t *testing.T) {
 func TestPlansDeleteNeedsYesAndSaysWhatGoes(t *testing.T) {
 	ziva := testsupport.StartZiva(t)
 	id := createFilledPlan(t, ziva, "Sample week")
-	ziva.Request(t, http.MethodPut, "/current-plan", json.RawMessage(`{"planId":`+id+`}`))
 	record := map[string]any{"type": "plan", "id": float64(1), "name": "Sample week"}
-	effects := map[string]any{"days": float64(1), "meals": float64(1), "leavesNoCurrentPlan": true}
+	effects := map[string]any{"days": float64(1), "meals": float64(1)}
 
-	refused := testsupport.Run(t, ziva.BaseURL, "plans", "delete", "current").Fails(t, 1, "confirmation_required")
-	if !reflect.DeepEqual(refused.Details["record"], record) || !reflect.DeepEqual(refused.Details["effects"], effects) ||
-		!strings.Contains(refused.Fix, id+" in place of current") {
+	refused := testsupport.Run(t, ziva.BaseURL, "plans", "delete", id).Fails(t, 1, "confirmation_required")
+	if !reflect.DeepEqual(refused.Details["record"], record) || !reflect.DeepEqual(refused.Details["effects"], effects) {
 		t.Errorf("problem = %+v", refused)
 	}
 	preview := testsupport.Run(t, ziva.BaseURL, "plans", "delete", id, "--yes", "--dry-run").Object(t)
 	if preview["status"] != "dry_run" || !reflect.DeepEqual(preview["effects"], effects) || planCount(t, ziva) != 1 {
 		t.Errorf("dry run = %v with %d plans left", preview, planCount(t, ziva))
 	}
-	deleted := testsupport.Run(t, ziva.BaseURL, "plans", "delete", "current", "--yes").Object(t)
+	deleted := testsupport.Run(t, ziva.BaseURL, "plans", "delete", id, "--yes").Object(t)
 	if deleted["status"] != "deleted" || !reflect.DeepEqual(deleted["record"], record) || planCount(t, ziva) != 0 {
 		t.Errorf("delete = %v with %d plans left", deleted, planCount(t, ziva))
 	}

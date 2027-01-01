@@ -22,8 +22,7 @@ export function PlanPicker({ onPick, disabled = false, savedOnly = false, emptyT
     <List label="Plans">{ordered.map((plan, index) => {
       const view = views[index];
       const unavailable = savedOnly && !view?.data && !view?.isPending;
-      const detail = plan.current ? `Current plan · ${planCounts(plan)}` : planCounts(plan);
-      return <Row key={plan.id} name={plan.name} detail={detail} notes={unavailable ? planNotSavedReason : undefined}
+      return <Row key={plan.id} name={plan.name} detail={planCounts(plan)} notes={unavailable ? planNotSavedReason : undefined}
         openDisabled={disabled || (savedOnly && !view?.data)} onOpen={() => onPick(plan.id)} />;
     })}</List>
   </div>;

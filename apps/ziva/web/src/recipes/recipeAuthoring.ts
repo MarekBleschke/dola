@@ -4,7 +4,6 @@ import { api, problemMessage } from "../api/client";
 import type { components } from "../api/schema";
 import { useReloadHold } from "../useReloadHold";
 import { useRequestKey, type SendOnce } from "../useRequestKey";
-import { currentPlanViewKey } from "../plans/currentPlan";
 import { foodsKey } from "../foods/foods";
 import { planDocumentsKey, plansKey, planViewsKey } from "../plans/planData";
 import { fetchRecipe, isRecipeNotFound } from "./recipeList";
@@ -67,7 +66,6 @@ export function useRecipeDraft(opened?: RecipeDocument, onSaved?: (document: Rec
     // bring an older version than this one.
     await queryClient.cancelQueries({ queryKey: ["recipe", document.id] });
     queryClient.setQueryData(["recipe", document.id], document);
-    void queryClient.invalidateQueries({ queryKey: currentPlanViewKey });
     void refreshLibrary(queryClient);
     void queryClient.invalidateQueries({ queryKey: recipeGroceriesKey });
     void queryClient.invalidateQueries({ queryKey: plansKey });

@@ -10,6 +10,10 @@ declare const self: ServiceWorkerGlobalScope & { __WB_MANIFEST: { url: string; r
 self.skipWaiting();
 clientsClaim();
 cleanupOutdatedCaches();
+// cleanupOutdatedCaches only covers the precache, and an earlier build read the
+// current plan's view to see whether the server was there. A device that
+// installed it would keep that bucket for ever.
+self.addEventListener("activate", (event) => event.waitUntil(caches.delete("ziva-current-plan-v1")));
 precacheAndRoute(self.__WB_MANIFEST);
 registerRoute(new NavigationRoute(createHandlerBoundToURL("index.html"), { denylist: [/^\/api\//] }));
 
@@ -27,10 +31,11 @@ const freshness: WorkboxPlugin = {
   cacheWillUpdate: async ({ response }) => response.status === 200 ? response : null,
 };
 
-// The complete app view remains readable offline.
+// The reachability probe. Its cached answer is what tells the device that the
+// server is unreachable, and carries the time the server last answered.
 registerRoute(
-  ({ url }) => url.origin === self.location.origin && url.pathname === "/api/current-plan/view",
-  new NetworkFirst({ cacheName: "ziva-current-plan-v1", networkTimeoutSeconds: 3, plugins: [freshness] }),
+  ({ url }) => url.origin === self.location.origin && url.pathname === "/api/health",
+  new NetworkFirst({ cacheName: "ziva-health-v1", networkTimeoutSeconds: 3, plugins: [freshness] }),
   "GET",
 );
 

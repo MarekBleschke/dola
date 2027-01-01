@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { persistQueryClientRestore, persistQueryClientSave } from "@tanstack/react-query-persist-client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { currentPlanKey, planKey, plansKey, planViewKey } from "./plans/planData";
+import { planKey, plansKey, planViewKey } from "./plans/planData";
 import { recipeGroceriesKey } from "./recipes/recipeGroceries";
 import { groceryListKey, groceryListsKey } from "./groceries/groceryLists";
 import { createQueryClient, persistOptions } from "./queryCache";
@@ -41,14 +41,13 @@ test("the next launch starts from the device's last reads, which are stale", asy
   expect(second.getQueryCache().find({ queryKey: plansKey })?.isStaleByTime(0)).toBe(true);
 });
 
-test("the offline copy outlasts a long trip, while other saved reads expire after a week", async () => {
+test("the offline copy outlasts a long trip", async () => {
   const first = createQueryClient();
   first.setQueryData(groceryListsKey, fromServer([{ id: 7, name: "Saturday shop" }]));
   first.setQueryData(groceryListKey(7), fromServer({ id: 7, items: [] }));
   first.setQueryData(planViewKey(1), { plan: { id: 1 } });
   first.setQueryData(plansKey, [{ id: 1, name: "Cooking" }]);
   first.setQueryData(recipeGroceriesKey, [{ id: 1, name: "Chili" }]);
-  first.setQueryData(currentPlanKey, { planId: 1 });
   // Saving runs every timer, which moves the clock on too.
   const savedAt = Date.now();
   await save(first);
@@ -61,18 +60,6 @@ test("the offline copy outlasts a long trip, while other saved reads expire afte
   expect(second.getQueryData(recipeGroceriesKey)).toEqual([{ id: 1, name: "Chili" }]);
   // The plan picker names the plans whose groceries are kept.
   expect(second.getQueryData(plansKey)).toEqual([{ id: 1, name: "Cooking" }]);
-  expect(second.getQueryData(currentPlanKey)).toBeUndefined();
-});
-
-test("a saved read other than the offline copy is still restored within a week", async () => {
-  const first = createQueryClient();
-  first.setQueryData(currentPlanKey, { planId: 1 });
-  const savedAt = Date.now();
-  await save(first);
-
-  vi.setSystemTime(savedAt + 6 * 24 * 60 * 60 * 1000);
-  const second = await nextLaunch();
-  expect(second.getQueryData(currentPlanKey)).toEqual({ planId: 1 });
 });
 
 test("documents that are edited are never saved", async () => {
@@ -93,7 +80,6 @@ test("a new build discards saved reads, except the offline copy, which a trip ne
   const tripSavedAt = "2026-11-14T10:00:00.000Z";
   first.setQueryData(groceryListsKey, fromServer([{ id: 7 }], tripSavedAt));
   first.setQueryData(groceryListKey(7), fromServer({ id: 7, items: [] }, tripSavedAt));
-  first.setQueryData(currentPlanKey, { planId: 1 });
   await save(first, "an-earlier-build");
 
   const second = await nextLaunch();
@@ -101,7 +87,6 @@ test("a new build discards saved reads, except the offline copy, which a trip ne
   expect(second.getQueryData(planViewKey(1))).toEqual({ plan: { id: 1 } });
   expect(second.getQueryData(groceryListsKey)).toEqual(fromDevice([{ id: 7 }], tripSavedAt));
   expect(second.getQueryData(groceryListKey(7))).toEqual(fromDevice({ id: 7, items: [] }, tripSavedAt));
-  expect(second.getQueryData(currentPlanKey)).toBeUndefined();
 });
 
 test("a grocery list never goes back to an older version, even one a nanosecond older", () => {
@@ -121,4 +106,18 @@ test("a grocery list never goes back to an older version, even one a nanosecond 
   const other = { id: 8, version: "2020-01-01T00:00:00Z", items: [] };
   client.setQueryData(groceryListKey(8), fromServer(other));
   expect(client.getQueryData(groceryListKey(8))).toEqual(fromServer(other));
+});
+
+test("a read an earlier build saved, of a kind this build no longer keeps, does not come back", async () => {
+  const first = createQueryClient();
+  first.setQueryData(["an-earlier-builds-read"], { gone: true });
+  first.setQueryData(plansKey, [{ id: 1 }]);
+  // An earlier build decided for itself what it saved, so it could save a read
+  // this build knows nothing about.
+  await persistQueryClientSave({ ...persistOptions, buster: "an-earlier-build", queryClient: first, dehydrateOptions: { shouldDehydrateQuery: () => true } });
+  await vi.runAllTimersAsync();
+
+  const second = await nextLaunch();
+  expect(second.getQueryData(["an-earlier-builds-read"])).toBeUndefined();
+  expect(second.getQueryData(plansKey)).toEqual([{ id: 1 }]);
 });

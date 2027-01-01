@@ -188,6 +188,24 @@ test.describe("device", () => {
       .catch(() => "reloading")).toBeUndefined();
   });
 
+  test("a new worker deletes the cache an earlier build kept its reachability reads in", async ({ page }) => {
+    await page.goto("/");
+    await controlled(page);
+    const stale = "ziva-current-plan-v1";
+    await page.evaluate(async (name) => {
+      const cache = await caches.open(name);
+      await cache.put("/api/plans/1/view", new Response("{}"));
+    }, stale);
+    expect(await page.evaluate(() => caches.keys())).toContain(stale);
+    const keeps = (name: string) => page.evaluate(async (name) => (await caches.keys()).includes(name), name)
+      // A new worker reloads the page, which destroys the context this read runs in.
+      .catch(() => undefined);
+    await deploy(page);
+    await expect.poll(() => keeps(stale), { timeout: 15_000 }).toBe(false);
+    // The buckets this build reads from are left alone.
+    await expect.poll(() => keeps("ziva-health-v1"), { timeout: 15_000 }).toBe(true);
+  });
+
   test("a new worker waits for a grocery quick add after blur until added", async ({ page, request }) => {
     const list = await (await request.post("/api/grocery-lists", { data: { name: "Shopping" } })).json();
     await ready(page, `/groceries/${list.id}`);

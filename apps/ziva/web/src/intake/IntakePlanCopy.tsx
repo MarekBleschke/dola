@@ -80,8 +80,8 @@ function CopyForm({ planId, date, offlineReason, onCopied, onBack }: { planId: n
   </form>;
 }
 
-// Copies a plan into intake, the current plan offered first, then opens the
-// day the copy starts on.
+// Copies a plan into intake, the most recently edited plan offered first, then
+// opens the day the copy starts on.
 export function PlanCopySheet({ date, today, offlineReason, onClose }: { date: string; today: string; offlineReason: string; onClose: () => void }) {
   const client = useQueryClient();
   const navigate = useNavigate();

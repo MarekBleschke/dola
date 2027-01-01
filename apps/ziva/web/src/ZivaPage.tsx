@@ -16,7 +16,7 @@ function matches(path: string, pathname: string) {
 
 function currentSection(pathname: string) {
   if (matches("/intake", pathname)) return "intake";
-  if (matches("/plans", pathname) || matches("/meal-types", pathname) || matches("/guide", pathname)) return "plans";
+  if (matches("/plans", pathname) || matches("/meal-types", pathname)) return "plans";
   if (matches("/recipes", pathname)) return "recipes";
   if (matches("/groceries", pathname)) return "groceries";
   if (matches("/food-library", pathname)) return "foods";

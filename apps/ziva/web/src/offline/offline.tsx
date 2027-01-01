@@ -4,7 +4,7 @@ import { useGroceryOffline, useWaitingCounts } from "../groceries/groceryOffline
 import { WaitingChangeSync } from "../groceries/WaitingChangeSync";
 import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
-import { currentPlanViewKey, fetchCurrentPlanView } from "../plans/currentPlan";
+import { fetchHealth, healthKey } from "./health";
 import { askAgainIn, askNow } from "./reachability";
 
 function subscribe(listener: () => void) {
@@ -23,12 +23,12 @@ function subscribe(listener: () => void) {
 // often the longer it has been unreachable.
 export function useOfflineStatus() {
   const online = useSyncExternalStore(subscribe, () => navigator.onLine);
-  const current = useQuery({ queryKey: currentPlanViewKey, queryFn: fetchCurrentPlanView, networkMode: "always", refetchOnReconnect: "always", refetchOnMount: false, refetchInterval: (query) => query.state.data?.fromCache || query.state.status === "error" ? askAgainIn() : false });
+  const health = useQuery({ queryKey: healthKey, queryFn: fetchHealth, networkMode: "always", refetchOnReconnect: "always", refetchOnMount: false, refetchInterval: (query) => query.state.data?.fromCache || query.state.status === "error" ? askAgainIn() : false });
   const groceries = useGroceryOffline();
   const { pathname } = useLocation();
   const groceryPage = pathname === "/" || pathname.startsWith("/groceries");
-  const offline = !online || (groceryPage ? groceries.unavailable : current.data?.fromCache === true || current.isError);
-  return { offline, fetchedAt: groceryPage ? groceries.fetchedAt : current.data?.fetchedAt, reason: offline ? "Editing needs the server." : undefined };
+  const offline = !online || (groceryPage ? groceries.unavailable : health.data?.fromCache === true || health.isError);
+  return { offline, fetchedAt: groceryPage ? groceries.fetchedAt : health.data?.fetchedAt, reason: offline ? "Editing needs the server." : undefined };
 }
 
 // Shown wherever the number of waiting changes is.

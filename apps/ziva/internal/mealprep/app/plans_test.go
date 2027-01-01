@@ -5,7 +5,6 @@ import (
 	"errors"
 	"reflect"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -59,14 +58,12 @@ func (f *fakePlanStore) AddPlan(_ context.Context, plan app.Plan) (app.Plan, err
 	f.nextID++
 	plan.ID = f.nextID
 	plan.Revision = 1
-	plan.Current = false
 	f.plans[plan.ID] = plan
 	return plan, f.err
 }
 
 func (f *fakePlanStore) SavePlan(_ context.Context, plan app.Plan) (app.Plan, error) {
 	plan.Revision++
-	plan.Current = f.plans[plan.ID].Current
 	f.plans[plan.ID] = plan
 	return plan, f.err
 }
@@ -76,28 +73,6 @@ func (f *fakePlanStore) DeletePlan(_ context.Context, id int64) error {
 		return app.ErrPlanNotFound
 	}
 	delete(f.plans, id)
-	return f.err
-}
-
-func (f *fakePlanStore) CurrentPlan(context.Context) (*int64, error) {
-	for id, plan := range f.plans {
-		if plan.Current {
-			return &id, f.err
-		}
-	}
-	return nil, f.err
-}
-
-func (f *fakePlanStore) SetCurrentPlan(_ context.Context, id *int64) error {
-	if id != nil {
-		if _, ok := f.plans[*id]; !ok {
-			return app.ErrPlanNotFound
-		}
-	}
-	for planID, plan := range f.plans {
-		plan.Current = id != nil && planID == *id
-		f.plans[planID] = plan
-	}
 	return f.err
 }
 
@@ -136,7 +111,7 @@ func aFullPlan() app.Plan {
 	soup := domain.RecipeID(5)
 	stew := domain.RecipeID(6)
 	return app.Plan{
-		ID: 1, Revision: 7, Name: "Week 45", Current: true, UpdatedAt: noon.Add(-time.Hour),
+		ID: 1, Revision: 7, Name: "Week 45", UpdatedAt: noon.Add(-time.Hour),
 		Days: []app.PlanDay{
 			{Label: "Mon", Meals: []app.PlanMeal{
 				{MealTypeID: 1, RecipeID: &soup, Servings: 2},
@@ -171,7 +146,7 @@ func TestDuplicatingAPlanCopiesItsDaysMealsAndCookOrder(t *testing.T) {
 	}
 }
 
-func TestADuplicateIsANewPlanThatIsNotCurrent(t *testing.T) {
+func TestADuplicateIsANewPlan(t *testing.T) {
 	source := aFullPlan()
 
 	got, err := plansOver(newFakePlanStore(source)).Duplicate(context.Background(), "", source.ID, nil)
@@ -179,9 +154,6 @@ func TestADuplicateIsANewPlanThatIsNotCurrent(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got.Current {
-		t.Error("Current = true, want a copy of the current plan not to be current")
-	}
 	if got.Revision != 1 {
 		t.Errorf("Revision = %d, want 1", got.Revision)
 	}
@@ -342,7 +314,7 @@ func TestPlansChangedAtTheSameMomentListTheNewerPlanFirst(t *testing.T) {
 }
 
 func TestAListedPlanCountsItsDaysRecipesAndWarnings(t *testing.T) {
-	store := newFakePlanStore(app.Plan{ID: 1, Name: "Week", UpdatedAt: noon, Current: true, Days: []app.PlanDay{
+	store := newFakePlanStore(app.Plan{ID: 1, Name: "Week", UpdatedAt: noon, Days: []app.PlanDay{
 		{Label: "Mon", Meals: []app.PlanMeal{
 			{MealTypeID: 2, RecipeID: recipeID(5), Servings: 1},
 			{MealTypeID: 3, RecipeID: recipeID(6), Servings: 1},
@@ -361,7 +333,7 @@ func TestAListedPlanCountsItsDaysRecipesAndWarnings(t *testing.T) {
 	}
 
 	want := app.PlanSummary{
-		ID: 1, Name: "Week", Current: true, UpdatedAt: noon,
+		ID: 1, Name: "Week", UpdatedAt: noon,
 		DayCount: 3,
 		// Soup twice counts once, and the placeholder has no recipe.
 		RecipeCount: 2,
@@ -678,167 +650,5 @@ func TestListingReportsAStoreFailure(t *testing.T) {
 
 	if _, err := plansOver(store).List(context.Background()); !errors.Is(err, store.err) {
 		t.Errorf("List() error = %v, want %v", err, store.err)
-	}
-}
-
-func planID(id int64) *int64 {
-	return &id
-}
-
-// assertCurrent checks the current plan, and that the list agrees with exactly
-// that plan marked: want is nil when no plan should be current.
-func assertCurrent(t *testing.T, plans *app.Plans, want *int64) {
-	t.Helper()
-	got, err := plans.Current(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if (got == nil) != (want == nil) || (got != nil && *got != *want) {
-		t.Errorf("Current() = %s, want %s", describeID(got), describeID(want))
-	}
-
-	list, err := plans.List(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	marked := []int64{}
-	for _, plan := range list {
-		if plan.Current {
-			marked = append(marked, plan.ID)
-		}
-	}
-	if want == nil && len(marked) != 0 || want != nil && !slices.Equal(marked, []int64{*want}) {
-		t.Errorf("plans marked current = %v, want %s", marked, describeID(want))
-	}
-}
-
-func describeID(id *int64) string {
-	if id == nil {
-		return "none"
-	}
-	return strconv.FormatInt(*id, 10)
-}
-
-func TestNoPlanIsCurrentUntilOneIsMarked(t *testing.T) {
-	plans := plansOver(newFakePlanStore(app.Plan{ID: 1, Name: "Week"}))
-
-	assertCurrent(t, plans, nil)
-}
-
-func TestMarkingAPlanMakesItCurrent(t *testing.T) {
-	plans := plansOver(newFakePlanStore(app.Plan{ID: 1, Name: "This"}, app.Plan{ID: 2, Name: "Next"}))
-
-	if err := plans.SetCurrent(context.Background(), planID(2)); err != nil {
-		t.Fatal(err)
-	}
-
-	assertCurrent(t, plans, planID(2))
-}
-
-func TestMarkingAnotherPlanLeavesOnlyThatOneCurrent(t *testing.T) {
-	plans := plansOver(newFakePlanStore(app.Plan{ID: 1, Name: "This", Current: true}, app.Plan{ID: 2, Name: "Next"}))
-
-	if err := plans.SetCurrent(context.Background(), planID(2)); err != nil {
-		t.Fatal(err)
-	}
-
-	assertCurrent(t, plans, planID(2))
-}
-
-func TestMarkingTheCurrentPlanAgainKeepsItCurrent(t *testing.T) {
-	plans := plansOver(newFakePlanStore(app.Plan{ID: 1, Name: "This", Current: true}))
-
-	if err := plans.SetCurrent(context.Background(), planID(1)); err != nil {
-		t.Fatal(err)
-	}
-
-	assertCurrent(t, plans, planID(1))
-}
-
-func TestSettingNoPlanLeavesNoneCurrent(t *testing.T) {
-	plans := plansOver(newFakePlanStore(app.Plan{ID: 1, Name: "This", Current: true}))
-
-	if err := plans.SetCurrent(context.Background(), nil); err != nil {
-		t.Fatal(err)
-	}
-
-	assertCurrent(t, plans, nil)
-}
-
-func TestMarkingAnUnknownPlanIsAProblemAtPlanIDAndChangesNothing(t *testing.T) {
-	plans := plansOver(newFakePlanStore(app.Plan{ID: 1, Name: "This", Current: true}))
-
-	err := plans.SetCurrent(context.Background(), planID(7))
-
-	if got := planProblems(t, err); got["planId"] == "" {
-		t.Errorf("problems = %v, want one at planId", got)
-	}
-	assertCurrent(t, plans, planID(1))
-}
-
-func TestDeletingTheCurrentPlanLeavesNoneCurrent(t *testing.T) {
-	plans := plansOver(newFakePlanStore(app.Plan{ID: 1, Name: "This", Current: true}, app.Plan{ID: 2, Name: "Next"}))
-
-	if err := plans.Delete(context.Background(), 1); err != nil {
-		t.Fatal(err)
-	}
-
-	assertCurrent(t, plans, nil)
-}
-
-func TestDeletingAnotherPlanKeepsTheCurrentOne(t *testing.T) {
-	plans := plansOver(newFakePlanStore(app.Plan{ID: 1, Name: "This", Current: true}, app.Plan{ID: 2, Name: "Next"}))
-
-	if err := plans.Delete(context.Background(), 2); err != nil {
-		t.Fatal(err)
-	}
-
-	assertCurrent(t, plans, planID(1))
-}
-
-func TestMarkingAPlanCurrentDoesNotCountAsChangingIt(t *testing.T) {
-	before := noon.Add(-time.Hour)
-	store := newFakePlanStore(app.Plan{ID: 1, Revision: 3, Name: "Week", UpdatedAt: before})
-	plans := plansOver(store)
-
-	if err := plans.SetCurrent(context.Background(), planID(1)); err != nil {
-		t.Fatal(err)
-	}
-
-	got, err := plans.Get(context.Background(), 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.Revision != 3 || !got.UpdatedAt.Equal(before) {
-		t.Errorf("plan = revision %d changed %v, want revision 3 changed %v", got.Revision, got.UpdatedAt, before)
-	}
-}
-
-func TestSavingACurrentPlanKeepsItCurrent(t *testing.T) {
-	plans := plansOver(newFakePlanStore(app.Plan{ID: 1, Revision: 1, Name: "Week", Current: true}))
-
-	_, err := plans.Save(context.Background(), app.Plan{ID: 1, Revision: 1, Name: "Renamed"})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	assertCurrent(t, plans, planID(1))
-}
-
-func TestReadingTheCurrentPlanReportsAStoreFailure(t *testing.T) {
-	store := newFakePlanStore()
-	store.err = errors.New("disk gone")
-
-	if _, err := plansOver(store).Current(context.Background()); !errors.Is(err, store.err) {
-		t.Errorf("Current() error = %v, want %v", err, store.err)
-	}
-}
-
-func TestMarkingReportsAStoreFailure(t *testing.T) {
-	store := newFakePlanStore(app.Plan{ID: 1, Name: "Week"})
-	store.err = errors.New("disk gone")
-
-	if err := plansOver(store).SetCurrent(context.Background(), planID(1)); !errors.Is(err, store.err) {
-		t.Errorf("SetCurrent() error = %v, want %v", err, store.err)
 	}
 }

@@ -11,9 +11,9 @@ type NewPlanDay = components["schemas"]["NewPlanDay"];
 type NewPlanMeal = components["schemas"]["NewPlanMeal"];
 type DayPlace = components["schemas"]["DayPlace"];
 
-// Device plan lists put the current plan first, then the most recently edited.
+// Device plan lists put the most recently edited plan first.
 export function comparePlans(a: PlanRow, b: PlanRow) {
-  return Number(b.current) - Number(a.current) || Date.parse(b.updatedAt) - Date.parse(a.updatedAt) || b.id - a.id;
+  return Date.parse(b.updatedAt) - Date.parse(a.updatedAt) || b.id - a.id;
 }
 
 // The list and a document are separate keys, so that refreshing the list never
@@ -25,9 +25,6 @@ export const planKey = (id: number) => [...planDocumentsKey, id];
 // unlike the document, which waits for the changes on their way. Every saved change to the plan has to invalidate it.
 export const planViewsKey = ["plan-view"];
 export const planViewKey = (id: number) => [...planViewsKey, id];
-// Which plan is current has a key of its own too, so that a mark moving from one
-// plan to another reloads no document.
-export const currentPlanKey = ["current-plan"];
 
 export async function fetchPlans() {
   const { data, error, response } = await api.GET("/plans");
@@ -112,18 +109,6 @@ export async function duplicatePlan(id: number, sendOnce: SendOnce) {
 export async function deletePlan(id: number) {
   const { error, response } = await api.DELETE("/plans/{id}", { params: { path: { id } } });
   if (error) throw new ApiError(response.status, error);
-}
-
-export async function fetchCurrentPlan() {
-  const { data, error, response } = await api.GET("/current-plan");
-  if (error) throw new ApiError(response.status, error);
-  return data;
-}
-
-export async function setCurrentPlan(planId: number) {
-  const { data, error, response } = await api.PUT("/current-plan", { body: { planId } });
-  if (error) throw new ApiError(response.status, error);
-  return data;
 }
 
 function count(amount: number, noun: string) {

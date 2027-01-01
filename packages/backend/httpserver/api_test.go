@@ -155,6 +155,25 @@ func TestVersionReportsTheBuildVersion(t *testing.T) {
 	}
 }
 
+// The liveness check answers for the server itself, so it must succeed with
+// nothing behind it: no module registered, and no app data.
+func TestHealthAnswersThatTheServerIsReachable(t *testing.T) {
+	server := newServer(fstest.MapFS{})
+
+	rec := get(t, server, "/api/health")
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200: %s", rec.Code, rec.Body)
+	}
+	var body map[string]string
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decoding body: %v", err)
+	}
+	if len(body) != 1 || body["status"] != "ok" {
+		t.Errorf(`body = %v, want only status "ok"`, body)
+	}
+}
+
 func TestTheAPIIsNamedAfterTheApp(t *testing.T) {
 	info := newServer(fstest.MapFS{}).API.OpenAPI().Info
 

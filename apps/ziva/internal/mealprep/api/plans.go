@@ -16,7 +16,6 @@ import (
 type planRow struct {
 	ID           int64     `json:"id"`
 	Name         string    `json:"name"`
-	Current      bool      `json:"current"`
 	DayCount     int       `json:"dayCount"`
 	RecipeCount  int       `json:"recipeCount"`
 	WarningCount int       `json:"warningCount"`
@@ -24,13 +23,12 @@ type planRow struct {
 }
 
 // planDocument is read and written whole, so a document read can be sent back
-// with its changes. id, current and addedId are ignored on the way in: the path
-// names the plan, and the current plan has its own endpoint.
+// with its changes. id and addedId are ignored on the way in: the path names the
+// plan.
 type planDocument struct {
 	ID        int64             `json:"id" readOnly:"true"`
 	Revision  int64             `json:"revision"`
 	Name      string            `json:"name"`
-	Current   bool              `json:"current" readOnly:"true"`
 	Days      []planDay         `json:"days" nullable:"false"`
 	CookOrder []domain.RecipeID `json:"cookOrder" nullable:"false"`
 	AddedID   int64             `json:"addedId,omitempty" readOnly:"true" doc:"The ID of the day or meal just added, only in the answer to adding one"`
@@ -84,19 +82,6 @@ type duplicatePlanInput struct {
 	Body *struct {
 		Name *string `json:"name,omitempty"`
 	}
-}
-
-// currentPlan says which plan is current. A null planId means none is.
-type currentPlan struct {
-	PlanID *int64 `json:"planId" nullable:"true"`
-}
-
-type currentPlanOutput struct {
-	Body currentPlan
-}
-
-type setCurrentPlanInput struct {
-	Body currentPlan
 }
 
 func registerPlans(api huma.API, plans *app.Plans) {
@@ -170,7 +155,7 @@ func registerPlans(api huma.API, plans *app.Plans) {
 		OperationID:   "duplicate-plan",
 		Method:        http.MethodPost,
 		Path:          "/plans/{id}/duplicate",
-		Summary:       "Copy a plan into a new plan that isn't current",
+		Summary:       "Copy a plan into a new plan",
 		Tags:          []string{tag},
 		DefaultStatus: http.StatusCreated,
 		Errors:        []int{http.StatusNotFound, http.StatusConflict, http.StatusGone, http.StatusUnprocessableEntity},
@@ -180,34 +165,6 @@ func registerPlans(api huma.API, plans *app.Plans) {
 			name = input.Body.Name
 		}
 		return planResult(plans.Duplicate(ctx, input.Key(), input.ID, name))
-	})
-
-	huma.Register(api, huma.Operation{
-		OperationID: "get-current-plan",
-		Method:      http.MethodGet,
-		Path:        "/current-plan",
-		Summary:     "Read which plan is current",
-		Tags:        []string{tag},
-	}, func(ctx context.Context, _ *struct{}) (*currentPlanOutput, error) {
-		id, err := plans.Current(ctx)
-		if err != nil {
-			return nil, err
-		}
-		return &currentPlanOutput{Body: currentPlan{PlanID: id}}, nil
-	})
-
-	huma.Register(api, huma.Operation{
-		OperationID: "set-current-plan",
-		Method:      http.MethodPut,
-		Path:        "/current-plan",
-		Summary:     "Set which plan is current, or that none is",
-		Tags:        []string{tag},
-		Errors:      []int{http.StatusUnprocessableEntity},
-	}, func(ctx context.Context, input *setCurrentPlanInput) (*currentPlanOutput, error) {
-		if err := plans.SetCurrent(ctx, input.Body.PlanID); err != nil {
-			return nil, planError(err)
-		}
-		return &currentPlanOutput{Body: input.Body}, nil
 	})
 }
 
@@ -256,7 +213,6 @@ func documentOf(plan app.Plan) planDocument {
 		ID:        plan.ID,
 		Revision:  plan.Revision,
 		Name:      plan.Name,
-		Current:   plan.Current,
 		Days:      days,
 		CookOrder: plan.CookOrder,
 	}

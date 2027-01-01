@@ -137,15 +137,11 @@ _Avoid_: export, integration
 ### Plans
 
 **Plan**:
-A sequence of days holding meals, under a plan name, which yields a prep guide and macros and can supply items to a saved grocery list.
-_Avoid_: week
+A sequence of days holding meals, under a plan name, which yields a prep guide and macros and can supply items to a saved grocery list. A plan is always named explicitly: none is a default.
+_Avoid_: week, current plan, active plan, this week's plan
 
 **Plan name**:
 What a plan is called. It's written by hand and can change at any time.
-
-**Current plan**:
-The plan picked by hand as the default for cooking and adding groceries to a list. There's never more than one, and since plans have no calendar dates, the date never decides it.
-_Avoid_: active plan, this week's plan
 
 **Meal**:
 An entry in a day of a plan: a meal type, a number of servings, and a recipe or a placeholder. Meal type alone decides where it sits in the day.

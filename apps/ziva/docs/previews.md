@@ -58,7 +58,7 @@ Each `preview:up` replaces the preview's database, in this order of preference:
 2. **Made-up data.** When main isn't running, or any step of the copy fails (such as
    a snapshot too old or too new for the worktree, or a failed migration), the preview
    starts empty and `tools/preview/seed.json` is loaded through the API: four
-   recipes, a current plan and a grocery list.
+   recipes, a plan and a grocery list.
 
 The `data` line of the output says which one happened and why: it names the
 migration numbers the snapshot moved from and to, or the reason for the fallback. After

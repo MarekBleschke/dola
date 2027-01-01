@@ -2,13 +2,11 @@ import { expect } from "@playwright/test";
 import { test } from "./own-server";
 import { createPlan, firstMealTypeId, savePlan } from "./plans";
 
-test("generate a new grocery list from a non-current plan and open it", async ({ page, request }) => {
+test("generate a new grocery list from a plan and open it", async ({ page, request }) => {
   const recipeResponse = await request.post("/api/recipes", { data: { name: "Soup", servings: 2, ingredients: [{ name: "tomatoes", amount: 400, unit: "g" }] } });
   const recipe: { id: number } = await recipeResponse.json();
   const plan = await createPlan(request, "Weekend guests");
   await savePlan(request, { ...plan, days: [{ label: "Saturday", meals: [{ mealTypeId: await firstMealTypeId(request), recipeId: recipe.id, servings: 1 }] }] });
-  const current = await createPlan(request, "Current cooking");
-  await request.put("/api/current-plan", { data: { planId: current.id } });
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto("/plans");
   const row = page.getByRole("list", { name: "Plans", exact: true }).getByRole("listitem").filter({ hasText: "Weekend guests" });

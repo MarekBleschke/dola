@@ -128,6 +128,7 @@ A screen is a `PageShell`, with the app's `MenuBar` as its `menu`. The menu bar 
 - Every part of a `Row` is optional. A `value` or a `figure` of `null` is missing, and shows as a dash.
 - `detail` is the muted line under the name. `detailMark` ends it with a small icon and a name, such as where money goes. The name is cut to one line, and `detail` is not.
 - `onReorder` gets the new order and the rows that moved. Show that order at once, before it is saved, or the row jumps back.
+- `onLift` says which row was just lifted, before any move: close what a row has open, so a tall row doesn't travel with the drag.
 - Rows in a list's `group` move as one block. A `SortableRow` without a `gripLabel` can't be lifted, and only makes room for the others.
 - `disabled` switches reordering off for a while, and keeps the grips and the focus. Where nothing can move at all, such as in a locked month, use a `List` with `Row`s.
 - `texts` is what a screen reader says while a row moves.

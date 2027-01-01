@@ -9,7 +9,6 @@ import { fetchPlan, fetchPlanView, planKey, planViewKey } from "./planData";
 import { useOfflineStatus } from "../offline/offline";
 import { PlanDays } from "./PlanDays";
 import { PlanActions } from "./PlanActions";
-import { CookOrder } from "./CookOrder";
 import { PlanMacros } from "./PlanMacros";
 import { GenerateGroceryListSheet } from "../groceries/GenerateGroceryListSheet";
 import { ZivaPage } from "../ZivaPage";
@@ -27,9 +26,8 @@ function OpenPlan({ id }: { id: number }) {
       {problem && <div className="sticky top-0 z-20 bg-ui-surface"><Message kind="error">{problem}</Message></div>}
       {offline && <p className="text-ui-small text-ui-muted">Editing needs the server.</p>}
       <Tabs label="Plan views" tabs={[
-        { id: "guide", label: "Guide", content: view.data ? <PrepGuideContent view={view.data} /> : viewStatus("prep guide") },
+        { id: "guide", label: "Guide", content: view.data ? <PrepGuideContent view={view.data} editing={{ plan: withUnsaved(plan.data), onChange: change, disabled: offline }} /> : viewStatus("prep guide") },
         { id: "days", label: "Days", content: <PlanDays plan={withUnsaved(plan.data)} onChange={change} disabled={offline} problem={problem} /> },
-        { id: "cook-order", label: "Cook order", content: view.data ? <CookOrder plan={withUnsaved(plan.data)} view={view.data} onChange={change} disabled={offline} /> : viewStatus("prep guide") },
         { id: "macros", label: "Macros", content: view.data ? <PlanMacros summary={view.data.summary} /> : viewStatus("macros") },
       ]} />
     </> : view.data && (offline || plan.isError) ? <SavedPlanCopy planId={id}><PrepGuideContent view={view.data} /></SavedPlanCopy>

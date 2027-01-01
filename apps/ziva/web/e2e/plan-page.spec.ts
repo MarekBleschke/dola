@@ -79,7 +79,8 @@ test("a duplicate has the plan's days, meals and cook order, and is renamed on i
   await page.getByRole("button", { name: "Plan actions", exact: true }).click();
   await page.getByRole("button", { name: "Duplicate", exact: true }).dblclick();
   await expect(heading(page, "Week 45 (copy)")).toBeVisible();
-  await expect(page.getByRole("list", { name: "Recipes in cook order" }).getByRole("button")).toHaveText([/^1\. Stew/, /^2\. Soup/]);
+  // The rows' own buttons: the grips beside them are named "Move ...".
+  await expect(page.getByRole("list", { name: "Recipes in cook order" }).getByRole("button", { name: /^\d+\. / })).toHaveText([/^1\. Stew/, /^2\. Soup/]);
   await page.getByRole("tab", { name: "Days", exact: true }).click();
   await page.getByText("Tuesday", { exact: true }).click();
   await expect(page.getByRole("list", { name: "Meals on Tuesday" }).getByRole("listitem")).toHaveText([/Stew/, /Toast/]);

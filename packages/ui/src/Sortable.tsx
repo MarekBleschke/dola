@@ -32,6 +32,9 @@ export type SortableListProps<Id extends RowId> = {
   // The new order, and the row or the group's rows that moved. Called only when the
   // order changed.
   onReorder: (ids: Id[], moved: Id[], drop: { held: Id; over: Id }) => void;
+  // A row has been lifted, before any move. Lets a caller close what is open on it,
+  // so a tall row doesn't travel with the drag.
+  onLift?: (id: Id) => void;
   // A drop over another row that does not change the visible order. A caller
   // with hidden rows can still update its complete order from this drop.
   onUnchangedDrop?: (ids: Id[], moved: Id[], drop: { held: Id; over: Id }) => void;
@@ -74,7 +77,7 @@ const ListContext = createContext<{ disabled: boolean; allowDropOnDisabledRows: 
 
 // A list whose rows can be moved, by the grip at once, by holding a row anywhere, or
 // with the keyboard on the grip.
-export function SortableList<Id extends RowId>({ label, ids, children, onReorder, onUnchangedDrop, group, disabled = false, allowDropOnDisabledRows = false, isolate = true, texts }: SortableListProps<Id>) {
+export function SortableList<Id extends RowId>({ label, ids, children, onReorder, onLift, onUnchangedDrop, group, disabled = false, allowDropOnDisabledRows = false, isolate = true, texts }: SortableListProps<Id>) {
   // Only a grip listens for pointerdown, so only a grip lifts at once.
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -159,8 +162,10 @@ export function SortableList<Id extends RowId>({ label, ids, children, onReorder
     <DndContext sensors={sensors} accessibility={accessibility} collisionDetection={passedRow} modifiers={[staysInList]}
       onDragStart={({ active, activatorEvent }) => {
         if (!(activatorEvent instanceof KeyboardEvent)) dropClick();
-        setHeld(toId(active.id));
+        const lifted = toId(active.id);
+        setHeld(lifted);
         setLanded([]);
+        if (lifted !== undefined) onLift?.(lifted);
         // Tells a finger that a held row has lifted, where phones support it.
         navigator.vibrate?.(10);
       }}

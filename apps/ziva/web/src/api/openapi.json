@@ -1324,11 +1324,15 @@
         ],
         "type": "object"
       },
-      "Health": {
+      "HealthOutputBody": {
         "additionalProperties": false,
         "properties": {
           "status": {
+            "description": "Always ok: reaching this operation at all is the answer",
             "enum": [
+              "ok"
+            ],
+            "examples": [
               "ok"
             ],
             "type": "string"
@@ -5099,7 +5103,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Health"
+                  "$ref": "#/components/schemas/HealthOutputBody"
                 }
               }
             },
@@ -5116,10 +5120,7 @@
             "description": "Error"
           }
         },
-        "summary": "Answer that the server is reachable",
-        "tags": [
-          "mealprep"
-        ]
+        "summary": "Answer that the server is reachable"
       }
     },
     "/ingredients/parse": {

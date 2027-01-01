@@ -7,7 +7,8 @@ var Exceptions = []Exception{
 	{"add-plan-items-to-grocery-list", "", "sends the items a device showed for a plan it added offline"},
 	{"list-recipe-groceries", "", "fills a device's offline copy of every recipe's groceries"},
 
-	// A device reads this to find out whether the server is reachable.
+	// The shared server's liveness check, which a device reads to find out
+	// whether the server is reachable.
 	{"get-health", "", "is a liveness check a device makes, not something an agent does"},
 
 	// An agent knows an item by its ID. A device may not have one yet.
